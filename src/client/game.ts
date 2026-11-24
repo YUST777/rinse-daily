@@ -20,7 +20,7 @@ import type { FinishRequest, FinishResponse, InitResponse, Levels, Result, Upgra
 import { ADR_SECONDS, SOAP_COUNT, SOAP_STICK, TAU, Washable, type Tool } from './wash';
 import { Spray } from './spray';
 import { Sfx, type Material } from './sfx';
-import { buildBay, buildSky } from './scenery';
+import { buildBay, buildSky, buildNature, natureTime } from './scenery';
 import { ui } from './ui';
 import { Props } from './props';
 
@@ -168,8 +168,9 @@ composer.addPass(
 void main() {
   vec3 c = texture2D(tDiffuse, vUv).rgb;
   float l = dot(c, vec3(0.299, 0.587, 0.114));
-  c = mix(vec3(l), c, 1.18);
-  c = (c - 0.5) * 1.05 + 0.5;
+  c = mix(vec3(l), c, 1.3); // painterly, saturated
+  c *= vec3(1.04, 1.01, 0.96); // warm sunlight
+  c = (c - 0.5) * 1.06 + 0.5;
   float v = smoothstep(1.1, 0.4, length(vUv - 0.5) * 1.3);
   gl_FragColor = vec4(clamp(c, 0.0, 1.0) * mix(0.86, 1.0, v), 1.0);
 }`,
@@ -848,6 +849,7 @@ function frame() {
   const dt = Math.min((now - prevT) / 1000, 1 / 20);
   prevT = now;
   const t = now / 1000;
+  natureTime.value = t;
   if (!flying) {
     controls.update();
     // Orbiting and zooming can't push the camera into the car, walls, posts or roof.
@@ -915,7 +917,7 @@ function frame() {
         const delta = tip.distanceTo(hitPos) / (j.dist * 2.5);
         const amt = hit.uv1 ? j.wash.dirtAt(hit.uv1) : undefined;
         const fh = tl.fan ? fanHalf.copy(tl.fan).multiplyScalar(tl.radius * 0.9) : undefined;
-        spray.impact(hitPos, hitNrm, tl.fan ?? fanAxis, tl.radius, tl.fan ? (tl.aspect ?? 1) : 1);
+        if (stage === 'blast') spray.impact(hitPos, hitNrm, tl.fan ?? fanAxis, tl.radius, tl.aspect ?? 1); // footprint guide for the pressure jet only
         spray.hit(hitPos, hitNrm, dir, stage, dt, delta, bounceRoom(j, hitPos, hitNrm, dir), amt && { amt, colors: DIRT_COLORS[j.round.kind] }, fh);
         if (beamOnSurface && !wasHitting) spray.burst(hitPos, hitNrm, stage); // OnStartHitting
         hitDirty = !!amt && Math.max(...amt) > 0.25;
@@ -1009,6 +1011,7 @@ async function boot() {
     loader.loadAsync('/models/gun.glb'),
     loadEnvironment(new THREE.PMREMGenerator(renderer)),
     buildBay(scene, loader),
+    buildNature(scene, loader, LOW),
     fetch('/models/reach.json')
       .then((r) => (r.ok ? (r.json() as Promise<Record<string, number[]>>) : {}))
       .catch(() => ({}))

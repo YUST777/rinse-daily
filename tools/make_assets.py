@@ -905,14 +905,14 @@ def build_bay():
 
     # Garden around: hedges, fence, a few chunky trees.
     rnd = __import__("random").Random(3)
-    bush(rnd, -13, 13, -8.7, 1.2, hedge)
+    # Hedges and trees now come from the nature kit, scattered in the client (scenery.ts).
     for y in range(-8, 12, 2):
         for sx in (-13, 13):
             box("Fence", sx - 0.04, sx + 0.04, y - 1.0, y + 0.95, 0.0, 1.3, wood, bevel=0.01)
             box("FenceRail", sx - 0.06, sx + 0.06, y - 1.0, y + 1.0, 0.95, 1.05, wood, bevel=0.01)
     leaf2 = mat("Leaf2", (0.28, 0.55, 0.2), 0.9)
     for x, y, s in ((-9, -6.5, 1.0), (9.5, -6.8, 1.2), (-10.5, 6, 0.9), (10, 7.5, 1.1), (0, -11, 1.3)):
-        soft_tree(rnd, x, y, s, trunk, [leaf, leaf2])
+        pass
 
     for o in list(bpy.context.scene.objects):
         if o.type == "CURVE":
@@ -932,6 +932,176 @@ def build_bay():
 
 
 # ---------------------------------------------------------------- neighbourhood (not washable)
+
+# ---------------------------------------------------------------- vendored CC0 / CC-BY assets (see CREDITS.md)
+
+VENDOR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "vendor")
+_TEMPLATES = {}
+
+
+def vendor_glb(rel, prep=None):
+    """Imports vendor/<rel> once as a hidden template mesh (joined, transforms applied)."""
+    if rel in _TEMPLATES:
+        return _TEMPLATES[rel]
+    before = set(bpy.data.objects)
+    bpy.ops.import_scene.gltf(filepath=os.path.join(VENDOR, rel))
+    new = [o for o in bpy.data.objects if o not in before]
+    meshes = [o for o in new if o.type == "MESH"]
+    bpy.ops.object.select_all(action="DESELECT")
+    for o in meshes:
+        o.select_set(True)
+    bpy.context.view_layer.objects.active = meshes[0]
+    if len(meshes) > 1:
+        bpy.ops.object.join()
+    t = bpy.context.active_object
+    bpy.ops.object.parent_clear(type="CLEAR_KEEP_TRANSFORM")
+    bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
+    for o in new:
+        if o != t and o.name in bpy.data.objects:
+            bpy.data.objects.remove(o)
+    for c in list(t.users_collection):
+        c.objects.unlink(t)  # template stays out of the scene (and the export)
+    if prep:
+        prep(t)
+    _TEMPLATES[rel] = t
+    return t
+
+
+def place(t, x, y, rot, s):
+    o = t.copy()
+    o.data = t.data.copy()
+    bpy.context.scene.collection.objects.link(o)
+    o.matrix_world = Matrix.Translation((x, y, 0)) @ Matrix.Rotation(rot, 4, "Z") @ Matrix.Scale(s, 4)
+    o["soft"] = 1  # keep the asset's own shading
+    return o
+
+
+def tile_mat(name, stem, size=512):
+    """Poly Haven texture set (diffuse + GL normal) as a tiling material."""
+    m = bpy.data.materials.get(name)
+    if m:
+        return m
+    m = bpy.data.materials.new(name)
+    m.use_nodes = True
+    nt = m.node_tree
+    b = next(n for n in nt.nodes if n.type == "BSDF_PRINCIPLED")
+    d = nt.nodes.new("ShaderNodeTexImage")
+    d.image = bpy.data.images.load(os.path.join(VENDOR, "polyhaven", f"{stem}_diff_1k.jpg"))
+    d.image.scale(size, size)
+    nt.links.new(d.outputs["Color"], b.inputs["Base Color"])
+    n = nt.nodes.new("ShaderNodeTexImage")
+    n.image = bpy.data.images.load(os.path.join(VENDOR, "polyhaven", f"{stem}_nor_gl_1k.jpg"))
+    n.image.colorspace_settings.name = "Non-Color"
+    n.image.scale(size, size)
+    nm = nt.nodes.new("ShaderNodeNormalMap")
+    nt.links.new(n.outputs["Color"], nm.inputs["Color"])
+    nt.links.new(nm.outputs["Normal"], b.inputs["Normal"])
+    b.inputs["Roughness"].default_value = 0.8
+    m.diffuse_color = (0.6, 0.3, 0.2, 1)
+    return m
+
+
+def retile_roof(t, m, tile, scale):
+    """Kenney roofs are the green swatch of its colour atlas: swap those faces to a real
+    tile texture, UVs projected on each roof plane (rows run along the ridge)."""
+    img = None
+    for mm in t.data.materials:
+        for nd in (mm.node_tree.nodes if mm and mm.use_nodes else []):
+            if nd.type == "TEX_IMAGE" and nd.image:
+                img = nd.image
+    if img is None:
+        return
+    W, H = img.size
+    px = img.pixels[:]
+    t.data.materials.append(m)
+    mi = len(t.data.materials) - 1
+    uv = t.data.uv_layers.active.data
+    zmax = max(v.co.z for v in t.data.vertices)
+    Z = Vector((0, 0, 1))
+    for p in t.data.polygons:
+        if p.normal.z < 0.2 or p.center.z < zmax * 0.35:
+            continue
+        u = sum(uv[l].uv.x for l in p.loop_indices) / p.loop_total
+        v = sum(uv[l].uv.y for l in p.loop_indices) / p.loop_total
+        i = (min(H - 1, int((v % 1) * H)) * W + min(W - 1, int((u % 1) * W))) * 4
+        r, g, b = px[i], px[i + 1], px[i + 2]
+        if not (g > r * 1.15 and g > b * 1.15):
+            continue
+        p.material_index = mi
+        n = Vector(p.normal)
+        e1 = n.cross(Z)
+        e1 = e1.normalized() if e1.length > 1e-4 else Vector((1, 0, 0))
+        e2 = n.cross(e1).normalized()
+        for l in p.loop_indices:
+            co = t.data.vertices[t.data.loops[l].vertex_index].co * scale
+            uv[l].uv = (co.dot(e1) / tile, co.dot(e2) / tile)
+
+
+# One theme for the street: Kenney's house blocks recoloured into Rinse's palette
+# (soft pastel walls, warm or slate roofs) instead of its green-and-white default.
+HOUSE_THEMES = [
+    ((244, 232, 214), (196, 98, 72)),   # cream / terracotta
+    ((214, 232, 226), (74, 96, 120)),   # mint / slate
+    ((246, 214, 196), (122, 150, 112)), # peach / sage
+    ((222, 230, 244), (160, 86, 82)),   # powder blue / brick
+]
+K_ROOF = (97, 203, 139)
+K_WALLS = [(255, 255, 255), (253, 228, 199)]
+
+
+_THEMED = {}  # palette variant -> recoloured material, shared by every house using it
+
+
+def theme_kenney(t, variant):
+    import numpy as np
+    variant %= len(HOUSE_THEMES)
+    wall, roof = HOUSE_THEMES[variant]
+    src = next(m for m in t.data.materials if m and m.use_nodes)
+    node = next(n for n in src.node_tree.nodes if n.type == "TEX_IMAGE" and n.image)
+    img = node.image
+    W, H = img.size
+    px = np.array(img.pixels[:], dtype=np.float32).reshape(-1, 4)
+    out = px.copy()
+
+    def swap(old, new):
+        hit = np.all(np.abs(px[:, :3] - np.array(old) / 255.0) < 0.02, axis=1)
+        out[hit, :3] = np.array(new) / 255.0
+
+    if variant in _THEMED:
+        themed = _THEMED[variant]
+    else:
+        swap(K_ROOF, roof)
+        for w in K_WALLS:
+            swap(w, wall)
+        themed = None
+    # A brand-new image (not a copy of the file-backed one): the exporter would
+    # otherwise re-read the original PNG from disk and drop the recolour.
+    if themed is None:
+        themed_img = bpy.data.images.new(f"houses_{variant}", W, H, alpha=True)
+        themed_img.pixels[:] = out.ravel()
+        themed_img.file_format = "PNG"
+        themed_img.pack()
+        themed = src.copy()
+        themed.name = f"House_{variant}"
+        next(n for n in themed.node_tree.nodes if n.type == "TEX_IMAGE").image = themed_img
+        _THEMED[variant] = themed
+    # Low green bits are yard bushes, not roof: they keep the plant-green atlas.
+    t.data.materials.clear()
+    t.data.materials.append(themed)
+    t.data.materials.append(src)
+    uv = t.data.uv_layers.active.data
+    zmax = max(v.co.z for v in t.data.vertices)
+    g = np.array(K_ROOF) / 255.0
+    for p in t.data.polygons:
+        p.material_index = 0
+        if p.center.z > zmax * 0.35:
+            continue
+        u = sum(uv[l].uv.x for l in p.loop_indices) / p.loop_total
+        v = sum(uv[l].uv.y for l in p.loop_indices) / p.loop_total
+        i = min(H - 1, int((v % 1) * H)) * W + min(W - 1, int((u % 1) * W))
+        if np.all(np.abs(px[i, :3] - g) < 0.02):
+            p.material_index = 1
+
 
 def build_world():
     """The street around the wash bay: road, pavements, houses, trees, lamps and
@@ -1030,13 +1200,23 @@ def build_world():
     for x in range(-60, 61, 15):
         objs.extend(lamp(x, 11.2))
     # Houses across the street, behind the bay and down both sides.
-    for k, x in enumerate(range(-48, 49, 12)):
-        objs.extend(house(x + rnd.uniform(-1, 1), 26.5, -1, rnd.uniform(7, 9), 7, rnd.uniform(5.2, 6.4)))
+    # Houses: Kenney City Kit Suburban (CC0) blocks, recoloured to the Rinse palette
+    # (theme_kenney). Kenney fronts face -Y; scale 6.5 = ~8 m wide.
+    KS = 6.5
+    kinds = [f"kenney_suburban/Models/GLB format/building-type-{c}.glb" for c in "abcdefghijklmnopqrstu"]
+
+    def kenney_house(x, y, face):
+        k = rnd.choice(kinds)
+        t = vendor_glb(k, lambda t, v=len(_TEMPLATES): theme_kenney(t, v))
+        return place(t, x, y, 0.0 if face < 0 else math.pi, KS)
+
+    for x in range(-48, 49, 12):
+        objs.append(kenney_house(x + rnd.uniform(-1, 1), 26.5, -1))
     for x in (-40, -28, -16, 16, 28, 40):
-        objs.extend(house(x, -17, 1, rnd.uniform(7, 9), 7, rnd.uniform(5.2, 6.4)))
+        objs.append(kenney_house(x, -17, 1))
     for y in (-6, 4):
         for sx in (-22, 22):
-            objs.extend(house(sx, y, 1 if y < 0 else -1, 7, 7, 5.6))
+            objs.append(kenney_house(sx, y, 1 if y < 0 else -1))
     # Trees between the houses and along the street.
     for k in range(40):
         a = rnd.uniform(0, math.tau)
@@ -1044,9 +1224,9 @@ def build_world():
         x, y = math.cos(a) * r, math.sin(a) * r
         if 10 < y < 21 or (abs(x) < 14 and -10 < y < 10):
             continue  # keep the road and the lot clear
-        objs.extend(tree(x, y, rnd.uniform(0.9, 1.4)))
+        pass  # trees: nature kit, scattered in the client
     for x in range(-56, 57, 10):
-        objs.extend(tree(x + 3, 22.2, 1.0))
+        pass
     # Rolling hills close the horizon.
     for k in range(14):
         a = k / 14 * math.tau + rnd.uniform(-0.1, 0.1)
