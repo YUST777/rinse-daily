@@ -400,7 +400,9 @@ try {
 } catch {
   // private mode: use the default
 }
-const walkMode = () => (walkPref === 'walk' || walkPref === 'fixed' ? walkPref === 'walk' : !(COARSE && innerHeight > innerWidth));
+// Dishes are always the fixed close-up (learn soap / blast / rinse first); the car is where you walk.
+const carRound = () => jobs.length > 0 && job().round.kind === 'car';
+const walkMode = () => carRound() && (walkPref === 'walk' || walkPref === 'fixed' ? walkPref === 'walk' : !(COARSE && innerHeight > innerWidth));
 const walking = () => playing && !flying && walkMode();
 const BOUNDS = new THREE.Box3(new THREE.Vector3(-12, 0, -8.5), new THREE.Vector3(12, 0, 4.7)); // inside the fence, off the road, before the back wall
 // Ground under a point: the pad, the top of any solid (table, walls, posts read as
@@ -855,15 +857,47 @@ async function startRound() {
   captureT = 0;
   ui.stars(0);
   const v = overview(j);
+  syncModeUi();
+  lastWalk = walkMode();
   if (walkMode()) {
     const eye = standSpot(j, v.target, v.pos);
     await fly(eye, v.target, 1300);
     walker.placeAt(eye, v.target);
   } else await fly(v.pos, v.target, 1300);
   setStage('soap');
+  if (j.round.kind === 'car') await walkHelp();
   if (j.round.kind === 'car') j.wash.capture(); // the filthy first frame
   controls.enabled = true;
   playing = true;
+}
+
+// The first car of a player's life: a one-time card that you can walk now, and how.
+async function walkHelp() {
+  try {
+    if (localStorage.getItem('rinse.walkHelp')) return;
+    localStorage.setItem('rinse.walkHelp', '1');
+  } catch {
+    // no storage: show it every time, harmless
+  }
+  const sheet = document.getElementById('walk-help')!;
+  const portrait = COARSE && innerHeight > innerWidth;
+  document.getElementById('walk-keys')!.innerHTML = portrait
+    ? 'Turn your phone sideways to walk around the car and jump on it.<br>Or stay upright: tap a part, hold to spray.'
+    : COARSE
+      ? 'Left thumb: walk &middot; Drag right side: look<br>Hold <b>Spray</b> &middot; <b>Jump</b> onto the car &middot; <b>Crouch</b> for wheels'
+      : '<b>WASD</b> walk &middot; <b>Mouse</b> look &middot; <b>Hold click</b> spray<br><b>Space</b> jump onto the car &middot; <b>Shift</b> crouch for wheels';
+  sheet.classList.remove('is-hidden');
+  sfx.ui('popup');
+  await new Promise<void>((done) =>
+    document.getElementById('walk-go')!.addEventListener(
+      'click',
+      () => {
+        sheet.classList.add('is-hidden');
+        done();
+      },
+      { once: true }
+    )
+  );
 }
 
 async function finishShift() {
@@ -1101,6 +1135,7 @@ document.getElementById('jump')!.addEventListener('pointerdown', (e) => {
 const modeBtn = document.getElementById('ctl-mode')!;
 function syncModeUi() {
   const w = walkMode();
+  document.body.classList.toggle('car-round', carRound());
   modeBtn.textContent = w ? 'Walk' : 'Fixed';
   document.body.classList.toggle('walk', w);
   document.body.classList.toggle('walk-touch', w && COARSE);
@@ -1113,8 +1148,16 @@ modeBtn.addEventListener('click', (e) => {
   } catch {
     // not remembered, still switched
   }
-  syncModeUi();
   sfx.click();
+  applyMode();
+});
+// Switch the camera over when the mode changes mid-round (toggle, or turning the phone).
+let lastWalk = false;
+function applyMode() {
+  syncModeUi();
+  const w = walkMode();
+  if (w === lastWalk) return;
+  lastWalk = w;
   if (!playing || !jobs.length) return;
   const v = overview(job());
   if (walkMode()) {
@@ -1126,9 +1169,9 @@ modeBtn.addEventListener('click', (e) => {
     if (document.pointerLockElement) document.exitPointerLock();
     void fly(v.pos, v.target, 700).then(() => (controls.enabled = true));
   }
-});
+}
 syncModeUi();
-window.addEventListener('resize', syncModeUi);
+window.addEventListener('resize', applyMode);
 canvas.addEventListener('pointermove', setPointer);
 canvas.addEventListener('pointerleave', () => (reticle.style.opacity = '0'));
 canvas.addEventListener('pointerenter', () => (reticle.style.opacity = ''));

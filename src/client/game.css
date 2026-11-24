@@ -777,3 +777,6 @@ body.walk-touch .joy {
   position: absolute; left: 50%; top: 50%; width: 48px; height: 48px; margin: -24px 0 0 -24px;
   border-radius: 50%; background: rgba(255, 255, 255, 0.8);
 }
+#ctl-mode { display: none; }
+body.car-round #ctl-mode { display: inline-flex; }
+#walk-keys { line-height: 1.7; }

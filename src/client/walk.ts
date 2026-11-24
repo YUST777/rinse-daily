@@ -14,12 +14,14 @@ const CROUCH = 0.5;
 const RAMP = 5; // axis units per second, in and out
 const EYE_STAND = 1.62; // 0.9 x 1.8 m
 const EYE_CROUCH = 0.99; // 0.9 x 1.1 m
-const RADIUS = 0.25; // body samples sit this far from the centre
+const RADIUS = 0.32; // body samples sit this far out: the camera never pokes into the car
 const STEP = 0.4;
 const GRAVITY = 16; // snappier than 9.81: a hop, not a moon jump
 const JUMP_H = 1.2; // ground -> hood (~0.9 m), hood -> roof (~1.5 m)
 const COYOTE = 0.15;
 const PITCH_MAX = 1.35;
+
+const RIM = Array.from({ length: 8 }, (_, i) => [Math.cos((i * Math.PI) / 4) * RADIUS, Math.sin((i * Math.PI) / 4) * RADIUS] as const);
 
 export type HeightAt = (x: number, z: number) => number;
 
@@ -60,9 +62,11 @@ export class Walker {
     this.ax.set(0, 0);
   }
 
-  // Highest ground under the body (centre + 4 samples on its rim).
+  // Highest ground under the body: centre + 8 samples round its rim, so corners count too.
   private ground(h: HeightAt, x: number, z: number) {
-    return Math.max(h(x, z), h(x + RADIUS, z), h(x - RADIUS, z), h(x, z + RADIUS), h(x, z - RADIUS));
+    let g = h(x, z);
+    for (let i = 0; i < 8; i++) g = Math.max(g, h(x + RIM[i]![0], z + RIM[i]![1]));
+    return g;
   }
 
   update(dt: number, heightAt: HeightAt, bounds: THREE.Box3, camera: THREE.PerspectiveCamera) {
