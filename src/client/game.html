@@ -49,7 +49,16 @@
         <p class="hint" id="hint"></p>
         <button class="btn btn-ghost is-hidden" id="find">Find dirt</button>
         <button class="btn btn-ghost is-hidden" id="rotate" title="Turn the fan nozzle (R)">Fan ↔</button>
+        <button class="btn btn-ghost" id="ctl-mode" title="Walk around (WASD, mouse to look, Space jump, Shift crouch) or fixed camera (tap a part)">Walk</button>
       </div>
+    </div>
+
+    <!-- Walk mode on touch: left-thumb joystick (appears where you press), Spray and Crouch -->
+    <div class="joy" id="joy" aria-hidden="true"><i id="joy-knob"></i></div>
+    <div class="walk-pad">
+      <button class="btn walk-btn" id="crouch" aria-label="Crouch">Crouch</button>
+      <button class="btn walk-btn" id="jump" aria-label="Jump">Jump</button>
+      <button class="btn walk-btn walk-fire" id="fire" aria-label="Spray (hold)">Spray</button>
     </div>
 
     <div class="toast" id="toast" role="status"></div>

@@ -752,3 +752,28 @@ button {
 #reticle::before { left: 0; border-right-color: transparent; border-top-color: transparent; border-bottom-color: transparent; }
 #reticle::after { right: 0; border-left-color: transparent; border-top-color: transparent; border-bottom-color: transparent; }
 @media (pointer: coarse) { #reticle { display: none; } }
+
+/* Walk mode: reticle fixed at centre; touch gets a floating joystick and thumb buttons. */
+body.walk #reticle { display: block; }
+.joy, .walk-pad { display: none; }
+body.walk-touch .walk-pad {
+  display: flex; flex-direction: column; align-items: flex-end; gap: 12px;
+  position: fixed; right: max(16px, env(safe-area-inset-right)); bottom: max(90px, env(safe-area-inset-bottom));
+  z-index: 6;
+}
+.walk-btn {
+  min-width: 64px; min-height: 48px; border-radius: 999px; touch-action: none; user-select: none;
+  background: var(--panel); border: 1px solid var(--line); color: inherit; backdrop-filter: blur(8px);
+}
+.walk-btn.is-on { outline: 2px solid currentColor; }
+.walk-fire { width: 88px; height: 88px; font-weight: 700; }
+body.walk-touch .joy {
+  display: block; position: fixed; left: 0; top: 0; width: 112px; height: 112px; margin: -56px 0 0 -56px;
+  border-radius: 50%; border: 2px solid rgba(255, 255, 255, 0.35); background: rgba(0, 0, 0, 0.15);
+  pointer-events: none; z-index: 6; opacity: 0; transition: opacity 0.15s;
+}
+.joy.is-on { opacity: 1 !important; }
+.joy i {
+  position: absolute; left: 50%; top: 50%; width: 48px; height: 48px; margin: -24px 0 0 -24px;
+  border-radius: 50%; background: rgba(255, 255, 255, 0.8);
+}

@@ -942,7 +942,7 @@ float pore = smoothstep(0.66, 0.72, grain2 + 0.12 * (1.0 - foamS)); // always a 
 float cFoam = clamp((foamS * (1.0 - pore) - 0.5) * 3.2 + 0.5, 0.0, 1.0); // crisp-edged blobs, like the reference
 // Off-white with a faint cool shadow in the thin, low parts; brighter on the thick lumps.
 // Bright, flat white: reads at a glance against dirt and paint alike.
-vec3 foamCol = mix(vec3(0.74, 0.78, 0.82), vec3(0.9, 0.91, 0.91), smoothstep(0.2, 0.6, foamH)); // below bloom threshold
+vec3 foamCol = mix(vec3(0.56, 0.6, 0.64), vec3(0.74, 0.75, 0.76), smoothstep(0.2, 0.6, foamH)); // albedo, not light: x3 sun still stays under the bloom threshold
 foamCol *= 0.97 + 0.04 * fgrain;
 diffuseColor.rgb = mix(diffuseColor.rgb, foamCol, cFoam);
 // Parts you aren't working on step back.
@@ -955,7 +955,7 @@ if (unfocused) diffuseColor.rgb = mix(vec3(dot(diffuseColor.rgb, vec3(0.3, 0.59,
 roughnessFactor = mix(roughnessFactor, 0.04, wet);
 roughnessFactor = mix(roughnessFactor, mix(0.9, 0.45, wet), grimy);
 roughnessFactor = mix(roughnessFactor, 0.5, cTar);
-roughnessFactor = mix(roughnessFactor, mix(0.75, 0.45, foamH), cFoam); // creamy satin, a soft sheen on the lumps`
+roughnessFactor = mix(roughnessFactor, mix(0.9, 0.7, foamH), cFoam); // matte cream: no hot specular on the suds`
         )
         .replace(
           '#include <metalnessmap_fragment>',

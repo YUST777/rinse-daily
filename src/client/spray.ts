@@ -365,7 +365,7 @@ export class Spray {
       this.splash.emit(from, v, (0.2 + Math.random() * 0.3) * lifeScale);
     }
     // Impact mist: the soft white cloud that sells the pressure.
-    for (let k = 0, m = this.count('puff', (kind === 'blast' ? 30 : 14) * this.em, dt); k < m; k++) {
+    for (let k = 0, m = this.count('puff', (kind === 'blast' ? 30 : 0) * this.em, dt); k < m; k++) { // mist is the pressure jet's; foam and rinse don't fog the view
       v.set((Math.random() - 0.5) * 0.8, Math.random() * 0.4, (Math.random() - 0.5) * 0.8).addScaledVector(out, 0.5).multiplyScalar(Math.sqrt(this.scale));
       this.puff.emit(at, v, 0.4 + Math.random() * 0.5);
     }

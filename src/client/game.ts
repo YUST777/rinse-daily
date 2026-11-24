@@ -20,6 +20,7 @@ import { ADR_SECONDS, SOAP_COUNT, SOAP_STICK, TAU, Washable, type Tool } from '.
 import { Spray } from './spray';
 import { Sfx, type Material } from './sfx';
 import { buildEnv, buildSky, buildNature, natureTime, skyEnvironment } from './scenery';
+import { Walker } from './walk';
 import { ui } from './ui';
 import { Props } from './props';
 
@@ -387,6 +388,46 @@ let wallet: Wallet = { coins: 0, levels: { pressure: 0, nozzle: 0 } };
 let roundIx = 0;
 let stage: Stage = 'soap';
 let focus = -1;
+let aimPart = -1; // walk mode: the part the jet last hit (shown on the meter)
+// ---- walk mode (walk.ts): WASD / joystick + look, aim at screen centre, clean whatever
+// the jet hits. Fixed mode is the tap-a-part orbit camera. Phones held upright default to
+// fixed; the toggle is remembered.
+const walker = new Walker();
+const COARSE = matchMedia('(pointer: coarse)').matches;
+let walkPref: string | null = null;
+try {
+  walkPref = localStorage.getItem('rinse.controls');
+} catch {
+  // private mode: use the default
+}
+const walkMode = () => (walkPref === 'walk' || walkPref === 'fixed' ? walkPref === 'walk' : !(COARSE && innerHeight > innerWidth));
+const walking = () => playing && !flying && walkMode();
+const BOUNDS = new THREE.Box3(new THREE.Vector3(-12, 0, -8.5), new THREE.Vector3(12, 0, 4.7)); // inside the fence, off the road, before the back wall
+// Ground under a point: the pad, the top of any solid (table, walls, posts read as
+// tall ground and block), and the car body itself, found with a down-ray.
+const downRay = new THREE.Raycaster();
+downRay.firstHitOnly = true;
+const carBox = new THREE.Box3();
+const DOWN = new THREE.Vector3(0, -1, 0);
+const rayFrom = new THREE.Vector3();
+function heightAt(x: number, z: number) {
+  let h = 0;
+  for (const b of SOLIDS) if (x > b.min.x && x < b.max.x && z > b.min.z && z < b.max.z) h = Math.max(h, b.max.y);
+  if (jobs.length && job().round.kind === 'car' && x > carBox.min.x && x < carBox.max.x && z > carBox.min.z && z < carBox.max.z) {
+    downRay.set(rayFrom.set(x, carBox.max.y + 1, z), DOWN);
+    const hit = downRay.intersectObject(job().wash.mesh, false)[0];
+    if (hit) h = Math.max(h, hit.point.y);
+  }
+  return h;
+}
+// Where to stand for a job: back from it along the overview direction, at eye height.
+function standSpot(j: Job, target: THREE.Vector3, from: THREE.Vector3) {
+  const dir = from.clone().sub(target).setY(0);
+  if (dir.lengthSq() < 1e-6) dir.set(1, 0, 0);
+  const eye = target.clone().addScaledVector(dir.normalize(), j.round.kind === 'car' ? 3.2 : 0.95);
+  eye.y = 1.62;
+  return eye;
+}
 let playing = false; // input live and the clock running
 let spraying = false;
 let seconds = 0;
@@ -491,7 +532,8 @@ function setStage(s: Stage) {
   if (s === 'soap') ui.hint(`Foam up the whole ${j.round.title.toLowerCase()}`);
   if (s === 'rinse') ui.hint('Rinse the soap off');
   if (s === 'blast') {
-    if (j.wash.parts.length === 1) void selectPart(0);
+    if (walkMode()) ui.hint(COARSE ? 'Aim at the dirt and hold Spray' : 'Aim at the dirt and hold to blast');
+    else if (j.wash.parts.length === 1) void selectPart(0);
     else ui.hint('Tap a part to blast it');
   }
   refreshHud();
@@ -583,12 +625,19 @@ function refreshHud() {
   );
   if (stage === 'soap') ui.meter(Math.min(1, w.foamCover / SOAP_DONE), 'Soaped');
   else if (stage === 'rinse') ui.meter(Math.min(1, (1 - w.foamCover) / (1 - RINSE_DONE)), 'Rinsed');
-  else ui.meter(focus >= 0 ? w.progress(focus) : w.overall(), focus >= 0 ? w.parts[focus]!.name : 'Clean');
+  else {
+    const shown = focus >= 0 ? focus : walkMode() ? aimPart : -1;
+    ui.meter(shown >= 0 ? w.progress(shown) : w.overall(), shown >= 0 ? w.parts[shown]!.name : 'Clean');
+  }
   ui.findDirt(stage === 'blast' && focus >= 0 && w.progress(focus) > 0.9);
 }
 
 async function selectPart(p: number) {
   const j = job();
+  if (walkMode()) {
+    ui.toast(`Walk up to the ${j.wash.parts[p]!.name.toLowerCase()} and spray it`);
+    return;
+  }
   if (j.wash.done[p]) {
     ui.toast(`${j.wash.parts[p]!.name} is already spotless`);
     return;
@@ -607,6 +656,7 @@ async function selectPart(p: number) {
 async function unfocus() {
   focus = -1;
   job().wash.focus(-1);
+  if (walkMode()) return; // you're already standing where you want
   const v = overview(job());
   await fly(v.pos, v.target, 800);
   controls.enabled = true;
@@ -805,7 +855,11 @@ async function startRound() {
   captureT = 0;
   ui.stars(0);
   const v = overview(j);
-  await fly(v.pos, v.target, 1300);
+  if (walkMode()) {
+    const eye = standSpot(j, v.target, v.pos);
+    await fly(eye, v.target, 1300);
+    walker.placeAt(eye, v.target);
+  } else await fly(v.pos, v.target, 1300);
   setStage('soap');
   if (j.round.kind === 'car') j.wash.capture(); // the filthy first frame
   controls.enabled = true;
@@ -870,6 +924,7 @@ const ray = new THREE.Raycaster();
 ray.firstHitOnly = true;
 const reticle = document.getElementById('reticle')!;
 function setPointer(e: PointerEvent) {
+  if (walking()) return; // aim is the screen centre
   reticle.style.transform = `translate(${e.clientX}px, ${e.clientY}px)`;
   const r = canvas.getBoundingClientRect();
   pointer.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
@@ -924,6 +979,16 @@ canvas.addEventListener(
     touches.add(e.pointerId);
     sfx.unlock();
     if (!playing || flying) return;
+    if (walkMode()) {
+      e.stopImmediatePropagation(); // no orbiting
+      if (e.pointerType === 'mouse') {
+        if (!document.pointerLockElement) canvas.requestPointerLock?.()?.catch?.(() => {});
+        if (e.button === 0) startSpray();
+      } else if (e.clientX < innerWidth * 0.45) joyStart(e);
+      else lookId = e.pointerId;
+      lookLast.set(e.clientX, e.clientY);
+      return;
+    }
     setPointer(e);
     const hit = e.button === 0 && touches.size === 1 ? hitJob() : undefined;
     if (!hit && e.button === 0 && touches.size === 1 && props.raycast(ray.ray, job().dist * 2.5)) {
@@ -948,23 +1013,139 @@ canvas.addEventListener(
         return;
       }
     }
-    spraying = true;
-    fireStart = performance.now() / 1000;
-    isHitting = false;
-    lastHit = null;
+    startSpray();
   },
   { capture: true }
 );
+function startSpray() {
+  spraying = true;
+  fireStart = performance.now() / 1000;
+  isHitting = false;
+  lastHit = null;
+}
+// Walk-mode look and joystick.
+let lookId = -1;
+const lookLast = new THREE.Vector2();
+let joyId = -1;
+const joyO = new THREE.Vector2();
+const joyEl = document.getElementById('joy')!;
+const joyKnob = document.getElementById('joy-knob')!;
+function joyStart(e: PointerEvent) {
+  joyId = e.pointerId;
+  joyO.set(e.clientX, e.clientY);
+  joyEl.style.transform = `translate(${e.clientX}px, ${e.clientY}px)`;
+  joyEl.classList.add('is-on');
+}
+function joyEnd() {
+  joyId = -1;
+  walker.stick.set(0, 0);
+  joyKnob.style.transform = '';
+  joyEl.classList.remove('is-on');
+}
+canvas.addEventListener('pointermove', (e) => {
+  if (!walking()) return;
+  if (e.pointerType === 'mouse') {
+    if (document.pointerLockElement === canvas) walker.look(e.movementX * 0.0022, e.movementY * 0.0022);
+  } else if (e.pointerId === joyId) {
+    const d = new THREE.Vector2(e.clientX - joyO.x, e.clientY - joyO.y);
+    if (d.length() > 56) d.setLength(56);
+    joyKnob.style.transform = `translate(${d.x}px, ${d.y}px)`;
+    walker.stick.set(d.x / 56, -d.y / 56);
+  } else if (e.pointerId === lookId) {
+    walker.look((e.clientX - lookLast.x) * 0.006, (e.clientY - lookLast.y) * 0.006);
+    lookLast.set(e.clientX, e.clientY);
+  }
+});
+// Shift: hold to crouch. C: toggle crouch. Space: jump.
+window.addEventListener('keydown', (e) => {
+  if (!walkMode() || e.repeat) return;
+  walker.keys.add(e.code);
+  if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') setCrouch(true);
+  if (e.code === 'KeyC' || e.code === 'ControlLeft') setCrouch(!walker.crouch);
+  if (e.code === 'Space') {
+    e.preventDefault(); // no page scroll, no re-clicking a focused button
+    if (walking()) walker.jump();
+  }
+});
+window.addEventListener('keyup', (e) => {
+  walker.keys.delete(e.code);
+  if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') setCrouch(false);
+});
+window.addEventListener('blur', () => walker.keys.clear()); // no stuck keys after alt-tab
+function setCrouch(on: boolean) {
+  if (walker.crouch === on) return;
+  walker.crouch = on;
+  document.getElementById('crouch')?.classList.toggle('is-on', on);
+  sfx.click();
+}
+// Touch buttons: hold Spray, tap Crouch.
+const fireBtn = document.getElementById('fire')!;
+fireBtn.addEventListener('pointerdown', (e) => {
+  e.preventDefault();
+  sfx.unlock();
+  if (walking()) startSpray();
+});
+for (const ev of ['pointerup', 'pointercancel', 'pointerleave'])
+  fireBtn.addEventListener(ev, () => {
+    if (spraying) {
+      spraying = false;
+      check();
+    }
+  });
+document.getElementById('crouch')!.addEventListener('click', () => walking() && setCrouch(!walker.crouch));
+document.getElementById('jump')!.addEventListener('pointerdown', (e) => {
+  e.preventDefault();
+  if (walking()) walker.jump();
+});
+// Walk / Fixed toggle, remembered.
+const modeBtn = document.getElementById('ctl-mode')!;
+function syncModeUi() {
+  const w = walkMode();
+  modeBtn.textContent = w ? 'Walk' : 'Fixed';
+  document.body.classList.toggle('walk', w);
+  document.body.classList.toggle('walk-touch', w && COARSE);
+}
+modeBtn.addEventListener('click', (e) => {
+  e.stopPropagation();
+  walkPref = walkMode() ? 'fixed' : 'walk';
+  try {
+    localStorage.setItem('rinse.controls', walkPref);
+  } catch {
+    // not remembered, still switched
+  }
+  syncModeUi();
+  sfx.click();
+  if (!playing || !jobs.length) return;
+  const v = overview(job());
+  if (walkMode()) {
+    focus = -1;
+    job().wash.focus(-1);
+    const eye = standSpot(job(), v.target, camera.position);
+    void fly(eye, v.target, 700).then(() => walker.placeAt(eye, v.target));
+  } else {
+    if (document.pointerLockElement) document.exitPointerLock();
+    void fly(v.pos, v.target, 700).then(() => (controls.enabled = true));
+  }
+});
+syncModeUi();
+window.addEventListener('resize', syncModeUi);
 canvas.addEventListener('pointermove', setPointer);
 canvas.addEventListener('pointerleave', () => (reticle.style.opacity = '0'));
 canvas.addEventListener('pointerenter', () => (reticle.style.opacity = ''));
 const release = (e: PointerEvent) => {
   touches.delete(e.pointerId);
+  if (e.pointerId === joyId) joyEnd();
+  if (e.pointerId === lookId) lookId = -1;
+  if (walkMode() && e.pointerType !== 'mouse' && e.pointerId !== joyId) {
+    // touch look/joystick never sprays; only the Spray button does
+    if (!flying && playing) controls.enabled = !walkMode();
+    return;
+  }
   if (spraying) {
     spraying = false;
     check();
   }
-  if (!flying && playing) controls.enabled = true;
+  if (!flying && playing) controls.enabled = !walkMode();
 };
 canvas.addEventListener('pointerup', release);
 canvas.addEventListener('pointercancel', release);
@@ -1010,11 +1191,22 @@ function frame() {
   prevT = now;
   const t = now / 1000;
   natureTime.value = t;
-  if (!flying) {
-    controls.update();
-    // Orbiting and zooming can't push the camera into the car, walls, posts or roof.
-    const safe = safeCam(camera.position, controls.target);
-    if (safe.distanceToSquared(camera.position) > 1e-8) camera.position.copy(safe);
+  if (walking()) {
+    controls.enabled = false;
+    carBox.setFromObject(job().wash.mesh);
+    const p = walker.pos;
+    walker.ceiling = p.x > CANOPY.min.x && p.x < CANOPY.max.x && p.z > CANOPY.min.z && p.z < CANOPY.max.z ? CANOPY.max.y - 0.1 : Infinity;
+    walker.update(dt, heightAt, BOUNDS, camera);
+    pointer.set(0, 0);
+    reticle.style.transform = `translate(${innerWidth / 2}px, ${innerHeight / 2}px)`;
+  } else {
+    if (document.pointerLockElement) document.exitPointerLock();
+    if (!flying) {
+      controls.update();
+      // Orbiting and zooming can't push the camera into the car, walls, posts or roof.
+      const safe = safeCam(camera.position, controls.target);
+      if (safe.distanceToSquared(camera.position) > 1e-8) camera.position.copy(safe);
+    }
   }
   camVel.subVectors(camera.position, prevCam).divideScalar(Math.max(dt, 1e-3));
   prevCam.copy(camera.position);
@@ -1034,7 +1226,7 @@ function frame() {
   aim.quaternion.setFromRotationMatrix(aimM).slerp(q, 0.7);
   // The washer is a view model: shrinking it toward the camera looks identical on
   // screen but keeps the nozzle in front of small, close jobs like a plate.
-  const gs = THREE.MathUtils.clamp(camera.position.distanceTo(controls.target) / 2.4, 0.12, 1);
+  const gs = THREE.MathUtils.clamp(camera.position.distanceTo(walking() ? job().center : controls.target) / 2.4, 0.12, 1);
   aim.scale.setScalar(gs);
   // Pressure kick: the gun buzzes hard while the jet is on (harder on grime).
   const kick = spraying ? (stage === 'blast' ? (hitDirty ? 0.014 : 0.009) : 0.004) : 0;
@@ -1091,6 +1283,7 @@ function frame() {
         }
         wasDirtyHit = hitDirty;
         hitMaterial = materialOf(j, hit.face!);
+        if (walkMode()) aimPart = j.wash.partOfFace(hit.face!);
         // Haptics: a soft tick train while blasting grime, purr-free for foam.
         buzzIn -= dt;
         if (stage === 'blast' && hitDirty && buzzIn <= 0) {
@@ -1310,6 +1503,6 @@ if (location.search.includes('debug')) {
       return w.reached().map((r) => Math.round(r * 1000) / 1000);
     },
     rinseSfx: () => sfx,
-    rinseState: () => ({ roundIx, stage, focus, playing, flying, total: jobs.map((j) => Array.from(j.wash.total)), cover: jobs[roundIx]?.wash.foamCover }),
+    rinseState: () => ({ roundIx, stage, focus, playing, flying, total: jobs.map((j) => Array.from(j.wash.total)), cover: jobs[roundIx]?.wash.foamCover, feet: walker.pos.toArray().map((v) => +v.toFixed(2)) }),
   });
 }
