@@ -36,7 +36,11 @@ export class Walker {
   readonly stick = new THREE.Vector2(); // touch joystick, -1..1 (y up = forward)
   private ax = new THREE.Vector2(); // processed input: x strafe, y forward
   private vy = 0;
-  private grounded = true;
+  grounded = true;
+  // Per-frame events for sound: distance walked on the ground, a jump, a landing speed.
+  walked = 0;
+  jumped = false;
+  landed = 0;
   private airT = 0;
   private wantJump = false;
   private fwd = new THREE.Vector3();
@@ -91,6 +95,10 @@ export class Walker {
     const mz = (this.fwd.z * this.ax.y + this.right.z * this.ax.x) * WALK * m * dt;
     // Move, else slide along whichever axis is free.
     const p = this.pos;
+    const x0 = p.x;
+    const z0 = p.z;
+    this.jumped = false;
+    this.landed = 0;
     const free = (x: number, z: number) => this.ground(heightAt, x, z) <= p.y + STEP;
     if (free(p.x + mx, p.z + mz)) p.set(p.x + mx, p.y, p.z + mz);
     else if (free(p.x + mx, p.z)) p.x += mx;
@@ -98,12 +106,14 @@ export class Walker {
     p.x = THREE.MathUtils.clamp(p.x, bounds.min.x, bounds.max.x);
     p.z = THREE.MathUtils.clamp(p.z, bounds.min.z, bounds.max.z);
 
+    this.walked = this.grounded ? Math.hypot(p.x - x0, p.z - z0) : 0;
     // Vertical: step up / snap down onto ground within STEP, otherwise fall.
     const g = this.ground(heightAt, p.x, p.z);
     this.airT = this.grounded ? 0 : this.airT + dt;
     if (this.wantJump && (this.grounded || this.airT < COYOTE)) {
       this.vy = Math.sqrt(2 * GRAVITY * JUMP_H);
       this.grounded = false;
+      this.jumped = true;
       this.airT = COYOTE;
     }
     this.wantJump = false;
@@ -114,6 +124,7 @@ export class Walker {
       p.y += this.vy * dt;
       if (p.y <= g) {
         p.y = g;
+        this.landed = Math.max(0.01, -this.vy);
         this.vy = 0;
         this.grounded = true;
       }

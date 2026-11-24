@@ -6,7 +6,7 @@
 // If a sample hasn't loaded (or failed), the old synthesized sound plays instead.
 // Music: public/sfx/music.mp3, looped under everything and ducked while spraying.
 
-export type Material = 'ceramic' | 'metal' | 'glass' | 'rubber';
+export type Material = 'ceramic' | 'metal' | 'glass' | 'rubber' | 'plush';
 type Tool = 'soap' | 'blast' | 'rinse';
 type SprayState = { tool: Tool; dirty: boolean; material: Material };
 
@@ -14,9 +14,11 @@ type SprayState = { tool: Tool; dirty: boolean; material: Material };
 const ONE_SHOTS = {
   spray_start: 3, spray_stop: 3, foam_attack: 1, soap_dissolve: 3, bubble: 6, grime_crackle: 4, clean_squeak: 4, chunk_pop: 4, sparkle: 3, milestone: 1, shine_sweep: 1,
   part_done: 3, round_done: 1, shift_done: 1, purchase: 1, button: 2, start_job: 1, popup: 1, invalid: 1, tick: 2, star: 1,
+  footstep: 4, step_metal: 3, jump: 2, land: 2, land_metal: 2, drips: 3, rustle: 2, coin: 3,
 } as const;
 type OneShot = keyof typeof ONE_SHOTS;
-const LOOPS = ['blast_loop', 'rinse_loop', 'soap_loop', 'hit_ceramic', 'hit_metal', 'hit_glass', 'hit_rubber'] as const;
+const LOOPS = ['blast_loop', 'rinse_loop', 'soap_loop', 'hit_ceramic', 'hit_metal', 'hit_glass', 'hit_rubber', 'hit_plush', 'ambience'] as const;
+const AMBIENCE_VOL = 0.16; // a bed you feel more than hear
 type LoopName = (typeof LOOPS)[number];
 
 // Pentatonic steps (semitones) so successive part chimes climb a pleasant scale.
@@ -121,6 +123,7 @@ export class Sfx {
       const b = this.buffers.get(name);
       if (b) this.voices.set(name, this.startLoop(b, 'lowpass'));
     }
+    this.level('ambience', AMBIENCE_VOL, 2); // birds and breeze fade in under everything
   }
 
   // A looping source that always runs; its gain decides whether you hear it.
@@ -179,6 +182,8 @@ export class Sfx {
     if (on !== this.wasOn) {
       if (on && this.offFor > 0.25) this.play(s.tool === 'soap' ? 'foam_attack' : 'spray_start', 0.45);
       if (!on && this.onFor > 0.25) this.play('spray_stop', 0.4);
+      // After a real wash, the surface keeps dripping for a moment.
+      if (!on && this.onFor > 0.8 && s.tool !== 'soap') setTimeout(() => this.play('drips', 0.35), 300);
       this.wasOn = on;
       this.onFor = this.offFor = 0;
     }
@@ -192,7 +197,7 @@ export class Sfx {
     // Material layer only while the water lands; the jet on grime is duller,
     // and it brightens as the spot comes clean (you hear it before you see it).
     const mat: LoopName = `hit_${s.material}`;
-    for (const n of ['hit_ceramic', 'hit_metal', 'hit_glass', 'hit_rubber'] as const) {
+    for (const n of ['hit_ceramic', 'hit_metal', 'hit_glass', 'hit_rubber', 'hit_plush'] as const) {
       this.level(n, on && hitting && n === mat && s.tool !== 'soap' ? 0.22 : 0, on ? 0.06 : 0.12);
       this.voices.get(n)?.filter.frequency.setTargetAtTime(s.dirty ? 2200 : 6000, t, 0.08);
     }
@@ -262,6 +267,28 @@ export class Sfx {
     const f = NOTES[Math.min(n - 1, NOTES.length - 1)]! * Math.pow(2, this.combo / 12);
     this.tone(f, t, 0.9, 0.2);
     this.tone(f * 2, t + 0.06, 0.6, 0.08);
+  }
+
+  // Walking: a footstep on the pad, or a hollow one on the car.
+  step(onCar: boolean, vol = 1) {
+    this.play(onCar ? 'step_metal' : 'footstep', 0.32 * vol);
+  }
+
+  jump() {
+    this.play('jump', 0.35);
+  }
+
+  // speed: downward speed at touchdown (m/s); harder landings are louder.
+  land(onCar: boolean, speed: number) {
+    this.play(onCar ? 'land_metal' : 'land', Math.min(0.7, 0.2 + speed * 0.07));
+  }
+
+  crouch() {
+    this.play('rustle', 0.3);
+  }
+
+  coin() {
+    this.play('coin', 0.4);
   }
 
   // A whole job (dish or vehicle) done.

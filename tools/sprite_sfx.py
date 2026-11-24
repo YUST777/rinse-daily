@@ -7,7 +7,7 @@ import glob, json, os, subprocess, tempfile, wave
 ROOT = os.path.join(os.path.dirname(__file__), "..")
 SRC = os.path.join(ROOT, "sfx_src")
 SFX = os.path.join(ROOT, "public", "sfx")
-KEEP = {"blast_loop", "rinse_loop", "soap_loop", "hit_ceramic", "hit_metal", "hit_glass", "hit_rubber", "music", "oneshots"}
+KEEP = {"blast_loop", "rinse_loop", "soap_loop", "hit_ceramic", "hit_metal", "hit_glass", "hit_rubber", "hit_plush", "ambience", "music", "oneshots"}
 RATE, GAP = 44100, 0.12  # silence between clips so a pitched-up tail never bleeds into the next
 
 names = sorted(f[:-4] for f in os.listdir(SRC) if f.endswith(".mp3") and f[:-4] not in KEEP)

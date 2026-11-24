@@ -30,6 +30,17 @@ const SOUNDS = [
   // Satisfying cleaning cues
   ...v('grime_crackle', 4, 'Short wet crackle of caked mud flaking off under a water jet, satisfying chunky gritty splatter, close-up ASMR, one-shot', 0.6),
   ...v('clean_squeak', 4, 'Short squeaky-clean squeak of a finger on wet glossy clean paint, bright satisfying, ASMR, one-shot', 0.5),
+  // World and body: the bay around you, your feet, your landing, the water you leave behind.
+  ['ambience', 'Calm sunny suburban backyard daytime ambience, gentle songbirds, soft breeze in leaves, very distant light traffic hum, no voices, no music, seamless loop, constant level', 20, true],
+  ['hit_plush', `Water spraying onto a soaked plush teddy bear, soft fabric soaking squish and muffled wet splashes, ${SOFT}, ${LOOP}`, 8, true],
+  ...v('footstep', 4, 'Single sneaker footstep on wet concrete, soft scuff with a tiny splash, close, one-shot', 0.5),
+  ...v('step_metal', 3, 'Single sneaker footstep on a car roof, soft hollow metallic thump, close, one-shot', 0.5),
+  ...v('jump', 2, 'Quick sneaker push-off scuff and a light body whoosh for a small jump, no voice, one-shot', 0.5),
+  ...v('land', 2, 'Landing from a small jump onto wet concrete, two sneakers thud with a little splash, one-shot', 0.5),
+  ...v('land_metal', 2, 'Landing from a small jump onto a car roof, hollow metal thump with a soft flex pop, one-shot', 0.6),
+  ...v('drips', 3, 'A few water drips falling off a freshly washed surface onto wet concrete, gentle trickle and drops, one-shot', 1.5),
+  ...v('rustle', 2, 'Short soft clothing rustle of a person crouching down, fabric movement, close, one-shot', 0.5),
+  ...v('coin', 3, 'Bright little coin clink pickup, cheerful and satisfying, UI one-shot', 0.5),
   ...v('chunk_pop', 4, 'Juicy wet thwip of a thick layer of mud peeling off and popping away under a water jet, satisfying sticky release, close-up ASMR, one-shot', 0.5),
   ...v('sparkle', 3, 'Tiny bright glint twinkle, short crystalline shimmer ting, clean shiny sparkle, gentle, one-shot', 0.7),
   ['milestone', 'Short bright ascending three-note marimba run with a soft sparkle, playful progress reward, UI one-shot', 0.9, false],

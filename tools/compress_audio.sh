@@ -11,9 +11,16 @@ for f in public/sfx/*.mp3; do
   [ "$n" = oneshots.mp3 ] && continue
   [ -f "sfx_src/$n" ] || cp "$f" "sfx_src/$n"
 done
-for n in blast_loop rinse_loop soap_loop hit_ceramic hit_metal hit_glass hit_rubber music; do
+for n in blast_loop rinse_loop soap_loop hit_ceramic hit_metal hit_glass hit_rubber hit_plush ambience music; do
   br=64k; [ "$n" = music ] && br=80k
-  ffmpeg -hide_banner -loglevel error -y -i "sfx_src/$n.mp3" -ac 1 -ar 44100 -b:a "$br" "public/sfx/$n.mp3"
+  # Loops share one loudness (ambience sits lower, as a bed) so switching never jumps.
+  af=""
+  if [ "$n" != music ]; then
+    target=-21; [ "$n" = ambience ] && target=-26
+    mean=$(ffmpeg -hide_banner -i "sfx_src/$n.mp3" -af volumedetect -f null - 2>&1 | awk '/mean_volume/ {print $5}')
+    af="-af volume=$(awk -v t=$target -v m="$mean" 'BEGIN {print t - m}')dB,alimiter=limit=0.9"
+  fi
+  ffmpeg -hide_banner -loglevel error -y -i "sfx_src/$n.mp3" $af -ac 1 -ar 44100 -b:a "$br" "public/sfx/$n.mp3"
 done
 python3 tools/sprite_sfx.py
 du -sh public/sfx

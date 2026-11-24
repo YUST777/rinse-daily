@@ -393,6 +393,7 @@ let aimPart = -1; // walk mode: the part the jet last hit (shown on the meter)
 // the jet hits. Fixed mode is the tap-a-part orbit camera. Phones held upright default to
 // fixed; the toggle is remembered.
 const walker = new Walker();
+let strideLeft = 0.7;
 const COARSE = matchMedia('(pointer: coarse)').matches;
 let walkPref: string | null = null;
 try {
@@ -463,7 +464,7 @@ let milestone = 0; // job quarters announced
 let hitMaterial: Material = 'metal';
 // What the water sounds like it's hitting: dishes are ceramic; on vehicles, by part.
 function materialOf(j: Job, face: THREE.Face): Material {
-  if (j.round.model.startsWith('toy_')) return 'rubber'; // soft plush thud, not a clink
+  if (j.round.model.startsWith('toy_')) return 'plush'; // soaking fabric, not a clink
   if (j.round.kind === 'dish') return 'ceramic';
   const name = j.wash.parts[j.wash.partOfFace(face)]?.name ?? '';
   return name === 'Windows' ? 'glass' : name === 'Wheels' ? 'rubber' : 'metal';
@@ -780,6 +781,7 @@ function check() {
       paidThisJob += pay;
       wallet.coins += pay;
       ui.coins(wallet.coins, pay);
+      sfx.coin();
       ui.toast(`${w.parts[i]!.name} spotless!  +${pay}`);
       if (i === focus) focusDone = true;
     });
@@ -1126,7 +1128,7 @@ function setCrouch(on: boolean) {
   if (walker.crouch === on) return;
   walker.crouch = on;
   document.getElementById('crouch')?.classList.toggle('is-on', on);
-  sfx.click();
+  sfx.crouch();
 }
 // Touch buttons: hold Spray, tap Crouch.
 const fireBtn = document.getElementById('fire')!;
@@ -1256,6 +1258,15 @@ function frame() {
     const p = walker.pos;
     walker.ceiling = p.x > CANOPY.min.x && p.x < CANOPY.max.x && p.z > CANOPY.min.z && p.z < CANOPY.max.z ? CANOPY.max.y - 0.1 : Infinity;
     walker.update(dt, heightAt, BOUNDS, camera);
+    // Body sounds: a step every stride (shorter when crouched), push-off and landing.
+    const onCar = walker.pos.y > 0.25;
+    strideLeft -= walker.walked;
+    if (strideLeft <= 0) {
+      strideLeft = walker.crouch ? 0.45 : 0.7;
+      sfx.step(onCar, walker.crouch ? 0.6 : 1);
+    }
+    if (walker.jumped) sfx.jump();
+    if (walker.landed > 1.5) sfx.land(onCar, walker.landed);
     pointer.set(0, 0);
     reticle.style.transform = `translate(${innerWidth / 2}px, ${innerHeight / 2}px)`;
     reticle.classList.toggle('on-job', spraying ? isHitting : !!hitJob());
