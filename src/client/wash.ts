@@ -821,6 +821,14 @@ export class Washable {
       clearcoatRoughness: 0.06,
     });
     out.name = m.name;
+    if (name.includes('fur') || name.includes('cream')) {
+      // Plush: fully matte with a velvet sheen at grazing angles, never a plastic gloss.
+      out.roughness = 1;
+      out.clearcoat = 0.001; // > 0 keeps the clearcoat code the wet-film shader writes to
+      out.sheen = 1;
+      out.sheenRoughness = 0.55;
+      out.sheenColor = m.color.clone().lerp(new THREE.Color(1, 0.95, 0.85), 0.45);
+    }
     if (name.includes('glass')) {
       // Car glass: near-black tinted mirror that picks up the sky, not grey plastic.
       out.color.setRGB(0.012, 0.022, 0.035);

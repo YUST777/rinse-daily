@@ -1,5 +1,5 @@
-// Everyone gets the same shift each day: the UTC date picks two dishes, then a
-// vehicle, plus their colors and dirt. Rounds run smallest to biggest.
+// Everyone gets the same shift each day: the UTC date picks a dish, then the teddy
+// bear, then a vehicle, plus their colors and dirt. Rounds run smallest to biggest.
 
 export type Round = {
   kind: 'dish' | 'car';
@@ -20,6 +20,7 @@ const DISHES = [
   { model: 'dish_bowl.glb', title: 'Soup Bowl' },
   { model: 'dish_mug.glb', title: 'Coffee Mug' },
 ];
+const BEAR = { model: 'toy_bear.glb', title: 'Teddy Bear' }; // muddy toy: plays like a dish (table, close-up)
 const CARS = [
   { model: 'car_sedan.glb', title: 'Family Sedan' },
   { model: 'car_suv.glb', title: 'Weekend SUV' },
@@ -52,8 +53,7 @@ export const shiftFor = (date: string): Shift => {
   const n = t / 86400000;
   const r = rng(Math.imul(n, 0x9e3779b1) ^ 0x5bd1e995); // hashed: neighbouring days share nothing
   const pick = <T>(xs: T[]) => xs[Math.floor(r() * xs.length)]!;
-  const first = Math.floor(r() * DISHES.length);
-  const dishes = [DISHES[first]!, DISHES[(first + 1 + Math.floor(r() * 2)) % DISHES.length]!];
+  const dishes = [DISHES[Math.floor(r() * DISHES.length)]!, BEAR];
   const car = CARS[n % CARS.length]!; // vehicles take turns, so tomorrow is always a different one
   const grime = (): [number, number, number] => [0.8 + r() * 0.2, 0.4 + r() * 0.5, 0.2 + r() * 0.6];
   return {

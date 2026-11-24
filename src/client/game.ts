@@ -260,7 +260,7 @@ async function loadJob(round: Round, at: THREE.Vector3, mudTex: THREE.Texture): 
   mesh.position.copy(at);
   scene.add(mesh);
   Washable.nextRes = LOW ? 512 : 1024; // crisp dirt and foam edges, even on a close-up mug
-  const wash = new Washable(renderer, mesh, partNames, round.seed, round.grime, round.kind === 'dish' ? 'food' : 'mud', mudTex);
+  const wash = new Washable(renderer, mesh, partNames, round.seed, round.grime, round.kind === 'dish' && !round.model.startsWith('toy_') ? 'food' : 'mud', mudTex);
   wash.recordStrokes = round.kind === 'car'; // the car's whole wash is replayed at the end
   wash.tau = (reach[round.model] ?? []).map((r) => Math.min(0.4, TAU + 1.1 * (1 - r)));
   wash.init();
@@ -463,6 +463,7 @@ let milestone = 0; // job quarters announced
 let hitMaterial: Material = 'metal';
 // What the water sounds like it's hitting: dishes are ceramic; on vehicles, by part.
 function materialOf(j: Job, face: THREE.Face): Material {
+  if (j.round.model.startsWith('toy_')) return 'rubber'; // soft plush thud, not a clink
   if (j.round.kind === 'dish') return 'ceramic';
   const name = j.wash.parts[j.wash.partOfFace(face)]?.name ?? '';
   return name === 'Windows' ? 'glass' : name === 'Wheels' ? 'rubber' : 'metal';

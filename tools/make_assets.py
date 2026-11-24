@@ -849,6 +849,91 @@ def build_dish(kind):
     finish_washable(d, parts, os.path.join(OUT, f"dish_{kind}.glb"), smooth_angle=60)
 
 
+
+def build_bear():
+    """A sitting teddy bear (~0.33 m), the second job of the shift. Built like a
+    sculpt, not a pile of balls: block out with ellipsoids, union them into one skin
+    with a voxel remesh (a sampled signed-distance field), relax the joins with a
+    volume-preserving Laplacian smooth so limbs grow out of the body, then paint the
+    cream muzzle / belly / paw pads / inner ears onto that skin by nearest shape.
+    Eyes and nose are separate glossy beads and the bow tie is its own fabric, as on
+    a real teddy."""
+    reset()
+    fur = mat("Fur", (0.42, 0.24, 0.11), 0.95)
+    cream = mat("Cream", (0.8, 0.64, 0.44), 0.95)
+    black = mat("Trim", (0.02, 0.018, 0.016), 0.25)
+    bow = mat("Paint", (0.8, 0.15, 0.15), 0.6)  # recoloured daily
+    parts = ["Head", "Body", "Arms", "Legs"]
+    H, B, A, L = range(4)
+
+    def ell_matrix(c, r, rot=(0, 0, 0)):
+        return Matrix.Translation(c) @ Matrix.Rotation(rot[2], 4, "Z") @ Matrix.Rotation(rot[1], 4, "Y") @ Matrix.Rotation(rot[0], 4, "X") @ Matrix.Diagonal((*r, 1))
+
+    def blob(name, m, material, part, seg=20):
+        bm = bmesh.new()
+        bmesh.ops.create_uvsphere(bm, u_segments=seg, v_segments=seg // 2, radius=1.0)
+        bmesh.ops.transform(bm, matrix=m, verts=bm.verts)
+        return obj_from_bm(name, bm, material, part)
+
+    # name, centre, radii, rotation, cream?, part
+    shapes = [
+        ("Body", (0, 0, 0.105), (0.085, 0.075, 0.1), (0, 0, 0), False, B),
+        ("Belly", (0, -0.045, 0.1), (0.058, 0.04, 0.068), (0, 0, 0), True, B),
+        ("Head", (0, -0.01, 0.245), (0.076, 0.069, 0.07), (0, 0, 0), False, H),
+        ("Muzzle", (0, -0.066, 0.228), (0.036, 0.03, 0.028), (0, 0, 0), True, H),
+    ]
+    for sx in (-1, 1):
+        shapes += [
+            ("Ear", (sx * 0.056, -0.004, 0.303), (0.028, 0.016, 0.028), (0, 0, 0), False, H),
+            ("EarIn", (sx * 0.056, -0.016, 0.301), (0.016, 0.008, 0.016), (0, 0, 0), True, H),
+            ("Arm", (sx * 0.083, -0.028, 0.135), (0.031, 0.031, 0.066), (0.5, sx * -0.3, 0), False, A),
+            ("Leg", (sx * 0.05, -0.063, 0.042), (0.038, 0.066, 0.038), (0, 0, 0), False, L),
+            ("Pad", (sx * 0.05, -0.122, 0.044), (0.027, 0.012, 0.027), (0, 0, 0), True, L),
+        ]
+    mats = [ell_matrix(Vector(c), r, rot) for _, c, r, rot, _, _ in shapes]
+    skin = join([blob(n, m, fur, 0) for (n, *_), m in zip(shapes, mats)], "BearSkin")
+    # SDF union: voxel remesh fuses every shell into one closed surface.
+    skin.data.remesh_voxel_size = 0.0045
+    bpy.ops.object.select_all(action="DESELECT")
+    bpy.context.view_layer.objects.active = skin
+    skin.select_set(True)
+    bpy.ops.object.voxel_remesh()
+    # Relax the creases into soft fillets without shrinking the bear.
+    sm = skin.modifiers.new("relax", "LAPLACIANSMOOTH")
+    sm.iterations = 32
+    sm.lambda_factor = 0.8
+    sm.use_volume_preserve = True
+    bpy.ops.object.modifier_apply(modifier=sm.name)
+    dec = skin.modifiers.new("dec", "DECIMATE")
+    dec.ratio = min(1.0, 2400 / max(1, len(skin.data.polygons)))
+    bpy.ops.object.modifier_apply(modifier=dec.name)
+    while skin.data.materials:
+        skin.data.materials.pop()
+    skin.data.materials.append(fur)
+    skin.data.materials.append(cream)
+    # Paint + tag each face by the shape it sits closest to (normalised ellipsoid distance).
+    inv = [m.inverted() for m in mats]
+    mw = skin.matrix_world
+    fparts = []
+    for poly in skin.data.polygons:
+        c = mw @ poly.center
+        k = min(range(len(shapes)), key=lambda i: (inv[i] @ c).length - (0.15 if shapes[i][4] else 0.0))
+        poly.material_index = 1 if shapes[k][4] else 0
+        fparts.append(shapes[k][5])
+    if "part" in skin.data.attributes:  # left by the blockout join; the per-face tags below replace it
+        skin.data.attributes.remove(skin.data.attributes["part"])
+    skin["part"] = B
+    skin["face_parts"] = fparts
+    objs = [skin]
+    beads = [("Nose", (0, -0.095, 0.238), (0.012, 0.008, 0.009), (0, 0, 0))]
+    for sx in (-1, 1):
+        beads.append(("Eye", (sx * 0.027, -0.072, 0.258), (0.009, 0.007, 0.01), (0, 0, 0)))
+        objs.append(blob("Bow", ell_matrix(Vector((sx * 0.025, -0.064, 0.183)), (0.025, 0.012, 0.016), (0, sx * 0.25, 0)), bow, B, seg=16))
+    objs.append(blob("Knot", ell_matrix(Vector((0, -0.072, 0.183)), (0.011, 0.01, 0.011)), bow, B, seg=12))
+    objs += [blob(n, ell_matrix(Vector(c), r, rot), black, H, seg=12) for n, c, r, rot in beads]
+    bear = join(objs, "Bear")
+    finish_washable(bear, parts, os.path.join(OUT, "toy_bear.glb"), smooth_angle=80)
+
 # ---------------------------------------------------------------- wash bay (not washable)
 
 _BLOBS = 0
@@ -1595,6 +1680,8 @@ for k in PACK_CARS:
 if "dishes" in what:
     for k in ("plate", "bowl", "mug"):
         build_dish(k)
+if "dishes" in what or "bear" in what:
+    build_bear()
 if "bay" in what:
     build_bay()
 if "gun" in what:
