@@ -1048,8 +1048,25 @@ def build_bay():
             bpy.context.view_layer.objects.active = o
             o.select_set(True)
             bpy.ops.object.shade_smooth_by_angle(angle=math.radians(35))
+    # ~200 small objects would be ~200 draw calls: join them into two meshes, one that
+    # casts shadows and one that doesn't (the canopy would shade the whole bay; lines,
+    # text and drains are flat). three.js still draws one call per material.
+    groups = {"Cast": [], "NoCast": []}
+    for o in bpy.context.scene.objects:
+        if o.type == "MESH":
+            flat = any(k in o.name for k in ("Roof", "Fascia", "Text", "Slab", "Drain", "Bar", "Line"))
+            groups["NoCast" if flat else "Cast"].append(o)
+    for name, objs in groups.items():
+        if not objs:
+            continue
+        bpy.ops.object.select_all(action="DESELECT")
+        for o in objs:
+            o.select_set(True)
+        bpy.context.view_layer.objects.active = objs[0]
+        bpy.ops.object.join()
+        bpy.context.active_object.name = name
     export(os.path.join(OUT, "bay.glb"))
-    print("bay.glb written")
+    print("bay.glb written", [o.name for o in bpy.context.scene.objects])
 
 
 # ---------------------------------------------------------------- neighbourhood (not washable)

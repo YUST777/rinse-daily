@@ -61,7 +61,7 @@ fs.mkdirSync(out, { recursive: true });
 
 async function gen(name, text, seconds, loop) {
   const file = path.join(out, `${name}.mp3`);
-  if (fs.existsSync(file)) return `skip ${name}`;
+  if (fs.existsSync(file) || fs.existsSync(path.resolve('sfx_src', `${name}.mp3`))) return `skip ${name}`; // sfx_src holds the originals
   const body = { text, duration_seconds: seconds, prompt_influence: 0.5, model_id: 'eleven_text_to_sound_v2', ...(loop ? { loop: true } : {}) };
   for (let attempt = 0; attempt < 3; attempt++) {
     const r = await fetch('https://api.elevenlabs.io/v1/sound-generation?output_format=mp3_44100_128', {

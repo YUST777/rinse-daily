@@ -1,5 +1,5 @@
 // The world around the jobs: painted sky, lawn, and the Rinse wash bay
-// (public/models/bay.glb, built by tools/make_assets.py).
+// (env.glb: bay + street + nature kit, built by tools/make_assets.py + make_forest.py, packed by tools/pack_models.sh).
 import * as THREE from 'three';
 import type { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { rng } from '../shared/daily';
@@ -85,26 +85,44 @@ export function buildSky(scene: THREE.Scene, sunDir: THREE.Vector3) {
   scene.add(lawn);
 }
 
-export async function buildBay(scene: THREE.Scene, loader: GLTFLoader) {
-  const bay = (await loader.loadAsync('/models/bay.glb')).scene;
-  bay.traverse((o) => {
+// The whole environment is one file (env.glb, packed by tools/pack_models.sh): the wash
+// bay (two meshes: "Cast" casts shadows, "NoCast" is flat stuff and the canopy), the
+// street and houses ("Road"), and the nature kit (A_* nodes, instanced by buildNature,
+// never drawn as-is). Returns the kit.
+export async function buildEnv(scene: THREE.Scene, loader: GLTFLoader) {
+  const env = (await loader.loadAsync('/models/env.glb')).scene;
+  const kit = new THREE.Group();
+  for (const o of [...env.children]) if (o.name.startsWith('A_')) kit.add(o);
+  env.traverse((o) => {
     if (!(o instanceof THREE.Mesh)) return;
     o.receiveShadow = true;
-    // The canopy would shade the whole bay; only small things cast.
-    o.castShadow = !/Roof|Fascia|Text|Slab|Drain|Bar|Line/.test(o.name);
+    o.castShadow = o.name.startsWith('Cast'); // multi-material meshes load as Cast_1, Cast_2...
   });
-  scene.add(bay);
-  // The neighbourhood around the lot (world.glb, the biggest file): streamed in after
-  // the game starts, since nothing you play with depends on it.
-  loader
-    .loadAsync('/models/world.glb')
-    .then(({ scene: world }) => {
-      world.traverse((o) => {
-        if (o instanceof THREE.Mesh) o.receiveShadow = true; // too far to cast into the bay
-      });
-      scene.add(world);
+  scene.add(env);
+  return kit;
+}
+
+// Reflections from our own sky shader instead of a downloaded HDR: no request, and
+// the paint mirrors the sky you actually see. A dark ground keeps lower panels grounded.
+export function skyEnvironment(renderer: THREE.WebGLRenderer, sunDir: THREE.Vector3) {
+  const s = new THREE.Scene();
+  const sky = new THREE.Mesh(
+    new THREE.SphereGeometry(50, 32, 16),
+    new THREE.ShaderMaterial({
+      side: THREE.BackSide,
+      uniforms: { sunDir: { value: sunDir.clone().normalize() }, uTime: { value: 0 } },
+      vertexShader: 'varying vec3 vDir; void main() { vDir = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+      fragmentShader: SKY,
     })
-    .catch((e) => console.warn('world.glb failed; playing without the street', e));
+  );
+  const ground = new THREE.Mesh(new THREE.CircleGeometry(45, 32), new THREE.MeshBasicMaterial({ color: 0x5d6650 }));
+  ground.rotation.x = -Math.PI / 2;
+  ground.position.y = -1;
+  s.add(sky, ground);
+  const pmrem = new THREE.PMREMGenerator(renderer);
+  const tex = pmrem.fromScene(s, 0.02).texture;
+  pmrem.dispose();
+  return tex;
 }
 
 // ---- Nature: Lowpoly_Forest_Pack (trees, rocks) + LowPoly_Environment_Pack (bushes, grass,
@@ -159,8 +177,7 @@ transformed.z += cos(uWind * 1.3 + ph * 1.3) * 0.018 * h;
   };
 }
 
-export async function buildNature(scene: THREE.Scene, loader: GLTFLoader, low: boolean) {
-  const kit = (await loader.loadAsync('/models/nature.glb')).scene;
+export function buildNature(scene: THREE.Scene, kit: THREE.Object3D, low: boolean) {
   kit.updateMatrixWorld(true);
   const rand = rng(20261124);
   const q = low ? 0.5 : 1; // phones get fewer rocks

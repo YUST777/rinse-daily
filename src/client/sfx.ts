@@ -83,21 +83,35 @@ export class Sfx {
 
   private async load() {
     const ctx = this.ctx!;
-    const files = [
-      ...LOOPS,
-      ...Object.entries(ONE_SHOTS).flatMap(([n, k]) => (k > 1 ? Array.from({ length: k }, (_, i) => `${n}_${i + 1}`) : [n])),
-    ];
-    await Promise.all(
-      files.map(async (name) => {
+    // Loops are their own files (a loop wraps on its own buffer); every one-shot comes
+    // from one sprite (tools/sprite_sfx.py), cut back into a buffer per name.
+    const sprite = async () => {
+      const [index, data] = await Promise.all([
+        fetch('/sfx/oneshots.json').then((r) => r.json() as Promise<Record<string, [number, number]>>),
+        fetch('/sfx/oneshots.mp3').then((r) => r.arrayBuffer()),
+      ]);
+      const all = await ctx.decodeAudioData(data);
+      const src = all.getChannelData(0);
+      for (const [name, [start, dur]] of Object.entries(index)) {
+        const a = Math.round(start * all.sampleRate);
+        const n = Math.min(Math.round(dur * all.sampleRate), src.length - a);
+        if (n <= 0) continue;
+        const b = ctx.createBuffer(1, n, all.sampleRate);
+        b.copyToChannel(src.subarray(a, a + n), 0);
+        this.buffers.set(name, b);
+      }
+    };
+    await Promise.all([
+      sprite().catch(() => {}), // keep the synth fallbacks
+      ...LOOPS.map(async (name) => {
         try {
           const r = await fetch(`/sfx/${name}.mp3`);
-          if (!r.ok) return;
-          this.buffers.set(name, await ctx.decodeAudioData(await r.arrayBuffer()));
+          if (r.ok) this.buffers.set(name, await ctx.decodeAudioData(await r.arrayBuffer()));
         } catch {
           // keep the synth fallback for this one
         }
-      })
-    );
+      }),
+    ]);
     for (const [n, k] of Object.entries(ONE_SHOTS) as [OneShot, number][]) {
       const names = k > 1 ? Array.from({ length: k }, (_, i) => `${n}_${i + 1}`) : [n];
       this.family.set(n, names.flatMap((x) => this.buffers.get(x) ?? []));

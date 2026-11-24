@@ -4,7 +4,6 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
-import { HDRLoader } from 'three/examples/jsm/loaders/HDRLoader.js';
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
@@ -20,7 +19,7 @@ import type { FinishRequest, FinishResponse, InitResponse, Levels, Result, Upgra
 import { ADR_SECONDS, SOAP_COUNT, SOAP_STICK, TAU, Washable, type Tool } from './wash';
 import { Spray } from './spray';
 import { Sfx, type Material } from './sfx';
-import { buildBay, buildSky, buildNature, natureTime } from './scenery';
+import { buildEnv, buildSky, buildNature, natureTime, skyEnvironment } from './scenery';
 import { ui } from './ui';
 import { Props } from './props';
 
@@ -1163,17 +1162,11 @@ function frame() {
 
 // ---------------------------------------------------------------- boot
 
-async function loadEnvironment(pmrem: THREE.PMREMGenerator) {
-  const hdr = await new HDRLoader().loadAsync('/tex/sky.hdr'); // Poly Haven "Driving School", CC0
-  hdr.mapping = THREE.EquirectangularReflectionMapping;
-  scene.environment = pmrem.fromEquirectangular(hdr).texture;
-  hdr.dispose();
-}
 
 async function boot() {
   // Downloads that don't depend on the day start before the server round-trip.
   const gunP = loader.loadAsync('/models/gun.glb');
-  const bayP = buildBay(scene, loader);
+  const envP = buildEnv(scene, loader);
   init = await loadInit();
   shift = shiftFor((location.search.includes('debug') && new URLSearchParams(location.search).get('date')) || init.date); // ?debug&date= previews another day
   wallet = { coins: init.coins, levels: init.levels };
@@ -1193,10 +1186,10 @@ async function boot() {
     .then((j) => (reach = j));
   let dish = 0;
   const jobsP = Promise.all([mudP, reachP]).then(([mud]) => Promise.all(shift.rounds.map((r) => loadJob(r, r.kind === 'car' ? new THREE.Vector3() : DISH_SLOTS[dish++]!, mud))));
-  const [gun] = await Promise.all([gunP, bayP, jobsP]);
+  const [gun, kit] = await Promise.all([gunP, envP, jobsP]);
   // Scenery and reflections aren't needed to play: they stream in once the game is up.
-  loadEnvironment(new THREE.PMREMGenerator(renderer)).catch((e) => console.warn('sky.hdr failed; flat reflections', e));
-  buildNature(scene, loader, LOW).catch((e) => console.warn('nature.glb failed; playing without trees', e));
+  scene.environment = skyEnvironment(renderer, SUN);
+  buildNature(scene, kit, LOW);
   gun.scene.traverse((o) => {
     if (o instanceof THREE.Mesh) {
       const m = o.material as THREE.MeshStandardMaterial;
