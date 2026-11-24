@@ -167,11 +167,6 @@ export class Spray {
   private mist: Pool; // fine grime aerosol that lingers
   private puff: Pool; // clean water mist where the jet lands
   private jet: THREE.Mesh;
-  // Impact mark (doc 23 §1.3): a sheet of water on the surface with the exact
-  // footprint the nozzle cleans, outlined so you can read it before you sweep.
-  private mark: THREE.Mesh;
-  private markMat: THREE.ShaderMaterial;
-  private markFade = 0;
   private jetMat: THREE.ShaderMaterial;
   private carry: Record<string, number> = {};
   private turboAngle = 0;
@@ -197,7 +192,7 @@ export class Spray {
     this.blobs = new Pool(900, water(0.09, 0.95, 0xffffff), 5);
     this.flakes = new Pool(700, water(0.05, 1, 0xffffff), 9.8);
     this.mist = new Pool(500, water(0.07, 0.22, 0xffffff), 0.4);
-    this.puff = new Pool(low ? 60 : 120, water(0.12, 0.09, 0xf4fbff), -0.15); // drifts up: a faint haze, never a curtain
+    this.puff = new Pool(low ? 120 : 240, water(0.3, 0.14, 0xf4fbff), -0.15); // drifts up: a soft white cloud where the jet lands
     scene.add(this.drops.points, this.splash.points, this.blobs.points, this.flakes.points, this.mist.points, this.puff.points);
 
     // The jet is built in the vertex shader from these uniforms: no per-frame uploads.
@@ -228,35 +223,6 @@ export class Spray {
     this.jet.visible = false;
     this.jet.renderOrder = 1; // after the droplets, so it reads as one body of water
     scene.add(this.jet);
-
-    this.markMat = new THREE.ShaderMaterial({
-      transparent: true,
-      depthWrite: false,
-      polygonOffset: true,
-      polygonOffsetFactor: -4,
-      blending: THREE.AdditiveBlending,
-      uniforms: { uTime: { value: 0 }, uAlpha: { value: 0 }, uColor: { value: new THREE.Color(0xdff6ff) } },
-      vertexShader: 'varying vec2 vUv; void main() { vUv = uv * 2.0 - 1.0; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-      fragmentShader: /* glsl */ `
-uniform float uTime;
-uniform float uAlpha;
-uniform vec3 uColor;
-varying vec2 vUv;
-void main() {
-  float r = length(vUv);
-  if (r > 1.0) discard;
-  // Rushing sheet: streaks running out along the blade, brightest in the core.
-  float streak = 0.55 + 0.45 * sin(vUv.x * 18.0 - uTime * 40.0 + sin(vUv.y * 9.0) * 2.0);
-  float sheet = smoothstep(1.0, 0.35, r) * (0.35 + 0.25 * streak);
-  float rim = smoothstep(0.86, 0.94, r) * smoothstep(1.0, 0.95, r); // crisp footprint outline
-  gl_FragColor = vec4(uColor * (sheet + rim * 0.9) * uAlpha, 1.0);
-}`,
-    });
-    this.mark = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), this.markMat);
-    this.mark.visible = false;
-    this.mark.renderOrder = 2;
-    this.mark.frustumCulled = false;
-    scene.add(this.mark);
   }
 
   // Doc §3.1: fractional carry-over, so density is the same at 30 and 120 fps.
@@ -299,7 +265,7 @@ void main() {
     (this.blobs.points.material as THREE.PointsMaterial).size = 0.05 * s; // small suds, not ping-pong balls
     (this.flakes.points.material as THREE.PointsMaterial).size = 0.03 * s;
     (this.mist.points.material as THREE.PointsMaterial).size = 0.07 * s;
-    (this.puff.points.material as THREE.PointsMaterial).size = 0.12 * s;
+    (this.puff.points.material as THREE.PointsMaterial).size = 0.3 * s;
     this.jetMat.uniforms.uScale!.value = s;
   }
 
@@ -322,7 +288,7 @@ void main() {
     const pool = kind === 'soap' ? this.blobs : this.drops;
     // Elliptical fan (doc §3.3): blast is a flat blade, rinse a rounder shower.
     const flat = fan ? aspect : kind === 'blast' ? 0.3 : kind === 'rinse' ? 0.75 : 0.8;
-    const n = this.count(kind, (kind === 'soap' ? 260 : 900) * this.em * ramp, dt);
+    const n = this.count(kind, (kind === 'soap' ? 260 : kind === 'blast' ? 500 : 400) * this.em * ramp, dt); // a dense blast reads as pressure
     const aim = new THREE.Vector3();
     for (let i = 0; i < n; i++) {
       const th = Math.random() * TAU;
@@ -339,7 +305,9 @@ void main() {
       const start = tip.clone().addScaledVector(v, Math.random() * dt);
       pool.emit(start, v, t * (stray ? 0.55 + Math.random() * 0.45 : 0.92 + Math.random() * 0.1));
     }
-    this.jet.visible = false; // no solid beam: the water reads as droplets + the impact sheet
+    // A thin see-through blade from nozzle to target, widening to the footprint (the
+    // reference look); soap is all blobs, no blade.
+    this.jet.visible = kind !== 'soap';
     if (!this.jet.visible) return;
     const u = this.jetMat.uniforms;
     (u.uTip!.value as THREE.Vector3).copy(tip);
@@ -350,7 +318,7 @@ void main() {
     u.uR0!.value = Math.max(0.004 * this.scale, radius * 0.05);
     u.uR1!.value = radius * (kind === 'blast' ? 0.85 : 1);
     u.uFlat!.value = flat;
-    u.uStrength!.value = (kind === 'rinse' ? 0.6 : 1) * (0.5 + 0.5 * ramp);
+    u.uStrength!.value = (kind === 'rinse' ? 0.3 : 0.42) * (0.5 + 0.5 * ramp); // translucent: you see the surface through it
     u.uMist!.value = kind === 'rinse' ? 0.6 : 1;
   }
 
@@ -397,7 +365,7 @@ void main() {
       this.splash.emit(from, v, (0.2 + Math.random() * 0.3) * lifeScale);
     }
     // Impact mist: the soft white cloud that sells the pressure.
-    for (let k = 0, m = this.count('puff', (kind === 'blast' ? 14 : 6) * this.em, dt); k < m; k++) {
+    for (let k = 0, m = this.count('puff', (kind === 'blast' ? 30 : 14) * this.em, dt); k < m; k++) {
       v.set((Math.random() - 0.5) * 0.8, Math.random() * 0.4, (Math.random() - 0.5) * 0.8).addScaledVector(out, 0.5).multiplyScalar(Math.sqrt(this.scale));
       this.puff.emit(at, v, 0.4 + Math.random() * 0.5);
     }
@@ -440,26 +408,8 @@ void main() {
     this.jet.visible = false;
   }
 
-  // Lays the footprint on the surface at p (normal n): half-width `half` along `axis`,
-  // `aspect` times that across. Call every frame the jet lands; it fades when not called.
-  impact(p: THREE.Vector3, n: THREE.Vector3, axis: THREE.Vector3, half: number, aspect: number) {
-    const x = axis.clone().addScaledVector(n, -axis.dot(n));
-    if (x.lengthSq() < 1e-8) x.set(1, 0, 0).addScaledVector(n, -n.x);
-    x.normalize();
-    const y = new THREE.Vector3().crossVectors(n, x);
-    this.mark.matrixAutoUpdate = false;
-    this.mark.matrix.makeBasis(x.multiplyScalar(half), y.multiplyScalar(half * aspect), n.clone()).setPosition(p.clone().addScaledVector(n, 0.004 * this.scale));
-    this.mark.matrixWorldNeedsUpdate = true;
-    this.markFade = 1;
-    this.mark.visible = true;
-  }
-
   step(dt: number, t: number) {
     this.jetMat.uniforms.uTime!.value = t;
-    this.markMat.uniforms.uTime!.value = t;
-    this.markMat.uniforms.uAlpha!.value = this.markFade;
-    this.markFade = Math.max(0, this.markFade - dt * 12); // gone ~0.1 s after the water leaves
-    if (this.markFade <= 0) this.mark.visible = false;
     const f = this.floor + 0.01;
     this.drops.step(dt, f);
     this.splash.step(dt, f);

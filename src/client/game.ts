@@ -92,14 +92,15 @@ THREE.Mesh.prototype.raycast = acceleratedRaycast;
 const canvas = document.getElementById('scene') as HTMLCanvasElement;
 let renderer: THREE.WebGLRenderer;
 try {
-  renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+  renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' }); // SMAA in the composer does the edges
 } catch (err) {
   ui.loading('Rinse needs WebGL. Try another browser or turn on hardware acceleration.');
   throw err;
 }
 // Quality tier: phones and weak GPUs run 'Low' (no AO, fewer particles, lower resolution).
 const LOW = matchMedia('(pointer: coarse)').matches || (navigator.hardwareConcurrency ?? 8) <= 4;
-renderer.setPixelRatio(Math.min(window.devicePixelRatio, LOW ? 1.5 : 2));
+let dpr = Math.min(window.devicePixelRatio, LOW ? 1.5 : 2);
+renderer.setPixelRatio(dpr);
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.0;
 renderer.shadowMap.enabled = true;
@@ -114,7 +115,7 @@ scene.add(new THREE.HemisphereLight(0xcfe6ff, 0x7a6a48, 0.5));
 const sun = new THREE.DirectionalLight(0xfff1dc, 3.0);
 sun.position.copy(SUN);
 sun.castShadow = true;
-sun.shadow.mapSize.set(2048, 2048);
+sun.shadow.mapSize.set(LOW ? 1024 : 2048, LOW ? 1024 : 2048);
 sun.shadow.bias = -0.0004;
 sun.shadow.normalBias = 0.02;
 const sc = sun.shadow.camera;
@@ -258,6 +259,7 @@ async function loadJob(round: Round, at: THREE.Vector3, mudTex: THREE.Texture): 
   scene.add(mesh);
   Washable.nextRes = LOW ? 512 : 1024; // crisp dirt and foam edges, even on a close-up mug
   const wash = new Washable(renderer, mesh, partNames, round.seed, round.grime, round.kind === 'dish' ? 'food' : 'mud', mudTex);
+  wash.recordStrokes = round.kind === 'car'; // the car's whole wash is replayed at the end
   wash.tau = (reach[round.model] ?? []).map((r) => Math.min(0.4, TAU + 1.1 * (1 - r)));
   wash.init();
   merged.computeBoundingBox();
@@ -321,7 +323,7 @@ function partView(j: Job, part: number) {
   const vfov = THREE.MathUtils.degToRad(camera.fov);
   const hfov = 2 * Math.atan(Math.tan(vfov / 2) * camera.aspect);
   const radius = box.getBoundingSphere(new THREE.Sphere()).radius;
-  const fit = (radius * 1.15) / Math.sin(Math.min(vfov, hfov) / 2);
+  const fit = (radius * 0.95) / Math.sin(Math.min(vfov, hfov) / 2); // the part fills the view, like standing at it
   const d = Math.max(fit, j.round.kind === 'car' ? 1.8 : j.wash.span * 1.1);
   // Keep the camera under the canopy: trade height for distance, not for zoom.
   const maxUp = (CANOPY.max.y - 0.1 - target.y) / d;
@@ -464,8 +466,10 @@ function tool(): Tool {
   if (stage === 'rinse') return { radius: span * 0.13, rate: 2.6 };
   // Blast: a 25-degree fan nozzle (doc 23): a flat stripe, wide along fanAxis and
   // thin across it, so sweeping leaves crisp lines instead of round blobs.
-  const r = job().round.kind === 'car' ? 0.3 : span * 0.15;
-  return { radius: r * w, rate: 0.5 * p, fan: fanAxis, aspect: FAN_ASPECT }; // shader multiplies by 32/16/8 soaped, 2/1/0.5 bare (wash.ts)
+  // Dishes get a broader, chunkier blade: a thin stripe on a plate reads as scratching.
+  const car = job().round.kind === 'car';
+  const r = car ? 0.3 : span * 0.22;
+  return { radius: r * w, rate: (car ? 0.5 : 0.65) * p, fan: fanAxis, aspect: car ? FAN_ASPECT : 0.38 }; // shader multiplies by 32/16/8 soaped, 2/1/0.5 bare (wash.ts)
 }
 
 function setStage(s: Stage) {
@@ -509,7 +513,10 @@ const partPay = (j: Job) => Math.max(1, Math.floor((j.round.coins * 0.5) / j.was
 
 // End-of-shift payoff: the vehicle goes from filthy to spotless in ~7 s while the
 // camera orbits it (peak-end rule). Skippable.
+// Replay of the whole wash: the dirt is reset and every recorded stroke is
+// re-run in fast-forward while the camera circles the car.
 async function playTimelapse(j: Job) {
+  if (j.wash.strokes > 20) return replayStrokes(j);
   const n = j.wash.frames;
   if (n < 3) return;
   const skip = ui.replay(true);
@@ -531,6 +538,32 @@ async function playTimelapse(j: Job) {
     step();
   });
   j.wash.showFrame(null);
+  controls.autoRotateSpeed = 1.2;
+  void ui.replay(false);
+  sfx.ui('star');
+}
+
+async function replayStrokes(j: Job) {
+  const n = j.wash.strokes;
+  const skip = ui.replay(true);
+  let skipped = false;
+  void skip.then(() => (skipped = true));
+  controls.autoRotateSpeed = 6;
+  const T = 9000;
+  const start = performance.now();
+  j.wash.replayStart();
+  await new Promise<void>((done) => {
+    const step = () => {
+      const now = performance.now();
+      const u = Math.min(1, (now - start) / T);
+      j.wash.replayTo(Math.round(u * n), now / 1000);
+      ui.replayProgress(u);
+      if (u < 1 && !skipped) requestAnimationFrame(step);
+      else done();
+    };
+    step();
+  });
+  j.wash.replayEnd(performance.now() / 1000);
   controls.autoRotateSpeed = 1.2;
   void ui.replay(false);
   sfx.ui('star');
@@ -571,6 +604,82 @@ async function unfocus() {
   const v = overview(job());
   await fly(v.pos, v.target, 800);
   controls.enabled = true;
+}
+
+
+// ---- job done: full shine. A light band wipes the whole object (wash.ts `shine`),
+// it keeps a showroom polish, and star glints twinkle over the surface.
+const SHINE_T = 2.4;
+const starTex = (() => {
+  const c = document.createElement('canvas');
+  c.width = c.height = 64;
+  const g = c.getContext('2d')!;
+  const glow = g.createRadialGradient(32, 32, 0, 32, 32, 14);
+  glow.addColorStop(0, 'rgba(255,255,255,1)');
+  glow.addColorStop(1, 'rgba(255,255,255,0)');
+  g.fillStyle = glow;
+  g.fillRect(0, 0, 64, 64);
+  for (const [w, h] of [[2.4, 30], [30, 2.4]] as const) { // four-point star
+    const ray = g.createRadialGradient(32, 32, 0, 32, 32, 30);
+    ray.addColorStop(0, 'rgba(255,255,255,1)');
+    ray.addColorStop(1, 'rgba(255,255,255,0)');
+    g.fillStyle = ray;
+    g.fillRect(32 - w, 32 - h, w * 2, h * 2);
+  }
+  return new THREE.CanvasTexture(c);
+})();
+type Glint = { sprite: THREE.Sprite; at: number; life: number; size: number };
+let glints: Glint[] = [];
+let shineT = 0;
+let shineJob: Job | null = null;
+
+function bling(j: Job) {
+  const w = j.wash;
+  const box = new THREE.Box3().setFromObject(w.mesh);
+  const sphere = box.getBoundingSphere(new THREE.Sphere());
+  w.uniforms.shineC.value.copy(sphere.center);
+  w.uniforms.shineR.value = sphere.radius;
+  w.uniforms.polish.value = 1;
+  shineT = SHINE_T;
+  shineJob = j;
+  // Glints on surfaces facing the camera, spread through the sweep.
+  const pos = w.mesh.geometry.getAttribute('position');
+  const nrm = w.mesh.geometry.getAttribute('normal') as THREE.BufferAttribute | undefined;
+  const p = new THREE.Vector3();
+  const n = new THREE.Vector3();
+  const size = sphere.radius * 0.22;
+  for (let k = 0, tries = 0; nrm && k < (LOW ? 14 : 26) && tries < 400; tries++) {
+    const i = Math.floor(Math.random() * pos.count);
+    p.fromBufferAttribute(pos, i).applyMatrix4(w.mesh.matrixWorld);
+    n.fromBufferAttribute(nrm, i).transformDirection(w.mesh.matrixWorld);
+    if (n.dot(camera.position.clone().sub(p).normalize()) < 0.25) continue;
+    const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: starTex, color: 0xfff6dc, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true }));
+    sprite.position.copy(p).addScaledVector(n, size * 0.15);
+    sprite.scale.setScalar(0);
+    scene.add(sprite);
+    glints.push({ sprite, at: 0.15 + (k / 26) * (SHINE_T - 0.6) + Math.random() * 0.2, life: 0.45 + Math.random() * 0.35, size: size * (0.6 + Math.random() * 0.7) });
+    k++;
+  }
+  [0, 180, 360].forEach((ms, k) => setTimeout(() => sfx.ding(5 + k), 450 + ms)); // sparkle run over the fanfare
+}
+
+function blingStep(dt: number) {
+  if (shineT <= 0 && !glints.length) return;
+  shineT = Math.max(0, shineT - dt);
+  if (shineJob) shineJob.wash.uniforms.shine.value = shineT / SHINE_T;
+  const age = SHINE_T - shineT;
+  glints = glints.filter((g) => {
+    const u = (age - g.at) / g.life;
+    if (u >= 1 || shineT <= 0) {
+      scene.remove(g.sprite);
+      g.sprite.material.dispose();
+      return false;
+    }
+    const k = u <= 0 ? 0 : Math.pow(Math.sin(Math.PI * u), 2);
+    g.sprite.scale.setScalar(g.size * k);
+    g.sprite.material.rotation = u * 1.2;
+    return true;
+  });
 }
 
 // Called a few times a second while spraying, and on release.
@@ -641,9 +750,11 @@ async function roundDone() {
   ui.coins(wallet.coins, rest);
   awardStars(1);
   if (j.round.kind === 'car') j.wash.capture(); // the spotless final frame
+  bling(j);
   controls.autoRotate = true;
   outline.selectedObjects = [];
   job().wash.uniforms.contourMode.value = 0;
+  await new Promise((r) => setTimeout(r, SHINE_T * 1000 - 300)); // let the shine play before the card covers it
   const last = roundIx === jobs.length - 1;
   sfx.ui('popup');
   await ui.roundCard(j.round.title, j.round.coins, last ? null : jobs[roundIx + 1]!.round.title);
@@ -729,7 +840,9 @@ async function buy(kind: UpgradeKind) {
 const pointer = new THREE.Vector2();
 const ray = new THREE.Raycaster();
 ray.firstHitOnly = true;
+const reticle = document.getElementById('reticle')!;
 function setPointer(e: PointerEvent) {
+  reticle.style.transform = `translate(${e.clientX}px, ${e.clientY}px)`;
   const r = canvas.getBoundingClientRect();
   pointer.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
 }
@@ -815,6 +928,8 @@ canvas.addEventListener(
   { capture: true }
 );
 canvas.addEventListener('pointermove', setPointer);
+canvas.addEventListener('pointerleave', () => (reticle.style.opacity = '0'));
+canvas.addEventListener('pointerenter', () => (reticle.style.opacity = ''));
 const release = (e: PointerEvent) => {
   touches.delete(e.pointerId);
   if (spraying) {
@@ -844,8 +959,25 @@ const dir = new THREE.Vector3();
 const view = new THREE.Vector3();
 const aimAt = new THREE.Vector3();
 
+// Dynamic resolution: if frames run slow (under ~42 fps over 2 s), render fewer pixels.
+let perfAcc = 0;
+let perfN = 0;
+function adaptResolution(raw: number) {
+  if (raw > 0.25) return; // tab was hidden
+  perfAcc += raw;
+  if (++perfN < 30 || perfAcc < 2) return;
+  if (perfAcc / perfN > 1 / 42 && dpr > 1) {
+    dpr = Math.max(1, dpr - 0.25);
+    renderer.setPixelRatio(dpr);
+    composer.setPixelRatio(dpr);
+    resize();
+  }
+  perfAcc = perfN = 0;
+}
+
 function frame() {
   const now = performance.now();
+  adaptResolution((now - prevT) / 1000);
   const dt = Math.min((now - prevT) / 1000, 1 / 20);
   prevT = now;
   const t = now / 1000;
@@ -874,7 +1006,9 @@ function frame() {
   // screen but keeps the nozzle in front of small, close jobs like a plate.
   const gs = THREE.MathUtils.clamp(camera.position.distanceTo(controls.target) / 2.4, 0.12, 1);
   aim.scale.setScalar(gs);
-  aim.position.set(gunX * gs, (-0.175 + Math.sin(t * 1.6) * 0.004 + (spraying ? (Math.random() - 0.5) * 0.004 : 0)) * gs, -0.26 * gs);
+  // Pressure kick: the gun buzzes hard while the jet is on (harder on grime).
+  const kick = spraying ? (stage === 'blast' ? (hitDirty ? 0.014 : 0.009) : 0.004) : 0;
+  aim.position.set((gunX + (Math.random() - 0.5) * kick * 0.5) * gs, (-0.175 + Math.sin(t * 1.6) * 0.004 + (Math.random() - 0.5) * kick) * gs, (-0.26 + Math.random() * kick * 0.6) * gs);
   aim.visible = playing;
 
   if (jobs.length && playing) {
@@ -917,7 +1051,6 @@ function frame() {
         const delta = tip.distanceTo(hitPos) / (j.dist * 2.5);
         const amt = hit.uv1 ? j.wash.dirtAt(hit.uv1) : undefined;
         const fh = tl.fan ? fanHalf.copy(tl.fan).multiplyScalar(tl.radius * 0.9) : undefined;
-        if (stage === 'blast') spray.impact(hitPos, hitNrm, tl.fan ?? fanAxis, tl.radius, tl.aspect ?? 1); // footprint guide for the pressure jet only
         spray.hit(hitPos, hitNrm, dir, stage, dt, delta, bounceRoom(j, hitPos, hitNrm, dir), amt && { amt, colors: DIRT_COLORS[j.round.kind] }, fh);
         if (beamOnSurface && !wasHitting) spray.burst(hitPos, hitNrm, stage); // OnStartHitting
         hitDirty = !!amt && Math.max(...amt) > 0.25;
@@ -984,6 +1117,7 @@ function frame() {
     j.wash.uniforms.highlight.value = highlightT > 0 ? 1 - highlightT / RADAR_T : 0;
   }
   props.update(dt); // toys keep rolling whether or not you spray
+  blingStep(dt);
   for (const jb of jobs) jb.wash.uniforms.time.value = t;
   spray.step(dt, t);
   composer.render();
@@ -1006,20 +1140,26 @@ async function boot() {
   ui.coins(wallet.coins, 0);
   ui.loading('Filling the buckets…');
 
-  const [mudTex, gun] = await Promise.all([
-    new THREE.TextureLoader().loadAsync('/tex/mud_diffuse.jpg'),
+  // Everything loads at once, the day's three jobs included.
+  const mudP = new THREE.TextureLoader().loadAsync('/tex/mud_diffuse.jpg').then((t) => {
+    t.wrapS = t.wrapT = THREE.RepeatWrapping;
+    t.colorSpace = THREE.SRGBColorSpace;
+    t.anisotropy = 4;
+    return t;
+  });
+  const reachP = fetch('/models/reach.json')
+    .then((r) => (r.ok ? (r.json() as Promise<Record<string, number[]>>) : {}))
+    .catch(() => ({}))
+    .then((j) => (reach = j));
+  let dish = 0;
+  const jobsP = Promise.all([mudP, reachP]).then(([mud]) => Promise.all(shift.rounds.map((r) => loadJob(r, r.kind === 'car' ? new THREE.Vector3() : DISH_SLOTS[dish++]!, mud))));
+  const [gun] = await Promise.all([
     loader.loadAsync('/models/gun.glb'),
     loadEnvironment(new THREE.PMREMGenerator(renderer)),
     buildBay(scene, loader),
     buildNature(scene, loader, LOW),
-    fetch('/models/reach.json')
-      .then((r) => (r.ok ? (r.json() as Promise<Record<string, number[]>>) : {}))
-      .catch(() => ({}))
-      .then((j) => (reach = j)),
+    jobsP,
   ]);
-  mudTex.wrapS = mudTex.wrapT = THREE.RepeatWrapping;
-  mudTex.colorSpace = THREE.SRGBColorSpace;
-  mudTex.anisotropy = 4;
   gun.scene.traverse((o) => {
     if (o instanceof THREE.Mesh) {
       const m = o.material as THREE.MeshStandardMaterial;
@@ -1029,8 +1169,7 @@ async function boot() {
   });
   aim.add(gun.scene);
 
-  let dish = 0;
-  jobs = await Promise.all(shift.rounds.map((r) => loadJob(r, r.kind === 'car' ? new THREE.Vector3() : DISH_SLOTS[dish++]!, mudTex)));
+  jobs = await jobsP;
   // Toys ring the pad and bounce off the vehicle rather than passing through it.
   const car = jobs.find((jb) => jb.round.kind === 'car');
   if (car) props.obstacles = [new THREE.Box3().setFromObject(car.wash.mesh)];

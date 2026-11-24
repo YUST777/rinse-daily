@@ -736,3 +736,19 @@ button {
     transition: none !important;
   }
 }
+
+/* Aim reticle: two thin brackets and a dot, like a nozzle sight. Replaces the cursor over the scene. */
+#scene { cursor: none; }
+#reticle {
+  position: fixed; left: 0; top: 0; width: 34px; height: 34px; margin: -17px 0 0 -17px;
+  pointer-events: none; z-index: 5; opacity: 0.85;
+  background: radial-gradient(circle, #fff 0 2px, transparent 2.5px);
+  filter: drop-shadow(0 0 1px rgba(0, 0, 0, 0.6));
+}
+#reticle::before, #reticle::after {
+  content: ''; position: absolute; top: 3px; bottom: 3px; width: 9px;
+  border: 2px solid #fff; border-radius: 50%;
+}
+#reticle::before { left: 0; border-right-color: transparent; border-top-color: transparent; border-bottom-color: transparent; }
+#reticle::after { right: 0; border-left-color: transparent; border-top-color: transparent; border-bottom-color: transparent; }
+@media (pointer: coarse) { #reticle { display: none; } }

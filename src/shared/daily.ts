@@ -21,9 +21,11 @@ const DISHES = [
   { model: 'dish_mug.glb', title: 'Coffee Mug' },
 ];
 const CARS = [
-  { model: 'car_hatch.glb', title: 'Family Hatchback' },
-  { model: 'car_van.glb', title: 'Camper Van' },
-  { model: 'car_pickup.glb', title: 'Farm Pickup' },
+  { model: 'car_sedan.glb', title: 'Family Sedan' },
+  { model: 'car_suv.glb', title: 'Weekend SUV' },
+  { model: 'car_coupe.glb', title: 'Sport Coupe' },
+  { model: 'car_compact.glb', title: 'City Compact' },
+  { model: 'car_gt.glb', title: 'Street GT' },
 ];
 const PAINTS = [0x1f6fb2, 0xc8302b, 0xf2b705, 0x2e8b57, 0xf5f1e8, 0xe46a1f, 0x5b3fa8, 0x20b2aa];
 const GLAZES = [0x2f6fd6, 0xd94f3d, 0x2e9e6a, 0xe0a72e, 0x7a4fc9];

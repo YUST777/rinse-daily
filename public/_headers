@@ -1,0 +1,11 @@
+# Cloudflare Pages edge cache (Pages is served from Cloudflare's CDN).
+# Models, sounds and textures change only with a deploy: cache a day at the edge and in the browser,
+# and serve a stale copy while revalidating so repeat visits load instantly.
+/models/*
+  Cache-Control: public, max-age=86400, stale-while-revalidate=604800
+/sfx/*
+  Cache-Control: public, max-age=86400, stale-while-revalidate=604800
+/tex/*
+  Cache-Control: public, max-age=86400, stale-while-revalidate=604800
+/*.js
+  Cache-Control: public, max-age=300, stale-while-revalidate=86400

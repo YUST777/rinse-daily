@@ -6,24 +6,37 @@ import { rng } from '../shared/daily';
 
 export const SKY = /* glsl */ `
 uniform vec3 sunDir;
+uniform float uTime;
 varying vec3 vDir;
 float h2(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 float n2(vec2 p) {
   vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
   return mix(mix(h2(i), h2(i + vec2(1, 0)), f.x), mix(h2(i + vec2(0, 1)), h2(i + vec2(1, 1)), f.x), f.y);
 }
+float fbm(vec2 p) { float v = 0.0, a = 0.5; for (int i = 0; i < 5; i++) { v += a * n2(p); p = p * 2.03 + 17.0; a *= 0.5; } return v; }
+// Cumulus: big soft lumps (low octaves) with a cauliflower edge, drifting slowly.
+float cloud(vec2 uv) {
+  vec2 w = vec2(fbm(uv * 0.6 + 3.1), fbm(uv * 0.6 - 7.4)) - 0.5; // domain warp: billowy, not blotchy
+  float d = fbm(uv + w * 1.2);
+  return smoothstep(0.5, 0.68, d);
+}
 void main() {
   vec3 d = normalize(vDir);
   float h = max(d.y, 0.0);
-  vec3 c = mix(vec3(0.99, 0.88, 0.72), vec3(0.5, 0.74, 0.98), smoothstep(0.0, 0.16, h));
-  c = mix(c, vec3(0.13, 0.38, 0.86), smoothstep(0.16, 0.8, h));
+  // Clear summer sky: pale haze at the horizon to a deep saturated blue overhead.
+  vec3 c = mix(vec3(0.86, 0.93, 0.99), vec3(0.42, 0.68, 0.97), smoothstep(0.0, 0.18, h));
+  c = mix(c, vec3(0.12, 0.4, 0.9), smoothstep(0.18, 0.75, h));
   float s = max(dot(d, sunDir), 0.0);
-  c += vec3(1.0, 0.85, 0.6) * (pow(s, 600.0) * 4.0 + pow(s, 12.0) * 0.25);
-  vec2 uv = d.xz / (d.y + 0.15) * 1.4;
-  float cl = 0.0, a = 0.5;
-  for (int i = 0; i < 4; i++) { cl += a * n2(uv); uv *= 2.1; a *= 0.5; }
-  cl = smoothstep(0.52, 0.8, cl) * smoothstep(0.02, 0.25, h);
-  c = mix(c, vec3(1.0, 0.98, 0.95), cl * 0.85);
+  c += vec3(1.0, 0.9, 0.7) * (pow(s, 800.0) * 5.0 + pow(s, 16.0) * 0.22);
+  vec2 uv = d.xz / (d.y + 0.12) * 0.9 + vec2(uTime * 0.006, uTime * 0.002);
+  float cl = cloud(uv);
+  // Self-shadow: density a step toward the sun darkens the undersides.
+  float sh = cloud(uv + normalize(sunDir.xz + 1e-4) * 0.08);
+  vec3 lit = vec3(1.0, 0.99, 0.97), shade = vec3(0.68, 0.74, 0.84);
+  vec3 cc = mix(lit, shade, clamp((cl - sh) * 2.5 + 0.35, 0.0, 1.0) * 0.8);
+  cc += vec3(1.0, 0.92, 0.75) * pow(s, 8.0) * 0.25 * (1.0 - cl); // silver lining toward the sun
+  cl *= smoothstep(0.02, 0.2, h);
+  c = mix(c, cc, cl * 0.95);
   gl_FragColor = vec4(c, 1.0);
 }`;
 
@@ -59,7 +72,7 @@ export function buildSky(scene: THREE.Scene, sunDir: THREE.Vector3) {
         side: THREE.BackSide,
         depthWrite: false,
         fog: false,
-        uniforms: { sunDir: { value: sunDir.clone().normalize() } },
+        uniforms: { sunDir: { value: sunDir.clone().normalize() }, uTime: natureTime },
         vertexShader: 'varying vec3 vDir; void main() { vDir = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
         fragmentShader: SKY,
       })
@@ -89,7 +102,8 @@ export async function buildBay(scene: THREE.Scene, loader: GLTFLoader) {
   scene.add(world);
 }
 
-// ---- Nature: Lowpoly_Forest_Pack (trees + rocks), packed by tools/make_forest.py.
+// ---- Nature: Lowpoly_Forest_Pack (trees, rocks) + LowPoly_Environment_Pack (bushes, grass,
+// plants, logs), packed by tools/make_forest.py.
 // Each asset is instanced (one draw per sub-mesh) and scattered with a fixed seed,
 // keeping clear of the wash pad, the dish table, the road and the houses.
 
@@ -105,6 +119,9 @@ const BASE: Record<string, number> = {
   OakTree1: 0.7, OakTree2: 0.85, OakTree3: 0.45, SpruceTree1: 0.6, SpruceTree2: 1.1, SpruceTree3: 0.55,
   Rock1: 0.45, Rock2: 0.4, Rock3: 0.35, Rock4: 0.45, Rock5: 0.4, Rock6: 0.3,
   BigRock1: 0.5, BigRock2: 0.5, BigRock3: 0.6,
+  Bush_1: 0.55, Bush_2: 0.5, Bush_3: 0.5, Grass_1: 1, Grass_2: 1.4,
+  Plant_1: 0.7, Plant_2: 0.8, Plant_3: 0.7, Plant_4: 0.5, Plant_5: 0.8, Plant_6: 0.9,
+  Log_1: 0.7, Log_2: 0.7, Log_3: 0.7, Stone_1: 1.5,
 };
 
 const KEEP_OUT: Rect[] = [
@@ -160,6 +177,16 @@ export async function buildNature(scene: THREE.Scene, loader: GLTFLoader, low: b
   const oaks = ['OakTree1', 'OakTree2', 'OakTree3'];
   const pines = ['SpruceTree1', 'SpruceTree2', 'SpruceTree3'];
   const rocks = ['Rock1', 'Rock2', 'Rock3', 'Rock4', 'Rock5', 'Rock6'];
+  const bushes = ['Bush_1', 'Bush_2', 'Bush_3'];
+  // Grass tufts and flowering plants thick round the bay, thinning with distance.
+  ring(['Grass_1', 'Grass_2'], 600 * q, 7.6, 18, 0.8, 1.3, 0.3);
+  ring(['Grass_1', 'Grass_2'], 500 * q, 18, 45, 0.9, 1.4, 0.3);
+  ring(['Plant_1', 'Plant_2', 'Plant_3', 'Plant_4', 'Plant_5', 'Plant_6'], 140 * q, 7.8, 26, 0.8, 1.2, 0.4);
+  ring(['Stone_1'], 60 * q, 7.6, 20, 0.8, 1.4, 0.2);
+  ring(bushes, 40 * q, 9, 32, 0.8, 1.2, 1.2);
+  ring(['Log_1', 'Log_2', 'Log_3'], 8, 15, 30, 0.8, 1.1, 2);
+  // A low hedge of bushes in front of the spruces behind the back wall.
+  for (let x = -12.5; x <= 12.5; x += 1.6) add(pick(bushes), x + (rand() - 0.5) * 0.4, 7.4 + rand() * 0.4, 0.75 + rand() * 0.2);
   // Rocks dotted in the lawn round the bay.
   ring(rocks, 40 * q + 10, 8, 26, 0.7, 1.3, 0.5);
   // Spruces in a row behind the back wall (the old hedge line).
@@ -171,7 +198,7 @@ export async function buildNature(scene: THREE.Scene, loader: GLTFLoader, low: b
   // Big boulders on the horizon.
   ring(['BigRock1', 'BigRock2', 'BigRock3'], 14, 62, 85, 0.8, 1.5, 0);
 
-  const shadowsFrom = new Set([...oaks, ...pines, ...rocks]);
+  const shadowsFrom = new Set([...oaks, ...pines, ...rocks, ...bushes, 'Log_1', 'Log_2', 'Log_3']);
   const m4 = new THREE.Matrix4();
   const place = new THREE.Matrix4();
   const quat = new THREE.Quaternion();

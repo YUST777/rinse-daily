@@ -240,6 +240,14 @@ const blend = (eq: THREE.BlendingEquation): Partial<THREE.ShaderMaterialParamete
 
 // box: the part's bounds (mesh space) for framing. facing: 0..1, how much the part faces
 // one way (a flat door ~1; four wheels or all the windows ~0).
+// One recorded action, so the end-of-job replay can redo the whole wash stroke by stroke.
+type Stroke =
+  | { k: 'blast' | 'soap' | 'rinse'; a: THREE.Vector3; b: THREE.Vector3; dir: THREE.Vector3; tool: Tool; dt: number }
+  | { k: 'snap' | 'focus'; part: number }
+  | { k: 'fill'; v: number }
+  | { k: 'soaped'; on: boolean };
+const STROKE_MAX = 40000; // ~10 min of spraying at 60 fps
+
 export type PartInfo = { name: string; center: THREE.Vector3; normal: THREE.Vector3; box: THREE.Box3; facing: number };
 
 export class Washable {
@@ -298,6 +306,10 @@ export class Washable {
     focusPart: { value: -1 },
     flashPart: { value: -1 },
     flash: { value: 0 },
+    shine: { value: 0 }, // job-done sweep, 1 -> 0
+    polish: { value: 0 }, // showroom finish once the job is done
+    shineC: { value: new THREE.Vector3() },
+    shineR: { value: 1 },
     focusGlow: { value: 0 }, // breathing rim on the selected part; fades while spraying
     contourMode: { value: 0 },
     replay: { value: 0 },
@@ -479,11 +491,59 @@ export class Washable {
     this.present();
   }
 
+  // ---- Stroke log + replay: record every action while playing, then re-run them
+  // from the filthy start in fast-forward for the shareable timelapse.
+  recordStrokes = false;
+  private log: Stroke[] = [];
+  private replaying = false;
+  private replayAt = 0;
+  private record(s: Stroke) {
+    if (this.recordStrokes && !this.replaying && this.log.length < STROKE_MAX) this.log.push(s);
+  }
+  get strokes() {
+    return this.log.length;
+  }
+  replayStart() {
+    this.replaying = true;
+    this.replayAt = 0;
+    this.uvMesh.material = this.gen;
+    this.draw(this.mask, 0);
+    this.clear(this.foam, 0);
+    this.clear(this.wet, -1000);
+    this.setSoaped(false);
+    this.focus(-1);
+    this.present();
+  }
+  // Applies strokes up to index n (exclusive), stamping wetness at `now` so fresh passes gleam.
+  replayTo(n: number, now: number) {
+    const end = Math.min(n, this.log.length);
+    for (; this.replayAt < end; this.replayAt++) {
+      const s = this.log[this.replayAt]!;
+      if (s.k === 'blast' || s.k === 'soap' || s.k === 'rinse') this[s.k](s.a, s.b, s.dir, s.tool, s.dt, now);
+      else if (s.k === 'snap') this.snap(s.part);
+      else if (s.k === 'focus') this.focus(s.part);
+      else if (s.k === 'fill') this.fillFoam(s.v);
+      else if (s.k === 'soaped') this.setSoaped(s.on);
+    }
+    this.present();
+  }
+  replayEnd(now: number) {
+    this.replayTo(this.log.length, now);
+    this.focus(-1);
+    this.replaying = false;
+  }
+  private recordSpray(k: 'blast' | 'soap' | 'rinse', a: THREE.Vector3, b: THREE.Vector3, dir: THREE.Vector3, tool: Tool, dt: number) {
+    if (!this.recordStrokes || this.replaying) return;
+    this.record({ k, a: a.clone(), b: b.clone(), dir: dir.clone(), tool: tool.fan ? { ...tool, fan: tool.fan.clone() } : { ...tool }, dt });
+  }
+
   setSoaped(on: boolean) {
+    this.record({ k: 'soaped', on });
     this.dirtPaint.uniforms.soaped!.value = on ? 1 : 0;
   }
 
   focus(part: number) {
+    this.record({ k: 'focus', part });
     this.stroke.focus.value = part;
     this.uniforms.focusPart.value = part;
   }
@@ -510,6 +570,7 @@ export class Washable {
 
   // Pressure jet: strips dirt (focused part only) and knocks the foam back.
   blast(a: THREE.Vector3, b: THREE.Vector3, dir: THREE.Vector3, tool: Tool, dt: number, now: number) {
+    this.recordSpray('blast', a, b, dir, tool, dt);
     this.setStroke(a, b, dir, tool);
     const u = this.dirtPaint.uniforms;
     u.strength!.value.setScalar(tool.rate * dt); // per-layer weights live in the shader (soap/water)
@@ -523,6 +584,7 @@ export class Washable {
 
   // Foam cannon: lays soap anywhere.
   soap(a: THREE.Vector3, b: THREE.Vector3, dir: THREE.Vector3, tool: Tool, dt: number, now: number) {
+    this.recordSpray('soap', a, b, dir, tool, dt);
     this.setStroke(a, b, dir, tool);
     this.foamAdd.uniforms.amount!.value = tool.rate * dt;
     this.uvMesh.material = this.foamAdd;
@@ -532,6 +594,7 @@ export class Washable {
 
   // Rinse hose: washes the foam off.
   rinse(a: THREE.Vector3, b: THREE.Vector3, dir: THREE.Vector3, tool: Tool, dt: number, now: number) {
+    this.recordSpray('rinse', a, b, dir, tool, dt);
     this.setStroke(a, b, dir, tool);
     this.foamSub.uniforms.amount!.value = tool.rate * dt;
     this.uvMesh.material = this.foamSub;
@@ -541,10 +604,12 @@ export class Washable {
 
   // Finishes a stage cleanly: soap everywhere / foam gone / a part wiped.
   fillFoam(v: number) {
+    this.record({ k: 'fill', v });
     this.clear(this.foam, v);
   }
 
   snap(part: number) {
+    this.record({ k: 'snap', part });
     this.dirtPaint.uniforms.wipePart!.value = part;
     this.uvMesh.material = this.dirtPaint;
     this.draw(this.mask);
@@ -756,6 +821,16 @@ export class Washable {
       clearcoatRoughness: 0.06,
     });
     out.name = m.name;
+    if (name.includes('glass')) {
+      // Car glass: near-black tinted mirror that picks up the sky, not grey plastic.
+      out.color.setRGB(0.012, 0.022, 0.035);
+      out.roughness = 0.03;
+      out.metalness = 0.15;
+      out.clearcoat = 1;
+      out.clearcoatRoughness = 0.01;
+      out.envMapIntensity = 1.8;
+      out.specularIntensity = 1;
+    }
     out.onBeforeCompile = (sh) => {
       Object.assign(sh.uniforms, this.uniforms);
       sh.vertexShader = sh.vertexShader
@@ -791,6 +866,10 @@ uniform float highlight;
 uniform float focusPart;
 uniform float flashPart;
 uniform float flash;
+uniform float shine;
+uniform float polish;
+uniform vec3 shineC;
+uniform float shineR;
 uniform float focusGlow;
 uniform float contourMode; // 0 off, 1 foam edge (soap/rinse), 2 work left (blast)
 uniform float replay; // 1 while a timelapse frame is bound to mask (foam in its alpha)
@@ -840,9 +919,11 @@ float blot = fbm(sp * 2.1 + 5.0);
 // Beer-Lambert dirt: thickness = d * Tmax, alpha = 1 - exp(-thickness / lambda).
 // d is measured above the counting threshold, so dirt thins out and is all but
 // invisible by the time it stops counting as dirty.
-float rGrime = amt.r + (blot - 0.5) * 0.22;
-float cGrime = 1.0 - exp(-max(0.0, rGrime - 0.2) / 0.8 * 6.0);
-float cMud = 1.0 - exp(-max(0.0, amt.g + (blot - 0.5) * 0.5 - 0.2) / 0.8 * 7.0);
+// Thick, opaque coats that let go in one go: a narrow band just above the counting
+// threshold, ragged by grain, so the jet leaves a crisp clean edge instead of a fade.
+float edgeN = (grain - 0.35) * 0.12 + (blot - 0.5) * 0.08;
+float cGrime = smoothstep(0.2, 0.27, amt.r + edgeN);
+float cMud = smoothstep(0.2, 0.27, amt.g + edgeN);
 float cTar = smoothstep(0.47, 0.53, amt.b + (grain - 0.35) * 0.4);
 // Car: road film, mud, tar. Dishes: grease, tomato sauce, burnt crust.
 vec3 grimeCol = mix(mix(vec3(0.16, 0.13, 0.09), scan * vec3(0.7, 0.6, 0.48), 0.6),
@@ -851,8 +932,8 @@ vec3 mudCol = mix(scan * vec3(0.85, 0.7, 0.55), scan * vec3(1.1, 0.35, 0.18) + v
 vec3 tarCol = mix(vec3(0.012, 0.011, 0.01), vec3(0.05, 0.025, 0.01), food) + scan * 0.04;
 // Porosity darkening: wet surfaces soak up scattered light and look deeper, slightly cool.
 diffuseColor.rgb *= mix(vec3(1.0), vec3(0.74, 0.77, 0.82), wet);
-// The grime coat is a film: the paint colour still reads through it.
-diffuseColor.rgb = mix(diffuseColor.rgb, grimeCol * mix(1.0, 0.75, wet) * (0.75 + 0.5 * diffuseColor.rgb), cGrime * 0.8);
+// The grime coat is a thick film: only a hint of the paint colour reads through it.
+diffuseColor.rgb = mix(diffuseColor.rgb, grimeCol * mix(1.0, 0.75, wet) * (0.75 + 0.5 * diffuseColor.rgb), cGrime * 0.92);
 diffuseColor.rgb = mix(diffuseColor.rgb, mudCol * mix(1.0, 0.7, wet), cMud);
 diffuseColor.rgb = mix(diffuseColor.rgb, tarCol, cTar);
 float grimy = max(max(cGrime, cMud), cTar);
@@ -910,7 +991,11 @@ metalnessFactor *= 1.0 - max(grimy, cFoam);`
           `#include <lights_physical_fragment>
 // Wet film: a mirror clear-coat over the clean surface that picks up the environment.
 material.clearcoat = mix(material.clearcoat, 1.0, wet) * (1.0 - max(grimy, cFoam));
-material.clearcoatRoughness = mix(material.clearcoatRoughness, min(material.clearcoatRoughness, 0.03), wet);`
+material.clearcoatRoughness = mix(material.clearcoatRoughness, min(material.clearcoatRoughness, 0.03), wet);
+// Job done: a showroom polish, mirror clear-coat and glossier base.
+material.clearcoat = mix(material.clearcoat, 1.0, polish * (1.0 - max(grimy, cFoam)));
+material.clearcoatRoughness = mix(material.clearcoatRoughness, 0.02, polish);
+material.roughness = mix(material.roughness, max(0.06, material.roughness * 0.45), polish);`
         )
         .replace(
           '#include <emissivemap_fragment>',
@@ -935,6 +1020,16 @@ if (abs(vWashPart - flashPart) < 0.5 && flash > 0.0) {
   float sweep = smoothstep(0.12, 0.0, abs(sp.y * 0.3 - (ft * 3.0 - 0.5)));
   // Emissive_flash = C_flash * (0.5 + 0.5 f_rim), plus the sweep band.
   totalEmissiveRadiance += fc * flash * (0.5 + 0.5 * fres) * 1.6 + fc * flash * sweep;
+}
+// Job done: a bright band of light wipes across the whole object, twice, with a rim glow.
+if (shine > 0.0) {
+  float st = 1.0 - shine;
+  float u = dot(vWashPos - shineC, normalize(vec3(0.75, 1.0, 0.3))) / shineR;
+  float p1 = st * 3.6 - 1.4, p2 = p1 - 0.9;
+  float band = smoothstep(0.16, 0.0, abs(u - p1)) * 1.8 + smoothstep(0.05, 0.0, abs(u - p1 + 0.22)) * 1.2
+             + smoothstep(0.08, 0.0, abs(u - p2)) * 0.9;
+  vec3 bc = vec3(1.0, 0.95, 0.82);
+  totalEmissiveRadiance += bc * band * (1.0 - max(grimy, cFoam)) + vec3(0.85, 0.95, 1.0) * fres * 0.7 * sin(st * 3.14159);
 }
 bool focused = focusPart >= 0.0 && abs(vWashPart - focusPart) < 0.5;
 // Tracked part outline: Emissive_obj = C * h * (k_fill + k_rim * f_rim), k_fill 0.15, k_rim 0.85.

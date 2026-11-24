@@ -498,8 +498,9 @@ def build_car(kind, paint_rgb=(0.85, 0.2, 0.15)):
     # Doors (absolute x) and the side sample fractions that land on their edges.
     fx0 = max(cab0 + 0.05, wx[0] + R + 0.14)
     if spec["rear_doors"]:
-        mid = (cab0 + cab1) / 2 + 0.05
-        rx1 = min(cab1 - 0.12, wx[1] - R - 0.14)
+        # Rear door runs to the arch; the two doors split the gap between arches.
+        rx1 = min(cab1 - 0.12, wx[1] - R - 0.02)
+        mid = (fx0 + rx1) / 2 + 0.05
         doors = [("Front Door", fx0, mid - 0.015), ("Rear Door", mid + 0.015, rx1)]
     else:
         doors = [("Front Door", fx0, min(cab1 - 0.06, wx[1] - R - 0.14))]
@@ -618,6 +619,17 @@ def build_car(kind, paint_rgb=(0.85, 0.2, 0.15)):
         f.material_index = MI["glass"]
     for isl in regions(glass_faces):
         inset_regions(bm, isl, 0.03, -0.014, ring_mat=MI["trim"], ring_part=P["Roof"])
+    # Crease every edge where glass, seal and paint meet: subdivision keeps the
+    # window outlines crisp instead of melting them into soft blobs.
+    cr_layer = bm.edges.layers.float.get("crease_edge") or bm.edges.layers.float.new("crease_edge")
+    for e in bm.edges:
+        if len(e.link_faces) == 2 and e.link_faces[0].material_index != e.link_faces[1].material_index:
+            e[cr_layer] = 1.0
+    # ...and their corners, or the creased loops still round off into ovals.
+    vc_layer = bm.verts.layers.float.get("crease_vert") or bm.verts.layers.float.new("crease_vert")
+    for v in bm.verts:
+        if sum(1 for e in v.link_edges if e[cr_layer] > 0) >= 2 and len({f.material_index for f in v.link_faces}) >= 2:
+            v[vc_layer] = 1.0
 
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
     cabin = obj_from_bm("Cabin", bm, paint, P["Roof"])
@@ -652,9 +664,10 @@ def build_car(kind, paint_rgb=(0.85, 0.2, 0.15)):
         objs.append(box(f"MirrorArm", cab0 + 0.12, cab0 + 0.2, *sorted((my, my + sgn * 0.12)), belt - 0.02, belt + 0.02, trim, P[f"{'Left' if sgn < 0 else 'Right'} Front Door"], bevel=0.015))
         objs.append(box(f"Mirror", cab0 + 0.08, cab0 + 0.24, *sorted((my + sgn * 0.08, my + sgn * 0.2)), belt - 0.04, belt + 0.1, paint, P[f"{'Left' if sgn < 0 else 'Right'} Front Door"], bevel=0.04, seg=3))
         for dname, d0, d1 in doors:
-            hx = d1 - 0.24
-            hy0, hy1 = sorted((sgn * (hw - 0.002), sgn * (hw + 0.024)))
-            objs.append(box("Handle", hx, hx + 0.15, hy0, hy1, dz1 - 0.15, dz1 - 0.11, chrome, P[f"{'Left' if sgn < 0 else 'Right'} {dname}"], bevel=0.01))
+            # Flush pull in the door's own paint: part of the panel, cleaned with it.
+            hx = d1 - 0.26
+            hy0, hy1 = sorted((sgn * (hw - 0.004), sgn * (hw + 0.012)))
+            objs.append(box("Handle", hx, hx + 0.16, hy0, hy1, dz1 - 0.15, dz1 - 0.115, paint, P[f"{'Left' if sgn < 0 else 'Right'} {dname}"], bevel=0.012, seg=3))
     objs.append(box("Grille", xf - 0.025, xf + 0.04, -0.36, 0.36, zb + 0.25, lz1 - 0.02, trim, P["Front"], bevel=0.03, seg=3))
     for k in range(4):
         z = zb + 0.29 + k * (lz1 - zb - 0.33) / 3.5
@@ -665,6 +678,118 @@ def build_car(kind, paint_rgb=(0.85, 0.2, 0.15)):
     for x in wx:
         for sgn in (-1, 1):
             objs.extend(wheel("Wheel", x, sgn * (hw - 0.14), -sgn, R, rubber, chrome))
+
+    car = join(objs, "Car")
+    finish_washable(car, CAR_PARTS, os.path.join(OUT, f"car_{kind}.glb"))
+
+
+
+# Cars come from the Realistic Car Pack (vendor/realistic_cars): imported,
+# turned to our axes (nose to -X, Z up, wheels on 0), recoloured into our
+# materials, and split into washable parts by where each face sits.
+PACK_CARS = {  # kind: (fbx name, rear door (B-pillar x, door end x) or None for two doors)
+    # The glass runs unbroken under painted pillars, so the B-pillar lines come from the pane breaks.
+    "sedan": ("NormalCar1", (0.18, 0.76)),
+    "compact": ("NormalCar2", None),
+    "suv": ("SUV", (0.17, 0.76)),
+    "coupe": ("SportsCar", None),
+    "gt": ("SportsCar2", None),
+}
+PACK_PAINT = {"Blue", "LightBlue", "White", "Orange", "DarkOrange"}  # the pack's body colours
+
+
+def build_pack_car(kind):
+    reset()
+    fbx, rear = PACK_CARS[kind]
+    bpy.ops.import_scene.fbx(filepath=os.path.join(os.path.dirname(__file__), "..", "vendor", "realistic_cars", fbx + ".fbx"))
+    paint = mat("Paint", (0.85, 0.2, 0.15), 0.3)  # recoloured daily
+    trim = mat("Trim", (0.035, 0.037, 0.04), 0.55)
+    chrome = mat("Chrome", (0.8, 0.8, 0.82), 0.2, 1.0)
+    rubber = mat("Rubber", (0.02, 0.02, 0.022), 0.85)
+    ours = {"Windows": mat("Glass", (0.05, 0.08, 0.1), 0.05), "Black": trim, "Grey": trim,
+            "Headlights": mat("Lamp", (0.9, 0.88, 0.75), 0.15), "TailLights": mat("TailLamp", (0.55, 0.04, 0.03), 0.2)}
+    objs = [o for o in bpy.context.scene.objects if o.type == "MESH"]
+    bpy.ops.object.select_all(action="DESELECT")
+    for o in objs:
+        o.select_set(True)
+    bpy.context.view_layer.objects.active = objs[0]
+    bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
+    # Pack: nose to -Y. Ours: nose to -X, so turn -90 degrees about Z and size it.
+    mn = Vector((1e9,) * 3)
+    mx = -mn
+    for o in objs:
+        for v in o.data.vertices:
+            mn = Vector(map(min, mn, v.co))
+            mx = Vector(map(max, mx, v.co))
+    centre = Vector(((mn.x + mx.x) / 2, (mn.y + mx.y) / 2, mn.z))
+    turn = Matrix.Rotation(-math.pi / 2, 4, "Z") @ Matrix.Translation(-centre)  # already in metres
+    for o in objs:
+        o.data.transform(turn)
+        o.data.update()
+        wheel = "wheel" in o.name.lower()
+        for i, m in enumerate(o.data.materials):
+            if wheel:
+                o.data.materials[i] = rubber if m.name == "Black" else chrome
+            else:
+                o.data.materials[i] = paint if m.name in PACK_PAINT else ours.get(m.name, chrome)
+    body = next(o for o in objs if "wheel" not in o.name.lower())
+    wheels = [o for o in objs if o is not body]
+    wx = sorted({round(sum((o.matrix_world @ v.co).x for v in o.data.vertices) / len(o.data.vertices), 2) for o in wheels})
+    R = max(v.co.z for o in wheels for v in o.data.vertices) / 2
+    for o in wheels:
+        o["part"] = P["Wheels"]
+
+    # Side windows give the door lines: the B-pillar sits in the gap between windows.
+    me = body.data
+    glass_i = [i for i, m in enumerate(me.materials) if m.name == "Glass"]
+    side_glass = sorted((min(me.vertices[v].co.x for v in p.vertices), max(me.vertices[v].co.x for v in p.vertices))
+                        for p in me.polygons if p.material_index in glass_i and abs(p.normal.y) > 0.6 and p.center.y < 0)
+    runs = []
+    for a, b in side_glass:  # merge overlapping panes into window runs
+        if runs and a < runs[-1][1] + 0.005:
+            runs[-1][1] = max(runs[-1][1], b)
+        else:
+            runs.append([a, b])
+    d0 = wx[0] + R * 1.12
+    d_end = wx[-1] - R * 1.12
+    if rear:
+        doors = [("Front Door", d0, rear[0]), ("Rear Door", rear[0], min(d_end, rear[1]))]
+    else:
+        doors = [("Front Door", d0, min(d_end, runs[0][1] + 0.06))]
+    windshield = [p for p in me.polygons if p.material_index in glass_i and p.normal.x < -0.3 and p.center.x < 0]
+    hood_end = min(p.center.x for p in windshield) if windshield else 0
+    rear_glass = [p for p in me.polygons if p.material_index in glass_i and p.normal.x > 0.3 and p.center.x > hood_end + 0.6]
+    roof_end = max(p.center.x for p in rear_glass) if rear_glass else max(v.co.x for v in me.vertices) - 0.15
+    sill = R * 1.0
+    print(kind, "wheels", wx, "R", round(R, 2), "windows", [[round(a, 2), round(b, 2)] for a, b in runs], "doors", [(n, round(a, 2), round(b, 2)) for n, a, b in doors])
+
+    # Cut real edges at the door lines so faces end where the doors do.
+    bm = bmesh.new()
+    bm.from_mesh(me)
+    for x in sorted({x for _, a, b in doors for x in (a, b)}):
+        bmesh.ops.bisect_plane(bm, geom=bm.verts[:] + bm.edges[:] + bm.faces[:], plane_co=(x, 0, 0), plane_no=(1, 0, 0))
+    bmesh.ops.bisect_plane(bm, geom=bm.verts[:] + bm.edges[:] + bm.faces[:], plane_co=(0, 0, sill), plane_no=(0, 0, 1))
+    pl = bm.faces.layers.int.new("part")
+    for f in bm.faces:
+        c, n = f.calc_center_median(), f.normal
+        side = "Left" if c.y < 0 else "Right"
+        if f.material_index in glass_i:
+            part = "Windows"
+        elif n.z > 0.55:
+            part = "Hood" if c.x < hood_end else ("Back" if c.x > roof_end + 0.05 else "Roof")
+        elif n.x < -0.55:
+            part = "Front"
+        elif n.x > 0.55:
+            part = "Back"
+        else:
+            part = f"{side} Side"
+            for dn, a, b in doors:
+                if a < c.x < b and c.z > sill:
+                    part = f"{side} {dn}"
+        f[pl] = P[part]
+    bm.to_mesh(me)
+    bm.free()
+    body["part"] = 0
 
     car = join(objs, "Car")
     finish_washable(car, CAR_PARTS, os.path.join(OUT, f"car_{kind}.glb"))
@@ -888,10 +1013,6 @@ def build_bay():
     tube("Tap", [(tx + 0.74, ty, 1.0), (tx + 0.74, ty, 1.3), (tx + 0.6, ty, 1.36), (tx + 0.5, ty, 1.24)], 0.016, steel)
     for dy in (-0.09, 0.09):
         cyl("TapKnob", 0.03, 0.04, Vector((tx + 0.74, ty + dy, 1.06)), "z", hivis, verts=12, bevel=0.008)
-    # Drying rack at the back of the table.
-    for k in range(9):
-        cyl("RackWire", 0.006, 0.22, Vector((tx - 0.15 + k * 0.035, ty - 0.33, 0.99)), "z", steel, verts=6)
-    box("RackBase", tx - 0.19, tx + 0.15, ty - 0.4, ty - 0.26, 0.88, 0.9, steel, bevel=0.005)
     # Soap bottle and sponge.
     lathe("Soap", [(0.0, 0.88), (0.05, 0.88), (0.055, 0.9), (0.055, 1.05), (0.03, 1.1), (0.012, 1.12), (0.012, 1.16), (0.0, 1.16)],
           mat("SoapBottle", (0.2, 0.75, 0.9), 0.2), steps=32).location = (tx + 0.8, ty - 0.4, 0)  # far corner, out of the dish view
@@ -1451,9 +1572,9 @@ def build_gun():
 
 
 what = sys.argv[sys.argv.index("--") + 2:] or ["cars", "dishes", "bay", "gun", "world"]
-for k in ("hatch", "van", "pickup"):
+for k in PACK_CARS:
     if "cars" in what or f"car_{k}" in what:
-        build_car(k)
+        build_pack_car(k)
 if "dishes" in what:
     for k in ("plate", "bowl", "mug"):
         build_dish(k)
