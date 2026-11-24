@@ -544,7 +544,7 @@ export class Washable {
 
   focus(part: number) {
     this.record({ k: 'focus', part });
-    this.stroke.focus.value = part;
+    // Visual only: the jet cleans whatever it hits, so one sweep runs on across part seams.
     this.uniforms.focusPart.value = part;
   }
 

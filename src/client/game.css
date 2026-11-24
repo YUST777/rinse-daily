@@ -780,3 +780,10 @@ body.walk-touch .joy {
 #ctl-mode { display: none; }
 body.car-round #ctl-mode { display: inline-flex; }
 #walk-keys { line-height: 1.7; }
+/* Reticle feedback: brighter + cyan when the jet would land on the job; red shake on a dry fire. */
+#reticle { transition: opacity 0.15s, filter 0.15s; }
+#reticle.on-job { opacity: 1; filter: drop-shadow(0 0 2px rgba(0, 0, 0, 0.7)) drop-shadow(0 0 6px rgba(80, 210, 255, 0.9)); }
+#reticle.denied { animation: denied 0.32s ease; }
+#reticle.denied::before, #reticle.denied::after { border-color: #ff5a4e; border-right-color: transparent; border-top-color: transparent; border-bottom-color: transparent; }
+#reticle.denied::after { border-left-color: transparent; border-right-color: #ff5a4e; }
+@keyframes denied { 0%, 100% { margin-left: -17px; } 20% { margin-left: -23px; } 40% { margin-left: -11px; } 60% { margin-left: -21px; } 80% { margin-left: -14px; } }

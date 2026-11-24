@@ -536,7 +536,7 @@ function setStage(s: Stage) {
   if (s === 'blast') {
     if (walkMode()) ui.hint(COARSE ? 'Aim at the dirt and hold Spray' : 'Aim at the dirt and hold to blast');
     else if (j.wash.parts.length === 1) void selectPart(0);
-    else ui.hint('Tap a part to blast it');
+    else ui.hint('Hold on the dirt to blast it');
   }
   refreshHud();
 }
@@ -802,11 +802,10 @@ function check() {
       stage = 'rinse'; // stop further blast checks while the camera pulls back
       void unfocus().then(() => setStage('rinse'));
     } else if (focusDone) {
-      // Stay put: the camera doesn't jump after every part. Tap the next one.
-      spraying = false;
+      // Keep the water on: the sweep carries on into the next part without a break.
       focus = -1;
       w.focus(-1);
-      ui.hint('Nice! Tap the next part');
+      ui.hint('Nice! Keep going');
     }
   }
   if (playing) awardStars(Math.min(0.999, jobProgress())); // the 100% star comes with the round card
@@ -1017,7 +1016,7 @@ canvas.addEventListener(
       e.stopImmediatePropagation(); // no orbiting
       if (e.pointerType === 'mouse') {
         if (!document.pointerLockElement) canvas.requestPointerLock?.()?.catch?.(() => {});
-        if (e.button === 0) startSpray();
+        if (e.button === 0) tryFire();
       } else if (e.clientX < innerWidth * 0.45) joyStart(e);
       else lookId = e.pointerId;
       lookLast.set(e.clientX, e.clientY);
@@ -1039,18 +1038,34 @@ canvas.addEventListener(
       return;
     }
     controls.enabled = false;
-    if (stage === 'blast') {
-      const p = job().wash.partOfFace(hit.face!);
-      if (p < 0) return;
-      if (p !== focus) {
-        void selectPart(p);
-        return;
-      }
-    }
     startSpray();
   },
   { capture: true }
 );
+// Walk mode: the trigger only opens on the job (or a toy). Aiming at the pad, sky or
+// walls dry-fires: a "wrong" buzz, the reticle shakes, a hint, and no water. Once the
+// water is running it stays on, even sweeping off an edge, so a line never breaks.
+let dryAt = 0;
+function tryFire() {
+  ray.setFromCamera(pointer.set(0, 0), camera);
+  const onJob = ray.intersectObject(job().wash.mesh, false)[0];
+  if (onJob || props.raycast(ray.ray, job().dist * 2.5)) return startSpray();
+  const now = performance.now();
+  if (now - dryAt < 350) return;
+  dryAt = now;
+  sfx.ui('invalid');
+  sfx.play('spray_stop', 0.4);
+  navigator.vibrate?.([6, 30, 6]);
+  reticle.classList.remove('denied');
+  void reticle.offsetWidth; // restart the shake
+  reticle.classList.add('denied');
+  const hintEl = document.getElementById('hint')!;
+  const prev = hintEl.textContent ?? '';
+  const msg = `Aim at the ${job().round.title.toLowerCase()}`;
+  if (prev === msg) return;
+  ui.hint(msg);
+  setTimeout(() => hintEl.textContent === msg && ui.hint(prev), 1600); // back to what you were doing
+}
 function startSpray() {
   spraying = true;
   fireStart = performance.now() / 1000;
@@ -1117,7 +1132,7 @@ const fireBtn = document.getElementById('fire')!;
 fireBtn.addEventListener('pointerdown', (e) => {
   e.preventDefault();
   sfx.unlock();
-  if (walking()) startSpray();
+  if (walking()) tryFire();
 });
 for (const ev of ['pointerup', 'pointercancel', 'pointerleave'])
   fireBtn.addEventListener(ev, () => {
@@ -1242,6 +1257,7 @@ function frame() {
     walker.update(dt, heightAt, BOUNDS, camera);
     pointer.set(0, 0);
     reticle.style.transform = `translate(${innerWidth / 2}px, ${innerHeight / 2}px)`;
+    reticle.classList.toggle('on-job', spraying ? isHitting : !!hitJob());
   } else {
     if (document.pointerLockElement) document.exitPointerLock();
     if (!flying) {
@@ -1326,7 +1342,7 @@ function frame() {
         }
         wasDirtyHit = hitDirty;
         hitMaterial = materialOf(j, hit.face!);
-        if (walkMode()) aimPart = j.wash.partOfFace(hit.face!);
+        aimPart = j.wash.partOfFace(hit.face!);
         // Haptics: a soft tick train while blasting grime, purr-free for foam.
         buzzIn -= dt;
         if (stage === 'blast' && hitDirty && buzzIn <= 0) {
@@ -1546,6 +1562,7 @@ if (location.search.includes('debug')) {
       return w.reached().map((r) => Math.round(r * 1000) / 1000);
     },
     rinseSfx: () => sfx,
+    rinseLook: (dx: number, dy: number) => walker.look(dx, dy),
     rinseState: () => ({ roundIx, stage, focus, playing, flying, total: jobs.map((j) => Array.from(j.wash.total)), cover: jobs[roundIx]?.wash.foamCover, feet: walker.pos.toArray().map((v) => +v.toFixed(2)) }),
   });
 }
