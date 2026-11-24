@@ -12,7 +12,7 @@ type SprayState = { tool: Tool; dirty: boolean; material: Material };
 
 // One-shot families: n > 1 loads name_1..name_n and plays a random one each time.
 const ONE_SHOTS = {
-  spray_start: 3, spray_stop: 3, foam_attack: 1, soap_dissolve: 3, bubble: 6, grime_crackle: 4, clean_squeak: 4,
+  spray_start: 3, spray_stop: 3, foam_attack: 1, soap_dissolve: 3, bubble: 6, grime_crackle: 4, clean_squeak: 4, chunk_pop: 4, sparkle: 3, milestone: 1, shine_sweep: 1,
   part_done: 3, round_done: 1, shift_done: 1, purchase: 1, button: 2, start_job: 1, popup: 1, invalid: 1, tick: 2, star: 1,
 } as const;
 type OneShot = keyof typeof ONE_SHOTS;
@@ -196,6 +196,7 @@ export class Sfx {
     if (blasting && this.wasDirty && !s.dirty && t - this.squeakAt > 0.6) {
       this.squeakAt = t;
       this.play('clean_squeak', 0.3);
+      this.play('chunk_pop', 0.45); // the slab of dirt letting go
     }
     this.wasDirty = blasting && s.dirty;
     // Foam accents: bubble pops while soaping, fizz while rinsing suds away.

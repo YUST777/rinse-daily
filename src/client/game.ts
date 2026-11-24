@@ -184,6 +184,8 @@ composer.addPass(smaa);
 // ---------------------------------------------------------------- gun (gloved hands + washer, from gun.glb)
 
 const aim = new THREE.Group(); // turns toward the spray point; +Z is forward
+const aimM = new THREE.Matrix4();
+const GUN_UP = new THREE.Vector3(0, 1, 0);
 let gunX = 0.17;
 camera.add(aim);
 const TIP = new THREE.Vector3(0, 0.01, 0.72); // nozzle mouth in gun space
@@ -412,6 +414,10 @@ function bounceRoom(j: Job, p: THREE.Vector3, n: THREE.Vector3, d: THREE.Vector3
   return Math.min(1, Math.max(0.15, dist / maxDist));
 }
 let hitDirty = false;
+let wasDirtyHit = false;
+let breakAt = 0;
+let tenths: number[] = []; // last 10% step reached per part (rising ticks)
+let milestone = 0; // job quarters announced
 let hitMaterial: Material = 'metal';
 // What the water sounds like it's hitting: dishes are ceramic; on vehicles, by part.
 function materialOf(j: Job, face: THREE.Face): Material {
@@ -458,18 +464,19 @@ window.addEventListener('keydown', (e) => {
 });
 const job = () => jobs[roundIx]!;
 
-function tool(): Tool {
-  const span = job().wash.span;
+// The water's footprint comes from the nozzle, not the object: a fan tip spreads with
+// distance (width = distance * tan(half-angle)), so close in you cut a thin stripe and
+// stepping back widens it. A car door takes several passes, like the real thing.
+const FAN_TAN = { soap: 0.12, rinse: 0.085, blast: 0.06 };
+function tool(dist: number): Tool {
   const p = UPGRADES.pressure.effect(wallet.levels.pressure);
   const w = UPGRADES.nozzle.effect(wallet.levels.nozzle);
-  if (stage === 'soap') return { radius: span * 0.17, rate: 5 }; // generous: foaming should feel easy
-  if (stage === 'rinse') return { radius: span * 0.13, rate: 2.6 };
-  // Blast: a 25-degree fan nozzle (doc 23): a flat stripe, wide along fanAxis and
-  // thin across it, so sweeping leaves crisp lines instead of round blobs.
-  // Dishes get a broader, chunkier blade: a thin stripe on a plate reads as scratching.
+  const r = THREE.MathUtils.clamp(dist * FAN_TAN[stage], 0.02, 0.24);
+  if (stage === 'soap') return { radius: r, rate: 5 }; // generous: foaming should feel easy
+  if (stage === 'rinse') return { radius: r, rate: 2.6 };
+  // Blast: a flat stripe, wide along fanAxis and thin across it, so sweeping leaves crisp lines.
   const car = job().round.kind === 'car';
-  const r = car ? 0.3 : span * 0.22;
-  return { radius: r * w, rate: (car ? 0.5 : 0.65) * p, fan: fanAxis, aspect: car ? FAN_ASPECT : 0.38 }; // shader multiplies by 32/16/8 soaped, 2/1/0.5 bare (wash.ts)
+  return { radius: r * w, rate: (car ? 0.7 : 0.8) * p, fan: fanAxis, aspect: car ? FAN_ASPECT : 0.3 }; // shader multiplies by 32/16/8 soaped, 2/1/0.5 bare (wash.ts)
 }
 
 function setStage(s: Stage) {
@@ -630,6 +637,7 @@ const starTex = (() => {
 })();
 type Glint = { sprite: THREE.Sprite; at: number; life: number; size: number };
 let glints: Glint[] = [];
+let glintClock = 0;
 let shineT = 0;
 let shineJob: Job | null = null;
 
@@ -653,24 +661,29 @@ function bling(j: Job) {
     p.fromBufferAttribute(pos, i).applyMatrix4(w.mesh.matrixWorld);
     n.fromBufferAttribute(nrm, i).transformDirection(w.mesh.matrixWorld);
     if (n.dot(camera.position.clone().sub(p).normalize()) < 0.25) continue;
-    const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: starTex, color: 0xfff6dc, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true }));
-    sprite.position.copy(p).addScaledVector(n, size * 0.15);
-    sprite.scale.setScalar(0);
-    scene.add(sprite);
-    glints.push({ sprite, at: 0.15 + (k / 26) * (SHINE_T - 0.6) + Math.random() * 0.2, life: 0.45 + Math.random() * 0.35, size: size * (0.6 + Math.random() * 0.7) });
+    glint(p.addScaledVector(n, size * 0.15), size * (0.6 + Math.random() * 0.7), 0.15 + (k / 26) * (SHINE_T - 0.6) + Math.random() * 0.2);
     k++;
   }
-  [0, 180, 360].forEach((ms, k) => setTimeout(() => sfx.ding(5 + k), 450 + ms)); // sparkle run over the fanfare
+  sfx.play('shine_sweep', 0.8, 1, false);
+  [0, 700, 1300].forEach((ms) => setTimeout(() => sfx.play('sparkle', 0.5), 350 + ms)); // twinkles under the sweep
+}
+
+// One star glint at p, `delay` seconds from now.
+function glint(p: THREE.Vector3, size: number, delay = 0, life = 0.45 + Math.random() * 0.35) {
+  const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: starTex, color: 0xfff6dc, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true }));
+  sprite.position.copy(p);
+  sprite.scale.setScalar(0);
+  scene.add(sprite);
+  glints.push({ sprite, at: glintClock + delay, life, size });
 }
 
 function blingStep(dt: number) {
-  if (shineT <= 0 && !glints.length) return;
+  glintClock += dt;
   shineT = Math.max(0, shineT - dt);
   if (shineJob) shineJob.wash.uniforms.shine.value = shineT / SHINE_T;
-  const age = SHINE_T - shineT;
   glints = glints.filter((g) => {
-    const u = (age - g.at) / g.life;
-    if (u >= 1 || shineT <= 0) {
+    const u = (glintClock - g.at) / g.life;
+    if (u >= 1) {
       scene.remove(g.sprite);
       g.sprite.material.dispose();
       return false;
@@ -718,6 +731,20 @@ function check() {
       ui.toast(`${w.parts[i]!.name} spotless!  +${pay}`);
       if (i === focus) focusDone = true;
     });
+    // Every 10% of a part: a soft tick, a step higher each time, like a counter filling.
+    w.parts.forEach((_, i) => {
+      const step = Math.floor(Math.min(0.999, w.progress(i)) * 10);
+      if (step > (tenths[i] ?? 0) && !w.done[i]) sfx.play('tick', 0.3, Math.pow(2, step / 12), false);
+      tenths[i] = Math.max(tenths[i] ?? 0, step);
+    });
+    // Job quarters: a little run and a word of encouragement.
+    const q = Math.floor(jobProgress() * 4);
+    if (q > milestone && q < 4) {
+      milestone = q;
+      sfx.play('milestone', 0.6, 1, false);
+      ui.meterPop();
+      ui.toast(['', 'A quarter clean!', 'Halfway there!', 'Almost spotless!'][q]!);
+    }
     const all = w.done.every(Boolean);
     if (all) {
       spraying = false;
@@ -773,6 +800,8 @@ async function startRound() {
   controls.maxDistance = j.dist * 1.6;
   outline.selectedObjects = [j.wash.mesh];
   starsGiven = 0;
+  tenths = [];
+  milestone = 0;
   paidThisJob = 0;
   captureT = 0;
   ui.stars(0);
@@ -998,10 +1027,12 @@ function frame() {
   // The water still flies from the nozzle to the exact spot under the cursor.
   const local = camera.worldToLocal(aimAt.clone()).sub(aim.position).normalize();
   const fwd = Math.max(0.2, -local.z);
-  local.set(THREE.MathUtils.clamp(local.x / fwd, -0.45, 0.35), THREE.MathUtils.clamp(local.y / fwd, -0.3, 0.3), -1);
+  // Pitch is capped just above level: tipped up any more, you'd see the washer's underside.
+  local.set(THREE.MathUtils.clamp(local.x / fwd, -0.45, 0.35), THREE.MathUtils.clamp(local.y / fwd, -0.3, 0.04), -1);
   const q = aim.quaternion.clone();
-  aim.lookAt(camera.localToWorld(local.add(aim.position)));
-  aim.quaternion.slerp(q, 0.7);
+  // Look in camera space with the camera's up: the gun never rolls, however the view turns.
+  aimM.lookAt(local.add(aim.position), aim.position, GUN_UP);
+  aim.quaternion.setFromRotationMatrix(aimM).slerp(q, 0.7);
   // The washer is a view model: shrinking it toward the camera looks identical on
   // screen but keeps the nozzle in front of small, close jobs like a plate.
   const gs = THREE.MathUtils.clamp(camera.position.distanceTo(controls.target) / 2.4, 0.12, 1);
@@ -1019,14 +1050,14 @@ function frame() {
     hitDirty = false;
     if (spraying) {
       fanAxis.setFromMatrixColumn(camera.matrixWorld, fanVertical ? 1 : 0); // screen right (or up)
-      const tl = tool();
       tip.copy(TIP);
       aim.localToWorld(tip);
       const { rate, hit } = sprayRays(0.012);
+      const ph = props.raycast(ray.ray, j.dist * 2.5);
+      const tl = tool(hit?.distance ?? ph?.distance ?? j.dist);
       const wasHitting = isHitting;
       const beamOnSurface = schmitt(rate);
       // A toy in front of the job takes the water instead: push it, don't clean.
-      const ph = props.raycast(ray.ray, j.dist * 2.5);
       if (ph && (!hit || ph.distance < hit.distance)) {
         hitting = true;
         hitPos.copy(ph.point);
@@ -1054,6 +1085,12 @@ function frame() {
         spray.hit(hitPos, hitNrm, dir, stage, dt, delta, bounceRoom(j, hitPos, hitNrm, dir), amt && { amt, colors: DIRT_COLORS[j.round.kind] }, fh);
         if (beamOnSurface && !wasHitting) spray.burst(hitPos, hitNrm, stage); // OnStartHitting
         hitDirty = !!amt && Math.max(...amt) > 0.25;
+        // Broke through to clean paint: a little star where the slab let go.
+        if (stage === 'blast' && wasDirtyHit && !hitDirty && t - breakAt > 0.35) {
+          breakAt = t;
+          glint(hitPos.clone().addScaledVector(hitNrm, tl.radius * 0.2), tl.radius * 0.9, 0, 0.35);
+        }
+        wasDirtyHit = hitDirty;
         hitMaterial = materialOf(j, hit.face!);
         // Haptics: a soft tick train while blasting grime, purr-free for foam.
         buzzIn -= dt;

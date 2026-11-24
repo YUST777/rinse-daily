@@ -30,6 +30,10 @@ const SOUNDS = [
   // Satisfying cleaning cues
   ...v('grime_crackle', 4, 'Short wet crackle of caked mud flaking off under a water jet, satisfying chunky gritty splatter, close-up ASMR, one-shot', 0.6),
   ...v('clean_squeak', 4, 'Short squeaky-clean squeak of a finger on wet glossy clean paint, bright satisfying, ASMR, one-shot', 0.5),
+  ...v('chunk_pop', 4, 'Juicy wet thwip of a thick layer of mud peeling off and popping away under a water jet, satisfying sticky release, close-up ASMR, one-shot', 0.5),
+  ...v('sparkle', 3, 'Tiny bright glint twinkle, short crystalline shimmer ting, clean shiny sparkle, gentle, one-shot', 0.7),
+  ['milestone', 'Short bright ascending three-note marimba run with a soft sparkle, playful progress reward, UI one-shot', 0.9, false],
+  ['shine_sweep', 'Glossy shimmering whoosh of light gliding across polished chrome, rising sparkling sheen with soft chimes, satisfying reveal', 1.8, false],
   // Rewards
   ...v('part_done', 3, 'Soft satisfying kalimba and marimba ding, single warm bell-like note with short sparkle, gentle UI reward', 0.9),
   ['round_done', 'Rich uplifting completion chime, two-note ascending warm crystal bell chord with gentle sparkle, gratifying reward stinger', 1.3, false],
