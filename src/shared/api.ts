@@ -1,0 +1,29 @@
+import type { UpgradeKind } from './daily';
+
+export type Levels = Record<UpgradeKind, number>;
+
+export type Result = {
+  seconds: number; // whole shift
+  rank: number; // 1-based, by time, among today's finishers
+  finishers: number;
+  streak: number;
+  earned: number; // coins this shift
+};
+
+export type InitResponse = {
+  type: 'init';
+  date: string; // the shift this post shows (YYYY-MM-DD)
+  today: boolean; // false for an older daily post: replay only, no ranking
+  username: string | null;
+  streak: number;
+  finishers: number;
+  coins: number;
+  levels: Levels;
+  result: Result | null; // set once this user has finished this post's shift
+};
+
+export type FinishRequest = { date: string; seconds: number };
+export type FinishResponse = { type: 'finish'; result: Result; coins: number };
+
+export type UpgradeRequest = { kind: UpgradeKind };
+export type UpgradeResponse = { type: 'upgrade'; coins: number; levels: Levels };

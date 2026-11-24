@@ -1,0 +1,1135 @@
+// Rinse: today's shift is two dishes, then a vehicle. Each job goes
+// Soap (foam it all) -> Blast (tap a panel, pressure-wash it clean) -> Rinse.
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
+import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
+import { HDRLoader } from 'three/examples/jsm/loaders/HDRLoader.js';
+import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
+import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
+import { OutlinePass } from 'three/examples/jsm/postprocessing/OutlinePass.js';
+import { SMAAPass } from 'three/examples/jsm/postprocessing/SMAAPass.js';
+import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { N8AOPass } from 'n8ao';
+import { acceleratedRaycast, computeBoundsTree } from 'three-mesh-bvh';
+import { UPGRADES, dayKey, shiftFor, type Round, type Shift, type UpgradeKind } from '../shared/daily';
+import type { FinishRequest, FinishResponse, InitResponse, Levels, Result, UpgradeResponse } from '../shared/api';
+import { ADR_SECONDS, SOAP_COUNT, SOAP_STICK, TAU, Washable, type Tool } from './wash';
+import { Spray } from './spray';
+import { Sfx, type Material } from './sfx';
+import { buildBay, buildSky } from './scenery';
+import { ui } from './ui';
+import { Props } from './props';
+
+type Stage = 'soap' | 'blast' | 'rinse';
+
+// Foam counts at SoapCountThreshold, rinsing counts any foam that still shows
+// (SoapStickThreshold). The last hard-to-reach bits are forgiven: the step snaps complete.
+const SOAP_LEVEL = Math.round(SOAP_COUNT * 255);
+const SOAP_DONE = 0.75;
+const RINSE_LEVEL = Math.round(SOAP_STICK * 255);
+const RINSE_DONE = 0.1;
+
+// Strength(d) = fade(d / range): full strength up close, fading to nothing at range.
+const distanceFade = (x: number) => (x > 1 ? 0 : 1 - 0.6 * THREE.MathUtils.smoothstep(x, 0.5, 1));
+
+// Where each round's job sits: dishes on the table by the sink, the vehicle on the pad.
+const DISH_SLOTS = [new THREE.Vector3(-5.55, 0.88, -0.2), new THREE.Vector3(-5.2, 0.88, -0.2)];
+const WIDE = { pos: new THREE.Vector3(7.5, 4.6, 9.5), target: new THREE.Vector3(-1.8, 0.9, 0) };
+
+// ---------------------------------------------------------------- server (with an offline fallback for local preview)
+
+const LOCAL = 'rinse-wallet';
+type Wallet = { coins: number; levels: Levels };
+const localWallet = (): Wallet => {
+  try {
+    const w = JSON.parse(localStorage.getItem(LOCAL) ?? '') as Wallet;
+    if (typeof w.coins === 'number') return w;
+  } catch {
+    // no storage or nothing saved yet
+  }
+  return { coins: 0, levels: { pressure: 0, nozzle: 0 } };
+};
+const saveLocal = (w: Wallet) => {
+  try {
+    localStorage.setItem(LOCAL, JSON.stringify(w));
+  } catch {
+    // private mode: the wallet just won't persist
+  }
+};
+
+let online = true;
+async function loadInit(): Promise<InitResponse> {
+  try {
+    const r = await fetch('/api/init');
+    if (!r.ok) throw new Error(String(r.status));
+    return (await r.json()) as InitResponse;
+  } catch {
+    online = false; // plain static preview: no Devvit server
+    const w = localWallet();
+    return { type: 'init', date: dayKey(), today: true, username: null, streak: 0, finishers: 0, coins: w.coins, levels: w.levels, result: null };
+  }
+}
+
+async function post<T>(path: string, body: unknown): Promise<T | null> {
+  if (!online) return null;
+  try {
+    const r = await fetch(path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+    return r.ok ? ((await r.json()) as T) : null;
+  } catch {
+    return null;
+  }
+}
+
+// ---------------------------------------------------------------- renderer, scene, post
+
+THREE.BufferGeometry.prototype.computeBoundsTree = computeBoundsTree;
+THREE.Mesh.prototype.raycast = acceleratedRaycast;
+
+const canvas = document.getElementById('scene') as HTMLCanvasElement;
+let renderer: THREE.WebGLRenderer;
+try {
+  renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+} catch (err) {
+  ui.loading('Rinse needs WebGL. Try another browser or turn on hardware acceleration.');
+  throw err;
+}
+// Quality tier: phones and weak GPUs run 'Low' (no AO, fewer particles, lower resolution).
+const LOW = matchMedia('(pointer: coarse)').matches || (navigator.hardwareConcurrency ?? 8) <= 4;
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, LOW ? 1.5 : 2));
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.0;
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFShadowMap;
+
+const scene = new THREE.Scene();
+scene.environmentIntensity = 0.9;
+scene.fog = new THREE.Fog(0xcfe2f3, 60, 200);
+const SUN = new THREE.Vector3(6, 9, 5);
+buildSky(scene, SUN);
+scene.add(new THREE.HemisphereLight(0xcfe6ff, 0x7a6a48, 0.5));
+const sun = new THREE.DirectionalLight(0xfff1dc, 3.0);
+sun.position.copy(SUN);
+sun.castShadow = true;
+sun.shadow.mapSize.set(2048, 2048);
+sun.shadow.bias = -0.0004;
+sun.shadow.normalBias = 0.02;
+const sc = sun.shadow.camera;
+sc.left = sc.bottom = -8;
+sc.right = sc.top = 8;
+sun.target.position.set(-2, 0, 0);
+scene.add(sun, sun.target);
+
+const camera = new THREE.PerspectiveCamera(50, 1, 0.02, 300);
+camera.position.copy(WIDE.pos);
+scene.add(camera);
+
+const controls = new OrbitControls(camera, canvas);
+controls.target.copy(WIDE.target);
+controls.enablePan = false;
+controls.enableDamping = true;
+controls.dampingFactor = 0.08;
+controls.rotateSpeed = 0.7;
+controls.zoomSpeed = 0.8;
+controls.maxPolarAngle = Math.PI * 0.47;
+controls.mouseButtons = { LEFT: THREE.MOUSE.ROTATE, MIDDLE: THREE.MOUSE.DOLLY, RIGHT: THREE.MOUSE.ROTATE };
+controls.enabled = false;
+
+const composer = new EffectComposer(renderer);
+const ao = new N8AOPass(scene, camera, window.innerWidth, window.innerHeight);
+ao.configuration.aoRadius = 0.6;
+ao.configuration.distanceFalloff = 1.0;
+ao.configuration.intensity = 2.5;
+ao.configuration.halfRes = true;
+ao.configuration.gammaCorrection = false;
+ao.setQualityMode('Low');
+// N8AO also renders the scene itself, so Low swaps it for a plain RenderPass
+// rather than disabling it (a disabled AO pass leaves the screen black).
+composer.addPass(LOW ? new RenderPass(scene, camera) : ao);
+// Blue silhouette outline around the job you're working on (screen-space, so it
+// works on any mesh without extra geometry). Hidden edges show faintly through.
+const outline = new OutlinePass(new THREE.Vector2(window.innerWidth, window.innerHeight), scene, camera);
+outline.visibleEdgeColor.set(0x3fb0ff);
+outline.hiddenEdgeColor.set(0x123a66);
+outline.edgeThickness = 2;
+outline.edgeGlow = 0.6;
+outline.edgeStrength = 3;
+composer.addPass(outline);
+composer.addPass(new UnrealBloomPass(new THREE.Vector2(256, 256), 0.25, 0.5, 0.9));
+composer.addPass(new OutputPass());
+composer.addPass(
+  new ShaderPass({
+    uniforms: { tDiffuse: { value: null } },
+    vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+    fragmentShader: `uniform sampler2D tDiffuse; varying vec2 vUv;
+void main() {
+  vec3 c = texture2D(tDiffuse, vUv).rgb;
+  float l = dot(c, vec3(0.299, 0.587, 0.114));
+  c = mix(vec3(l), c, 1.18);
+  c = (c - 0.5) * 1.05 + 0.5;
+  float v = smoothstep(1.1, 0.4, length(vUv - 0.5) * 1.3);
+  gl_FragColor = vec4(clamp(c, 0.0, 1.0) * mix(0.86, 1.0, v), 1.0);
+}`,
+  })
+);
+// Antialiasing last: hardware MSAA doesn't survive the AO pass, so edges were jagged.
+const smaa = new SMAAPass();
+composer.addPass(smaa);
+
+// ---------------------------------------------------------------- gun (gloved hands + washer, from gun.glb)
+
+const aim = new THREE.Group(); // turns toward the spray point; +Z is forward
+let gunX = 0.17;
+camera.add(aim);
+const TIP = new THREE.Vector3(0, 0.01, 0.72); // nozzle mouth in gun space
+let nozzleMat: THREE.MeshStandardMaterial | null = null;
+const TOOL_COLORS: Record<Stage, number> = { soap: 0x45c8ff, blast: 0xff4d3d, rinse: 0x4fd67a };
+
+const spray = new Spray(scene, LOW);
+// Toys on the pad the jet can knock around (beach ball, duck, bucket, cones, sponge).
+const props = new Props(scene, LOW);
+const PROP_PUSH = 0.8; // N per unit of tool rate
+const sfx = new Sfx();
+// Audio may only start after a gesture: any tap on the page (buttons included) unlocks it.
+document.addEventListener('pointerdown', () => sfx.unlock(), { capture: true });
+
+function resize() {
+  const w = window.innerWidth;
+  const h = window.innerHeight;
+  renderer.setSize(w, h, false);
+  composer.setSize(w, h);
+  ao.setSize(w, h);
+  camera.aspect = w / h;
+  camera.fov = w < h ? 62 : 48; // portrait phones need a wider view
+  camera.updateProjectionMatrix();
+  gunX = w < h ? 0.11 : 0.17;
+}
+window.addEventListener('resize', resize);
+resize();
+
+// ---------------------------------------------------------------- jobs
+
+type Job = { round: Round; wash: Washable; center: THREE.Vector3; dist: number };
+
+const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder); // models ship meshopt-compressed (tools/pack_models.sh)
+
+// Models ship quantized (KHR_mesh_quantization: 16-bit positions, normals, UVs) to
+// download faster. Expand to float before baking transforms in, or positions clamp.
+function dequantize(src: THREE.BufferGeometry) {
+  const g = new THREE.BufferGeometry();
+  for (const [name, attr] of Object.entries(src.attributes)) {
+    const a = new Float32Array(attr.count * attr.itemSize);
+    for (let i = 0; i < attr.count; i++) for (let c = 0; c < attr.itemSize; c++) a[i * attr.itemSize + c] = attr.getComponent(i, c);
+    g.setAttribute(name, new THREE.BufferAttribute(a, attr.itemSize));
+  }
+  if (src.index) g.setIndex(src.index.clone());
+  for (const gr of src.groups) g.addGroup(gr.start, gr.count, gr.materialIndex);
+  return g;
+}
+// Share of each part a jet can reach, per model (tools: rinseReach sweep).
+let reach: Record<string, number[]> = {};
+
+async function loadJob(round: Round, at: THREE.Vector3, mudTex: THREE.Texture): Promise<Job> {
+  const gltf = await loader.loadAsync(`/models/${round.model}`);
+  gltf.scene.updateMatrixWorld(true);
+  const meshes: THREE.Mesh[] = [];
+  let partNames: string[] = [];
+  gltf.scene.traverse((o) => {
+    if (o instanceof THREE.Mesh) meshes.push(o);
+    const names: unknown = o.userData.parts;
+    if (typeof names === 'string') partNames = names.split(',');
+  });
+  // One washable mesh: merge the primitives, one material per group.
+  const merged = mergeGeometries(meshes.map((m) => dequantize(m.geometry).applyMatrix4(m.matrixWorld)), true);
+  if (!merged) throw new Error(`${round.model}: primitives have mismatched attributes`);
+  const mats = meshes.map((m) => {
+    const mat = (m.material as THREE.MeshStandardMaterial).clone();
+    if (mat.name === 'Paint') mat.color.setRGB(...round.paint);
+    return mat;
+  });
+  merged.computeBoundsTree();
+  const mesh = new THREE.Mesh(merged, mats);
+  mesh.castShadow = mesh.receiveShadow = true;
+  mesh.position.copy(at);
+  scene.add(mesh);
+  Washable.nextRes = LOW ? 512 : 1024; // crisp dirt and foam edges, even on a close-up mug
+  const wash = new Washable(renderer, mesh, partNames, round.seed, round.grime, round.kind === 'dish' ? 'food' : 'mud', mudTex);
+  wash.tau = (reach[round.model] ?? []).map((r) => Math.min(0.4, TAU + 1.1 * (1 - r)));
+  wash.init();
+  merged.computeBoundingBox();
+  const center = merged.boundingBox!.getCenter(new THREE.Vector3()).add(at);
+  return { round, wash, center, dist: round.kind === 'car' ? wash.span * 0.8 + 1.6 : wash.span * 1.25 + 0.1 };
+}
+
+// ---------------------------------------------------------------- camera director
+
+let flying = false;
+const ease = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
+function fly(pos0: THREE.Vector3, target: THREE.Vector3, ms = 1100) {
+  const pos = safeCam(pos0, target);
+  flying = true;
+  controls.enabled = false;
+  const p0 = camera.position.clone();
+  const t0 = controls.target.clone();
+  const start = performance.now();
+  return new Promise<void>((done) => {
+    // Glide in spherical coordinates around the moving target: the camera swings
+    // around the object instead of cutting straight through it.
+    const s0 = new THREE.Spherical().setFromVector3(p0.clone().sub(t0));
+    const s1 = new THREE.Spherical().setFromVector3(pos.clone().sub(target));
+    let dTheta = s1.theta - s0.theta;
+    dTheta = Math.atan2(Math.sin(dTheta), Math.cos(dTheta)); // shortest way round
+    const sph = new THREE.Spherical();
+    const step = () => {
+      const k = ease(Math.min(1, (performance.now() - start) / ms));
+      controls.target.lerpVectors(t0, target, k);
+      sph.set(THREE.MathUtils.lerp(s0.radius, s1.radius, k), THREE.MathUtils.lerp(s0.phi, s1.phi, k), s0.theta + dTheta * k);
+      camera.position.setFromSpherical(sph).add(controls.target);
+      camera.position.copy(safeCam(camera.position, controls.target)); // the swing never cuts through a wall
+      camera.lookAt(controls.target);
+      if (k < 1) requestAnimationFrame(step);
+      else {
+        flying = false;
+        done();
+      }
+    };
+    step();
+  });
+}
+
+const VIEW = new THREE.Vector3(0.75, 0.5, 0.95).normalize();
+const overview = (j: Job) => ({ pos: j.center.clone().addScaledVector(VIEW, j.dist), target: j.center.clone() });
+
+// Frame one whole part: aim at the middle of its bounds and back off until all of
+// it fits on screen. A part that faces one way (a door) is seen square-on; a
+// scattered one (four wheels, all the windows) keeps your current side.
+function partView(j: Job, part: number) {
+  const info = j.wash.parts[part]!;
+  const box = info.box.clone().translate(j.wash.mesh.position);
+  const target = box.getCenter(new THREE.Vector3());
+  const current = camera.position.clone().sub(controls.target).normalize();
+  const out = info.normal.clone();
+  if (out.y > 0.75) out.add(current.clone().setY(0).normalize().multiplyScalar(1.1)); // hood/roof: look down at an angle
+  out.normalize();
+  out.lerp(current, info.facing < 0.35 ? 1 : current.dot(out) > 0.2 ? 0.45 : 0.2).normalize();
+  out.y = THREE.MathUtils.clamp(out.y, 0.3, 0.8);
+  out.normalize();
+  const vfov = THREE.MathUtils.degToRad(camera.fov);
+  const hfov = 2 * Math.atan(Math.tan(vfov / 2) * camera.aspect);
+  const radius = box.getBoundingSphere(new THREE.Sphere()).radius;
+  const fit = (radius * 1.15) / Math.sin(Math.min(vfov, hfov) / 2);
+  const d = Math.max(fit, j.round.kind === 'car' ? 1.8 : j.wash.span * 1.1);
+  // Keep the camera under the canopy: trade height for distance, not for zoom.
+  const maxUp = (CANOPY.max.y - 0.1 - target.y) / d;
+  if (out.y > maxUp) {
+    const hz = Math.sqrt(1 - Math.max(0, maxUp) ** 2);
+    const flat = out.clone().setY(0);
+    if (flat.lengthSq() < 1e-6) flat.copy(current).setY(0);
+    out.copy(flat.normalize().multiplyScalar(hz)).setY(Math.max(0.15, maxUp)).normalize();
+  }
+  const pos = target.clone().addScaledVector(out, d);
+  return { pos: safeCam(pos, target), target };
+}
+
+// ---- camera collision: never inside a wall, post, roof, the table or the job.
+// Bay solids in three.js coordinates (Blender x, z, -y).
+const SOLIDS = [
+  new THREE.Box3(new THREE.Vector3(-6.4, -1, 5.0), new THREE.Vector3(6.4, 3.6, 5.6)), // back wall
+  ...[-6, 6].flatMap((x) => [5.0, -2.6].map((z) => new THREE.Box3(new THREE.Vector3(x - 0.35, -1, z - 0.35), new THREE.Vector3(x + 0.35, 4.2, z + 0.35)))), // posts
+  new THREE.Box3(new THREE.Vector3(-5.95, -1, -0.75), new THREE.Vector3(-4.05, 0.9, 0.35)), // dish table
+];
+const camRay = new THREE.Ray();
+const camHit = new THREE.Vector3();
+const CANOPY = new THREE.Box3(new THREE.Vector3(-6.8, 0, -3.3), new THREE.Vector3(6.8, 3.45, 5.8)); // under the roof
+function safeCam(pos: THREE.Vector3, target: THREE.Vector3) {
+  const out = pos.clone();
+  out.y = Math.max(out.y, 0.4); // never at or under the pad
+  // Under the canopy the camera drops below the roof instead of zooming in.
+  if (out.x > CANOPY.min.x && out.x < CANOPY.max.x && out.z > CANOPY.min.z && out.z < CANOPY.max.z) out.y = Math.min(out.y, CANOPY.max.y);
+  const dir = out.clone().sub(target);
+  let dist = dir.length();
+  if (dist < 1e-4) return out;
+  dir.divideScalar(dist);
+  camRay.set(target, dir);
+  // The job itself: the camera stays outside its bounds (plus a margin).
+  if (jobs.length) {
+    const jb = job();
+    const m = jb.round.kind === 'car' ? 0.45 : 0.05;
+    const box = new THREE.Box3().setFromObject(jb.wash.mesh).expandByScalar(m);
+    if (box.containsPoint(target) && camRay.intersectBox(box, camHit)) dist = Math.max(dist, target.distanceTo(camHit) + 0.05);
+  }
+  // Everything else: pull in to just before the first solid between target and camera.
+  for (const b of SOLIDS) {
+    if (b.containsPoint(target)) continue;
+    if (camRay.intersectBox(b, camHit)) {
+      const h = target.distanceTo(camHit);
+      if (h < dist) dist = Math.max(0.3, h - 0.25);
+    }
+  }
+  out.copy(target).addScaledVector(dir, dist);
+  out.y = Math.max(out.y, 0.4);
+  return out;
+}
+
+// ---------------------------------------------------------------- game state
+
+let init: InitResponse;
+let shift: Shift;
+let jobs: Job[] = [];
+let wallet: Wallet = { coins: 0, levels: { pressure: 0, nozzle: 0 } };
+let roundIx = 0;
+let stage: Stage = 'soap';
+let focus = -1;
+let playing = false; // input live and the clock running
+let spraying = false;
+let seconds = 0;
+let checkIn = 0;
+let lastBlastT = -1e9;
+let fireStart = 0;
+const camVel = new THREE.Vector3();
+const prevCam = new THREE.Vector3();
+const bounceRay = new THREE.Raycaster();
+bounceRay.firstHitOnly = true;
+
+// Room for a splash to fly before it meets the job itself or the floor below
+// (VfxSplashBounceDistance): lifeScale = min(1, d / maxDist).
+function bounceRoom(j: Job, p: THREE.Vector3, n: THREE.Vector3, d: THREE.Vector3) {
+  const refl = d.clone().reflect(n).normalize();
+  const maxDist = j.dist * 0.5;
+  let dist = Infinity;
+  bounceRay.set(p.clone().addScaledVector(n, 0.01), refl);
+  bounceRay.far = maxDist;
+  const h = bounceRay.intersectObject(j.wash.mesh, false)[0];
+  if (h) dist = h.distance;
+  const floor = j.round.kind === 'car' ? 0 : DISH_SLOTS[0]!.y;
+  if (refl.y < -1e-3) dist = Math.min(dist, (p.y - floor) / -refl.y);
+  return Math.min(1, Math.max(0.15, dist / maxDist));
+}
+let hitDirty = false;
+let hitMaterial: Material = 'metal';
+// What the water sounds like it's hitting: dishes are ceramic; on vehicles, by part.
+function materialOf(j: Job, face: THREE.Face): Material {
+  if (j.round.kind === 'dish') return 'ceramic';
+  const name = j.wash.parts[j.wash.partOfFace(face)]?.name ?? '';
+  return name === 'Windows' ? 'glass' : name === 'Wheels' ? 'rubber' : 'metal';
+}
+let buzzIn = 0;
+let focusGlow = 0;
+let starsGiven = 0;
+let paidThisJob = 0;
+let captureT = 0;
+let sinceSpray = 0;
+const HL_FADE_AWAY = 6; // ObjectHighlightFadeAwaySpeed
+const HL_DELAY = 0.6; // ObjectHighlightFadeInDelay, s
+const HL_PULSE = 1.6; // ObjectHighlightPulseDuration, s
+const RADAR_T = 2.0; // dirt radar sweep length, seconds
+
+// Particle tints per dirt layer (coat, mud/sauce, tar/crust), linear RGB.
+const DIRT_COLORS = {
+  car: [new THREE.Color(0.2, 0.16, 0.11), new THREE.Color(0.24, 0.14, 0.07), new THREE.Color(0.03, 0.025, 0.02)],
+  dish: [new THREE.Color(0.55, 0.45, 0.16), new THREE.Color(0.55, 0.1, 0.04), new THREE.Color(0.12, 0.05, 0.015)],
+};
+let flashT = 0;
+let highlightT = 0;
+let lastHit: THREE.Vector3 | null = null;
+// Fan nozzle: the stripe lies along the screen's horizontal, or vertical once rotated.
+const FAN_ASPECT = 0.18; // stripe thickness / width
+let fanVertical = false;
+const fanAxis = new THREE.Vector3(1, 0, 0);
+const fanHalf = new THREE.Vector3();
+function rotateFan() {
+  fanVertical = !fanVertical;
+  const b = document.getElementById('rotate');
+  if (b) b.textContent = fanVertical ? 'Fan ↕' : 'Fan ↔';
+  sfx.click();
+}
+document.getElementById('rotate')?.addEventListener('click', (e) => {
+  e.stopPropagation();
+  rotateFan();
+});
+window.addEventListener('keydown', (e) => {
+  if (e.key === 'r' || e.key === 'R') rotateFan();
+});
+const job = () => jobs[roundIx]!;
+
+function tool(): Tool {
+  const span = job().wash.span;
+  const p = UPGRADES.pressure.effect(wallet.levels.pressure);
+  const w = UPGRADES.nozzle.effect(wallet.levels.nozzle);
+  if (stage === 'soap') return { radius: span * 0.17, rate: 5 }; // generous: foaming should feel easy
+  if (stage === 'rinse') return { radius: span * 0.13, rate: 2.6 };
+  // Blast: a 25-degree fan nozzle (doc 23): a flat stripe, wide along fanAxis and
+  // thin across it, so sweeping leaves crisp lines instead of round blobs.
+  const r = job().round.kind === 'car' ? 0.3 : span * 0.15;
+  return { radius: r * w, rate: 0.5 * p, fan: fanAxis, aspect: FAN_ASPECT }; // shader multiplies by 32/16/8 soaped, 2/1/0.5 bare (wash.ts)
+}
+
+function setStage(s: Stage) {
+  stage = s;
+  ui.stage(s);
+  document.getElementById('rotate')?.classList.toggle('is-hidden', s !== 'blast'); // fan turns only matter for the pressure jet
+  if (job().round.kind === 'car' && s !== 'soap') job().wash.capture(); // timelapse key frame at each step
+  // Blue contour: where foam is missing (Soap) / still on (Rinse), or the work left on the part (Blast).
+  job().wash.uniforms.contourMode.value = s === 'blast' ? 2 : 1;
+  job().wash.setSoaped(s !== 'soap');
+  nozzleMat?.color.set(TOOL_COLORS[s]);
+  const j = job();
+  if (s === 'soap') ui.hint(`Foam up the whole ${j.round.title.toLowerCase()}`);
+  if (s === 'rinse') ui.hint('Rinse the soap off');
+  if (s === 'blast') {
+    if (j.wash.parts.length === 1) void selectPart(0);
+    else ui.hint('Tap a part to blast it');
+  }
+  refreshHud();
+}
+
+// Job progress for stars: Soap is the first 20%, Blast the next 70%, Rinse the last 10%.
+function jobProgress() {
+  const w = job().wash;
+  if (stage === 'soap') return 0.2 * Math.min(1, w.foamCover / SOAP_DONE);
+  if (stage === 'blast') return 0.2 + 0.7 * w.overall();
+  return 0.9 + 0.1 * Math.min(1, (1 - w.foamCover) / (1 - RINSE_DONE));
+}
+
+// A star every 20%, each with a chime.
+function awardStars(p: number) {
+  while (starsGiven < 5 && p >= (starsGiven + 1) * 0.2 - 1e-6) {
+    starsGiven++;
+    ui.stars(starsGiven);
+    sfx.ui('star');
+  }
+}
+
+// Micro-cash per part: half the job's pay split across its parts (at least 1 each).
+const partPay = (j: Job) => Math.max(1, Math.floor((j.round.coins * 0.5) / j.wash.parts.length));
+
+// End-of-shift payoff: the vehicle goes from filthy to spotless in ~7 s while the
+// camera orbits it (peak-end rule). Skippable.
+async function playTimelapse(j: Job) {
+  const n = j.wash.frames;
+  if (n < 3) return;
+  const skip = ui.replay(true);
+  let skipped = false;
+  void skip.then(() => (skipped = true));
+  controls.autoRotateSpeed = 6;
+  const T = 7000;
+  const start = performance.now();
+  await new Promise<void>((done) => {
+    const step = () => {
+      const u = Math.min(1, (performance.now() - start) / T);
+      // Ease in-out so the dirtiest and the cleanest frames hold a beat longer.
+      const e = u < 0.5 ? 2 * u * u : 1 - Math.pow(-2 * u + 2, 2) / 2;
+      j.wash.showFrame(Math.round(e * (n - 1)));
+      ui.replayProgress(u);
+      if (u < 1 && !skipped) requestAnimationFrame(step);
+      else done();
+    };
+    step();
+  });
+  j.wash.showFrame(null);
+  controls.autoRotateSpeed = 1.2;
+  void ui.replay(false);
+  sfx.ui('star');
+}
+
+function refreshHud() {
+  const w = job().wash;
+  ui.parts(
+    w.parts.map((p, i) => ({ name: p.name, pct: w.progress(i), done: w.done[i]!, active: i === focus })),
+    stage === 'blast'
+  );
+  if (stage === 'soap') ui.meter(Math.min(1, w.foamCover / SOAP_DONE), 'Soaped');
+  else if (stage === 'rinse') ui.meter(Math.min(1, (1 - w.foamCover) / (1 - RINSE_DONE)), 'Rinsed');
+  else ui.meter(focus >= 0 ? w.progress(focus) : w.overall(), focus >= 0 ? w.parts[focus]!.name : 'Clean');
+  ui.findDirt(stage === 'blast' && focus >= 0 && w.progress(focus) > 0.9);
+}
+
+async function selectPart(p: number) {
+  const j = job();
+  if (j.wash.done[p]) {
+    ui.toast(`${j.wash.parts[p]!.name} is already spotless`);
+    return;
+  }
+  focus = p;
+  j.wash.focus(p);
+  sfx.click();
+  navigator.vibrate?.(8); // detent tick
+  ui.hint(`Hold on the ${j.wash.parts[p]!.name.toLowerCase()} to blast it`);
+  refreshHud();
+  const v = partView(j, p);
+  await fly(v.pos, v.target, 700);
+  controls.enabled = true;
+}
+
+async function unfocus() {
+  focus = -1;
+  job().wash.focus(-1);
+  const v = overview(job());
+  await fly(v.pos, v.target, 800);
+  controls.enabled = true;
+}
+
+// Called a few times a second while spraying, and on release.
+function check() {
+  const w = job().wash;
+  if (stage === 'soap') {
+    if (w.tallyFoam(SOAP_LEVEL) >= SOAP_DONE) {
+      w.fillFoam(1);
+      w.foamCover = 1;
+      sfx.ding(2);
+      setStage('blast');
+    }
+  } else if (stage === 'rinse') {
+    if (w.tallyFoam(RINSE_LEVEL) <= RINSE_DONE) {
+      w.fillFoam(0);
+      w.foamCover = 0;
+      void roundDone();
+    }
+  } else {
+    w.tally();
+    let focusDone = false;
+    w.parts.forEach((_, i) => {
+      if (w.done[i] || w.progress(i) < 1) return;
+      w.done[i] = true;
+      w.snap(i);
+      w.uniforms.flashPart.value = i;
+      flashT = 1;
+      sfx.ding(w.done.filter(Boolean).length + 1);
+      navigator.vibrate?.([12, 40, 12]); // celebratory double pulse, synced with chime + gleam
+      ui.meterPop();
+      // Micro-cash: half the job's pay is paid out part by part as you go.
+      const pay = partPay(job());
+      paidThisJob += pay;
+      wallet.coins += pay;
+      ui.coins(wallet.coins, pay);
+      ui.toast(`${w.parts[i]!.name} spotless!  +${pay}`);
+      if (i === focus) focusDone = true;
+    });
+    const all = w.done.every(Boolean);
+    if (all) {
+      spraying = false;
+      stage = 'rinse'; // stop further blast checks while the camera pulls back
+      void unfocus().then(() => setStage('rinse'));
+    } else if (focusDone) {
+      // Stay put: the camera doesn't jump after every part. Tap the next one.
+      spraying = false;
+      focus = -1;
+      w.focus(-1);
+      ui.hint('Nice! Tap the next part');
+    }
+  }
+  if (playing) awardStars(Math.min(0.999, jobProgress())); // the 100% star comes with the round card
+  refreshHud();
+}
+
+async function roundDone() {
+  if (!playing) return; // already finishing this round (check() can fire twice)
+  playing = false;
+  spraying = false;
+  spray.stop();
+  sfx.spray(false, false, { tool: stage, dirty: false, material: 'metal' }, 0);
+  sfx.fanfare();
+  ui.meterPop();
+  navigator.vibrate?.([10, 30, 20, 30, 40]); // rising crescendo
+  const j = job();
+  const rest = j.round.coins - paidThisJob; // the rest of the job's pay on completion
+  wallet.coins += rest;
+  ui.coins(wallet.coins, rest);
+  awardStars(1);
+  if (j.round.kind === 'car') j.wash.capture(); // the spotless final frame
+  controls.autoRotate = true;
+  outline.selectedObjects = [];
+  job().wash.uniforms.contourMode.value = 0;
+  const last = roundIx === jobs.length - 1;
+  sfx.ui('popup');
+  await ui.roundCard(j.round.title, j.round.coins, last ? null : jobs[roundIx + 1]!.round.title);
+  controls.autoRotate = false;
+  if (last) return finishShift();
+  roundIx++;
+  await startRound();
+}
+
+async function startRound() {
+  const j = job();
+  focus = -1;
+  ui.round(roundIx, jobs.length, j.round.title);
+  spray.setScale(j.round.kind === 'car' ? 1 : 0.25, j.round.kind === 'car' ? 0 : DISH_SLOTS[0]!.y);
+  controls.minDistance = j.dist * 0.3;
+  controls.maxDistance = j.dist * 1.6;
+  outline.selectedObjects = [j.wash.mesh];
+  starsGiven = 0;
+  paidThisJob = 0;
+  captureT = 0;
+  ui.stars(0);
+  const v = overview(j);
+  await fly(v.pos, v.target, 1300);
+  setStage('soap');
+  if (j.round.kind === 'car') j.wash.capture(); // the filthy first frame
+  controls.enabled = true;
+  playing = true;
+}
+
+async function finishShift() {
+  playing = false;
+  sfx.shiftDone();
+  // Server pays the shift; the running total shown so far was only a preview.
+  const res = init.today && !init.result ? await post<FinishResponse>('/api/finish', { date: shift.date, seconds } satisfies FinishRequest) : null;
+  let result: Result;
+  if (res) {
+    result = res.result;
+    wallet.coins = res.coins;
+  } else {
+    result = init.result ?? { seconds, rank: 0, finishers: 0, streak: init.streak, earned: shift.rounds.reduce((s, r) => s + r.coins, 0) };
+    if (!online) saveLocal(wallet);
+  }
+  ui.coins(wallet.coins, 0);
+  const v = overview(job());
+  await fly(v.pos.clone().sub(v.target).multiplyScalar(1.15).add(v.target), v.target, 1200);
+  controls.autoRotate = controls.enabled = true;
+  await playTimelapse(job());
+  showResult(result);
+}
+
+function showResult(r: Result) {
+  ui.result(r, init.today, shopItems, buy);
+}
+
+function shopItems() {
+  return (Object.keys(UPGRADES) as UpgradeKind[]).map((k) => {
+    const u = UPGRADES[k];
+    const lvl = wallet.levels[k];
+    return { kind: k, label: u.label, level: lvl, max: u.max, cost: u.cost(lvl), afford: wallet.coins >= u.cost(lvl) && lvl < u.max };
+  });
+}
+
+async function buy(kind: UpgradeKind) {
+  const u = UPGRADES[kind];
+  const lvl = wallet.levels[kind];
+  if (lvl >= u.max || wallet.coins < u.cost(lvl)) return;
+  const res = await post<UpgradeResponse>('/api/upgrade', { kind });
+  if (res) wallet = { coins: res.coins, levels: res.levels };
+  else if (!online) {
+    wallet = { coins: wallet.coins - u.cost(lvl), levels: { ...wallet.levels, [kind]: lvl + 1 } };
+    saveLocal(wallet);
+  } else {
+    ui.toast('Couldn’t reach the shop. Try again.');
+    sfx.ui('invalid');
+    return;
+  }
+  sfx.ui('purchase');
+  ui.coins(wallet.coins, 0);
+}
+
+// ---------------------------------------------------------------- input
+
+const pointer = new THREE.Vector2();
+const ray = new THREE.Raycaster();
+ray.firstHitOnly = true;
+function setPointer(e: PointerEvent) {
+  const r = canvas.getBoundingClientRect();
+  pointer.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
+}
+function hitJob() {
+  ray.setFromCamera(pointer, camera);
+  return ray.intersectObject(job().wash.mesh, false)[0];
+}
+
+// HitRate: fire a small cluster of rays around the cursor (centre + 4) and count
+// how many land. The centre hit drives cleaning; HitRate drives the beam.
+const CLUSTER = [
+  [0, 0],
+  [1, 0],
+  [-1, 0],
+  [0, 1],
+  [0, -1],
+];
+const clusterPt = new THREE.Vector2();
+function sprayRays(spreadNdc: number) {
+  let hits = 0;
+  let first: THREE.Intersection | undefined;
+  for (const [dx, dy] of CLUSTER) {
+    clusterPt.set(pointer.x + dx! * spreadNdc, pointer.y + dy! * spreadNdc);
+    ray.setFromCamera(clusterPt, camera);
+    const h = ray.intersectObject(job().wash.mesh, false)[0];
+    if (h) {
+      hits++;
+      first ??= h;
+    }
+  }
+  ray.setFromCamera(pointer, camera);
+  return { rate: hits / CLUSTER.length, hit: first };
+}
+
+// Schmitt trigger with JITTER_COMPENSATION = 0.1 around threshold T: the beam only
+// flips between "hitting" and "flying past" outside T +- 10%, so it never flickers
+// along an edge.
+const HIT_T = 0.5;
+let isHitting = false;
+function schmitt(rate: number) {
+  if (rate < HIT_T * 0.9) isHitting = false;
+  else if (rate > HIT_T * 1.1) isHitting = true;
+  return isHitting;
+}
+
+const touches = new Set<number>();
+// Capture phase: runs before OrbitControls, so a press on the job sprays instead of orbiting.
+canvas.addEventListener(
+  'pointerdown',
+  (e) => {
+    touches.add(e.pointerId);
+    sfx.unlock();
+    if (!playing || flying) return;
+    setPointer(e);
+    const hit = e.button === 0 && touches.size === 1 ? hitJob() : undefined;
+    if (!hit && e.button === 0 && touches.size === 1 && props.raycast(ray.ray, job().dist * 2.5)) {
+      // Pressing on a toy sprays it (no part selection).
+      controls.enabled = false;
+      spraying = true;
+      fireStart = performance.now() / 1000;
+      lastHit = null;
+      return;
+    }
+    if (!hit) {
+      spraying = false;
+      controls.enabled = true;
+      return;
+    }
+    controls.enabled = false;
+    if (stage === 'blast') {
+      const p = job().wash.partOfFace(hit.face!);
+      if (p < 0) return;
+      if (p !== focus) {
+        void selectPart(p);
+        return;
+      }
+    }
+    spraying = true;
+    fireStart = performance.now() / 1000;
+    isHitting = false;
+    lastHit = null;
+  },
+  { capture: true }
+);
+canvas.addEventListener('pointermove', setPointer);
+const release = (e: PointerEvent) => {
+  touches.delete(e.pointerId);
+  if (spraying) {
+    spraying = false;
+    check();
+  }
+  if (!flying && playing) controls.enabled = true;
+};
+canvas.addEventListener('pointerup', release);
+canvas.addEventListener('pointercancel', release);
+
+ui.onPart((i) => {
+  if (playing && stage === 'blast' && !flying) void selectPart(i);
+});
+ui.onFindDirt(() => {
+  highlightT = RADAR_T;
+  sfx.click();
+});
+
+// ---------------------------------------------------------------- loop
+
+let prevT = performance.now();
+const tip = new THREE.Vector3();
+const hitPos = new THREE.Vector3();
+const hitNrm = new THREE.Vector3();
+const dir = new THREE.Vector3();
+const view = new THREE.Vector3();
+const aimAt = new THREE.Vector3();
+
+function frame() {
+  const now = performance.now();
+  const dt = Math.min((now - prevT) / 1000, 1 / 20);
+  prevT = now;
+  const t = now / 1000;
+  if (!flying) {
+    controls.update();
+    // Orbiting and zooming can't push the camera into the car, walls, posts or roof.
+    const safe = safeCam(camera.position, controls.target);
+    if (safe.distanceToSquared(camera.position) > 1e-8) camera.position.copy(safe);
+  }
+  camVel.subVectors(camera.position, prevCam).divideScalar(Math.max(dt, 1e-3));
+  prevCam.copy(camera.position);
+
+  // Aim the washer at the finger, with a little sway and kick.
+  ray.setFromCamera(pointer, camera);
+  aimAt.copy(spraying ? hitPos : ray.ray.at(6, aimAt));
+  // Turn toward it, but only so far: a washer pointing straight down fills the screen.
+  // The water still flies from the nozzle to the exact spot under the cursor.
+  const local = camera.worldToLocal(aimAt.clone()).sub(aim.position).normalize();
+  const fwd = Math.max(0.2, -local.z);
+  local.set(THREE.MathUtils.clamp(local.x / fwd, -0.45, 0.35), THREE.MathUtils.clamp(local.y / fwd, -0.3, 0.3), -1);
+  const q = aim.quaternion.clone();
+  aim.lookAt(camera.localToWorld(local.add(aim.position)));
+  aim.quaternion.slerp(q, 0.7);
+  // The washer is a view model: shrinking it toward the camera looks identical on
+  // screen but keeps the nozzle in front of small, close jobs like a plate.
+  const gs = THREE.MathUtils.clamp(camera.position.distanceTo(controls.target) / 2.4, 0.12, 1);
+  aim.scale.setScalar(gs);
+  aim.position.set(gunX * gs, (-0.175 + Math.sin(t * 1.6) * 0.004 + (spraying ? (Math.random() - 0.5) * 0.004 : 0)) * gs, -0.26 * gs);
+  aim.visible = playing;
+
+  if (jobs.length && playing) {
+    const j = job();
+    seconds += dt;
+    ui.timer(seconds);
+    let hitting = false;
+    hitDirty = false;
+    if (spraying) {
+      fanAxis.setFromMatrixColumn(camera.matrixWorld, fanVertical ? 1 : 0); // screen right (or up)
+      const tl = tool();
+      tip.copy(TIP);
+      aim.localToWorld(tip);
+      const { rate, hit } = sprayRays(0.012);
+      const wasHitting = isHitting;
+      const beamOnSurface = schmitt(rate);
+      // A toy in front of the job takes the water instead: push it, don't clean.
+      const ph = props.raycast(ray.ray, j.dist * 2.5);
+      if (ph && (!hit || ph.distance < hit.distance)) {
+        hitting = true;
+        hitPos.copy(ph.point);
+        hitNrm.copy(ph.normal);
+        dir.copy(hitPos).sub(tip).normalize();
+        const d = tip.distanceTo(hitPos) / (j.dist * 2.5);
+        props.push(ph.prop, ph.point, dir, PROP_PUSH * tl.rate * distanceFade(d) * (stage === 'soap' ? 0.3 : 1), dt);
+        spray.hit(hitPos, hitNrm, dir, stage, dt, d, 1);
+        lastHit = null;
+      } else if (hit) {
+        hitting = true;
+        hitPos.copy(hit.point);
+        hitNrm.copy(hit.face!.normal).transformDirection(j.wash.mesh.matrixWorld);
+        dir.copy(hitPos).sub(tip).normalize();
+        const from = lastHit ?? hitPos;
+        tl.rate *= distanceFade(tip.distanceTo(hitPos) / (j.dist * 2.5));
+        if (stage === 'blast') lastBlastT = t;
+        if (stage === 'soap') j.wash.soap(from, hitPos, dir, tl, dt, t);
+        else if (stage === 'rinse') j.wash.rinse(from, hitPos, dir, tl, dt, t);
+        else j.wash.blast(from, hitPos, dir, tl, dt, t);
+        lastHit = (lastHit ?? new THREE.Vector3()).copy(hitPos);
+        const delta = tip.distanceTo(hitPos) / (j.dist * 2.5);
+        const amt = hit.uv1 ? j.wash.dirtAt(hit.uv1) : undefined;
+        const fh = tl.fan ? fanHalf.copy(tl.fan).multiplyScalar(tl.radius * 0.9) : undefined;
+        spray.impact(hitPos, hitNrm, tl.fan ?? fanAxis, tl.radius, tl.fan ? (tl.aspect ?? 1) : 1);
+        spray.hit(hitPos, hitNrm, dir, stage, dt, delta, bounceRoom(j, hitPos, hitNrm, dir), amt && { amt, colors: DIRT_COLORS[j.round.kind] }, fh);
+        if (beamOnSurface && !wasHitting) spray.burst(hitPos, hitNrm, stage); // OnStartHitting
+        hitDirty = !!amt && Math.max(...amt) > 0.25;
+        hitMaterial = materialOf(j, hit.face!);
+        // Haptics: a soft tick train while blasting grime, purr-free for foam.
+        buzzIn -= dt;
+        if (stage === 'blast' && hitDirty && buzzIn <= 0) {
+          buzzIn = 0.16;
+          navigator.vibrate?.(6);
+        }
+      } else if (beamOnSurface && lastHit) {
+        hitPos.copy(lastHit); // trigger still says "hitting": beam holds its length
+      } else {
+        lastHit = null;
+        hitPos.copy(ray.ray.at(j.dist * 1.5, hitPos));
+      }
+      camera.getWorldDirection(view);
+      const ramp = 1 - Math.pow(1 - Math.min(1, (t - fireStart) / 0.15), 3); // ease-out over 0.15 s
+      spray.stream(stage, tip, hitPos, tl.fan ? tl.radius : tl.radius * 0.8, view, dt, ramp, camVel, tl.fan, tl.aspect);
+      checkIn -= dt;
+      if (checkIn <= 0) {
+        checkIn = 0.3;
+        check();
+      }
+      // Timelapse: a frame every snapInterval seconds of spraying (vehicle only).
+      captureT += dt;
+      if (j.round.kind === 'car' && captureT >= j.wash.snapInterval) {
+        captureT = 0;
+        j.wash.capture();
+      }
+    } else {
+      spray.stop();
+      // Keep checking while auto dirt removal finishes off the specks.
+      if (stage === 'blast' && t - lastBlastT < ADR_SECONDS) {
+        checkIn -= dt;
+        if (checkIn <= 0) {
+          checkIn = 0.3;
+          check();
+        }
+      }
+    }
+    if (stage === 'blast' && t - lastBlastT < ADR_SECONDS) j.wash.autoClean(dt, t);
+    sfx.spray(spraying, hitting, { tool: stage, dirty: hitDirty, material: hitMaterial }, dt);
+    j.wash.present();
+    // Highlight state machine: while spraying, h decays (h *= 1 - clamp(dt * FadeAway));
+    // after a FadeInDelay grace period it loops a breathing pulse over PulseDuration.
+    // Drives both the part rim and the object outline, so neither blocks your view.
+    if (spraying) {
+      sinceSpray = 0;
+      focusGlow *= 1 - Math.min(1, dt * HL_FADE_AWAY);
+    } else {
+      sinceSpray = Math.min(sinceSpray + dt, 1e6);
+      if (sinceSpray <= HL_DELAY) focusGlow *= 1 - Math.min(1, dt * HL_FADE_AWAY);
+      else {
+        const phi = ((sinceSpray - HL_DELAY) % HL_PULSE) / HL_PULSE;
+        focusGlow = 0.35 + 0.65 * Math.pow(Math.sin(Math.PI * phi), 2); // pulse curve
+      }
+    }
+    j.wash.uniforms.focusGlow.value = focusGlow;
+    outline.edgeStrength = 2.5 + 3.5 * focusGlow; // always visible, brighter when idle
+    flashT = Math.max(0, flashT - dt * 1.8);
+    highlightT = Math.max(0, highlightT - dt);
+    j.wash.uniforms.flash.value = flashT;
+    j.wash.uniforms.highlight.value = highlightT > 0 ? 1 - highlightT / RADAR_T : 0;
+  }
+  props.update(dt); // toys keep rolling whether or not you spray
+  for (const jb of jobs) jb.wash.uniforms.time.value = t;
+  spray.step(dt, t);
+  composer.render();
+  requestAnimationFrame(frame);
+}
+
+// ---------------------------------------------------------------- boot
+
+async function loadEnvironment(pmrem: THREE.PMREMGenerator) {
+  const hdr = await new HDRLoader().loadAsync('/tex/sky.hdr'); // Poly Haven "Driving School", CC0
+  hdr.mapping = THREE.EquirectangularReflectionMapping;
+  scene.environment = pmrem.fromEquirectangular(hdr).texture;
+  hdr.dispose();
+}
+
+async function boot() {
+  init = await loadInit();
+  shift = shiftFor((location.search.includes('debug') && new URLSearchParams(location.search).get('date')) || init.date); // ?debug&date= previews another day
+  wallet = { coins: init.coins, levels: init.levels };
+  ui.coins(wallet.coins, 0);
+  ui.loading('Filling the buckets…');
+
+  const [mudTex, gun] = await Promise.all([
+    new THREE.TextureLoader().loadAsync('/tex/mud_diffuse.jpg'),
+    loader.loadAsync('/models/gun.glb'),
+    loadEnvironment(new THREE.PMREMGenerator(renderer)),
+    buildBay(scene, loader),
+    fetch('/models/reach.json')
+      .then((r) => (r.ok ? (r.json() as Promise<Record<string, number[]>>) : {}))
+      .catch(() => ({}))
+      .then((j) => (reach = j)),
+  ]);
+  mudTex.wrapS = mudTex.wrapT = THREE.RepeatWrapping;
+  mudTex.colorSpace = THREE.SRGBColorSpace;
+  mudTex.anisotropy = 4;
+  gun.scene.traverse((o) => {
+    if (o instanceof THREE.Mesh) {
+      const m = o.material as THREE.MeshStandardMaterial;
+      if (m.name === 'Nozzle') nozzleMat = m;
+      if (m.name === 'Hose') o.visible = false; // swings across the view when aiming down
+    }
+  });
+  aim.add(gun.scene);
+
+  let dish = 0;
+  jobs = await Promise.all(shift.rounds.map((r) => loadJob(r, r.kind === 'car' ? new THREE.Vector3() : DISH_SLOTS[dish++]!, mudTex)));
+  // Toys ring the pad and bounce off the vehicle rather than passing through it.
+  const car = jobs.find((jb) => jb.round.kind === 'car');
+  if (car) props.obstacles = [new THREE.Box3().setFromObject(car.wash.mesh)];
+  props.spawn(new THREE.Vector3(0, 0, 0), 3.4);
+  props.onBump = (speed) => sfx.play('button', Math.min(1, speed / 4) * 0.6);
+  ui.loading(null);
+  requestAnimationFrame(frame);
+
+  if (init.result) {
+    // Already worked today's shift: everything shines, results up.
+    for (const j of jobs) {
+      j.wash.parts.forEach((_, i) => j.wash.snap(i));
+      j.wash.present();
+    }
+    roundIx = jobs.length - 1;
+    const v = overview(job());
+    await fly(v.pos, v.target, 1500);
+    controls.autoRotate = controls.enabled = true;
+    showResult(init.result);
+    return;
+  }
+
+  // Intro: sweep past every job so the player sees the whole shift ahead.
+  ui.intro(shift.day, shift.rounds.map((r) => ({ title: r.title, coins: r.coins })));
+  await fly(WIDE.pos, WIDE.target, 900);
+  for (let i = 0; i < jobs.length; i++) {
+    ui.introFocus(i);
+    const v = overview(jobs[i]!);
+    await fly(v.pos, v.target, 1300);
+    await new Promise((r) => setTimeout(r, 450));
+  }
+  await ui.introReady();
+  sfx.ui('start_job');
+  roundIx = 0;
+  await startRound();
+}
+
+boot().catch((err: unknown) => {
+  console.error(err);
+  ui.loading('Couldn’t open today’s shift. Pull to refresh.');
+});
+
+// Test hook for automated screenshots: `?debug` exposes a skip-ahead.
+if (location.search.includes('debug')) {
+  Object.assign(window, {
+    rinseSkip: () => {
+      const w = job().wash;
+      if (stage === 'soap') w.fillFoam(1);
+      if (stage === 'rinse') w.fillFoam(0);
+      if (stage === 'blast') w.parts.forEach((_, i) => w.snap(i));
+      check();
+    },
+    rinseJobs: () => jobs,
+    // Cleanability QA (study doc 22): jets from many reachable angles sweep the
+    // whole job; any part left under 100% has dirt a player can't reach.
+    rinseSweep: (ix: number, dirs = 32, grid = 14, rate = 100, reps = 1) => {
+      const j = jobs[ix]!;
+      const w = j.wash;
+      w.focus(-1);
+      w.setSoaped(true);
+      const box = new THREE.Box3().setFromObject(w.mesh);
+      const c = box.getCenter(new THREE.Vector3());
+      const size = box.getSize(new THREE.Vector3());
+      const R = size.length() * 1.2;
+      const rc = new THREE.Raycaster();
+      rc.firstHitOnly = true;
+      const t = { radius: j.round.kind === 'car' ? 0.3 : w.span * 0.13, rate };
+      const eye = new THREE.Vector3();
+      const right = new THREE.Vector3();
+      const up = new THREE.Vector3();
+      const aim = new THREE.Vector3();
+      for (let k = 0; k < dirs; k++) {
+        // Fibonacci sphere, upper part only: nobody sprays from under the floor.
+        const y = 1 - (k + 0.5) / dirs * 1.15;
+        const r = Math.sqrt(Math.max(0, 1 - y * y));
+        const phi = k * 2.39996;
+        eye.set(Math.cos(phi) * r, y, Math.sin(phi) * r);
+        if (y < -0.12) continue;
+        const d = eye.clone().negate();
+        right.crossVectors(d, Math.abs(d.y) > 0.95 ? new THREE.Vector3(1, 0, 0) : new THREE.Vector3(0, 1, 0)).normalize();
+        up.crossVectors(right, d).normalize();
+        eye.multiplyScalar(R).add(c);
+        const ext = size.length() * 0.55;
+        for (let gx = 0; gx < grid; gx++)
+          for (let gy = 0; gy < grid; gy++) {
+            aim.copy(c).addScaledVector(right, ((gx + 0.5) / grid - 0.5) * 2 * ext).addScaledVector(up, ((gy + 0.5) / grid - 0.5) * 2 * ext);
+            rc.set(eye, aim.sub(eye).normalize());
+            const hit = rc.intersectObject(w.mesh, false)[0];
+            if (hit) for (let n = 0; n < reps; n++) w.blast(hit.point, hit.point, rc.ray.direction, t, reps > 1 ? 1 / 60 : 0.1, 0);
+          }
+      }
+      w.tally();
+      return w.parts.map((p, i) => `${p.name}:${Math.round(w.progress(i) * 1000) / 10}%/${w.total[i]}`);
+    },
+    // Writes public/models/reach.json rows: foam everywhere, sweep, see where it went.
+    rinseReach: (ix: number) => {
+      const w = jobs[ix]!.wash;
+      w.fillFoam(1);
+      (window as unknown as { rinseSweep: (i: number) => void }).rinseSweep(ix);
+      return w.reached().map((r) => Math.round(r * 1000) / 1000);
+    },
+    rinseSfx: () => sfx,
+    rinseState: () => ({ roundIx, stage, focus, playing, flying, total: jobs.map((j) => Array.from(j.wash.total)), cover: jobs[roundIx]?.wash.foamCover }),
+  });
+}

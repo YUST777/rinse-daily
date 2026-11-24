@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="initial-scale=1.0, maximum-scale=1.0, minimum-scale=1.0, width=device-width, height=device-height, user-scalable=0"
+    />
+    <title>Rinse</title>
+    <link rel="stylesheet" type="text/css" href="game.css" />
+  </head>
+  <body>
+    <canvas id="scene"></canvas>
+
+    <!-- In-play HUD -->
+    <div class="hud is-hidden" id="hud">
+      <header class="hud-top">
+        <div class="round">
+          <span class="round-num" id="round-num">1/3</span>
+          <span class="round-title" id="round-title"></span>
+        </div>
+        <div class="wallet">
+          <span class="timer" id="timer">0:00</span>
+          <span class="coins"><i class="coin"></i><b id="coins">0</b><span class="coin-pop" id="coin-pop"></span></span>
+        </div>
+      </header>
+
+      <ol class="stages" id="stages">
+        <li data-stage="soap"><svg viewBox="0 0 24 24"><circle cx="8" cy="14" r="5" /><circle cx="16" cy="9" r="4" /><circle cx="17" cy="17" r="2.5" /></svg>Soap</li>
+        <li data-stage="blast"><svg viewBox="0 0 24 24"><path d="M3 12h9M12 7l9-3M12 12h9M12 17l9 3" /></svg>Blast</li>
+        <li data-stage="rinse"><svg viewBox="0 0 24 24"><path d="M12 3c3 4.5 6 8 6 11a6 6 0 0 1-12 0c0-3 3-6.5 6-11z" /></svg>Rinse</li>
+      </ol>
+
+      <div class="stars" id="stars" aria-label="Stars"></div>
+
+      <div class="meter" id="meter">
+        <b id="pct">0</b><small>%</small>
+        <span class="meter-label" id="meter-label">Soaped</span>
+      </div>
+
+      <nav class="parts is-hidden" id="parts" aria-label="Parts"></nav>
+
+      <div class="hud-bottom">
+        <p class="hint" id="hint"></p>
+        <button class="btn btn-ghost is-hidden" id="find">Find dirt</button>
+        <button class="btn btn-ghost is-hidden" id="rotate" title="Turn the fan nozzle (R)">Fan ↔</button>
+      </div>
+    </div>
+
+    <div class="toast" id="toast" role="status"></div>
+
+    <!-- End-of-shift timelapse: filthy to spotless in a few seconds -->
+    <div class="replay is-hidden" id="replay">
+      <span class="replay-label"><i class="rec"></i>Timelapse</span>
+      <span class="replay-bar"><i id="replay-fill"></i></span>
+      <button class="btn btn-ghost" id="replay-skip">Skip</button>
+    </div>
+
+    <!-- Opening: today's shift -->
+    <section class="sheet intro is-hidden" id="intro">
+      <div class="brand"><svg viewBox="0 0 24 24"><path d="M12 2c3.5 5 7 9 7 12.5a7 7 0 0 1-14 0C5 11 8.5 7 12 2z" /></svg>RINSE</div>
+      <h1 id="intro-day">Shift</h1>
+      <p class="sheet-sub">Today's jobs</p>
+      <ol class="jobs" id="intro-jobs"></ol>
+      <button class="btn btn-main is-hidden" id="intro-go">Start shift</button>
+    </section>
+
+    <!-- Between rounds -->
+    <section class="sheet is-hidden" id="round-done">
+      <h2 id="done-title">Sparkling</h2>
+      <p class="pay"><i class="coin"></i><b id="done-pay">+0</b></p>
+      <button class="btn btn-main" id="done-next">Next</button>
+    </section>
+
+    <!-- End of shift: stats and the gear shop -->
+    <section class="sheet is-hidden" id="result">
+      <div class="brand"><svg viewBox="0 0 24 24"><path d="M12 2c3.5 5 7 9 7 12.5a7 7 0 0 1-14 0C5 11 8.5 7 12 2z" /></svg>RINSE</div>
+      <h2>Shift done</h2>
+      <dl class="stats">
+        <div><dt>Time</dt><dd id="res-time"></dd></div>
+        <div><dt>Today</dt><dd id="res-rank"></dd></div>
+        <div><dt>Streak</dt><dd id="res-streak"></dd></div>
+        <div><dt>Earned</dt><dd><i class="coin"></i><span id="res-earned"></span></dd></div>
+      </dl>
+      <h3>Gear shop</h3>
+      <div class="shop" id="shop"></div>
+      <p class="sheet-sub" id="res-note"></p>
+    </section>
+
+    <div class="loading" id="loading">
+      <div class="drop"></div>
+      <p id="loading-text">Filling the buckets…</p>
+    </div>
+
+    <script type="module" src="game.ts"></script>
+  </body>
+</html>

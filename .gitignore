@@ -1,0 +1,9 @@
+node_modules
+.DS_Store
+dist
+.env
+# local build/test output and regenerable sources
+.wrangler
+models_raw
+sfx_old
+*.log
