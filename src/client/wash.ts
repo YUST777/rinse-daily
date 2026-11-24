@@ -879,20 +879,6 @@ varying vec3 vWashPos;
 varying vec3 vWashNrm;
 varying float vWashPart;
 ${NOISE}
-// Soap bubbles: overlapping round domes (1 on a bubble top, 0 in the gaps).
-// Points are jittered inside the middle half of each cell, so a 2x2x2 search finds every dome.
-float bubbles(vec3 p) {
-  vec3 i = floor(p), f = fract(p), o = step(0.5, f) - 1.0;
-  float best = 0.0;
-  for (int z = 0; z < 2; z++) for (int y = 0; y < 2; y++) for (int x = 0; x < 2; x++) {
-    vec3 c = o + vec3(float(x), float(y), float(z));
-    float h = hash3(i + c);
-    vec3 q = c + 0.25 + 0.5 * vec3(h, fract(h * 13.7), fract(h * 71.3)) - f;
-    float r = 0.45 + 0.27 * fract(h * 5.3);
-    best = max(best, 1.0 - dot(q, q) / (r * r));
-  }
-  return sqrt(max(best, 0.0));
-}
 vec3 triMud(vec3 p, vec3 n) {
   vec3 w = pow(abs(n), vec3(4.0)); w /= w.x + w.y + w.z;
   return texture2D(mudTex, p.zy).rgb * w.x + texture2D(mudTex, p.xz).rgb * w.y + texture2D(mudTex, p.xy).rgb * w.z;
@@ -937,21 +923,28 @@ diffuseColor.rgb = mix(diffuseColor.rgb, grimeCol * mix(1.0, 0.75, wet) * (0.75 
 diffuseColor.rgb = mix(diffuseColor.rgb, mudCol * mix(1.0, 0.7, wet), cMud);
 diffuseColor.rgb = mix(diffuseColor.rgb, tarCol, cTar);
 float grimy = max(max(cGrime, cMud), cTar);
-// Soap foam: thick suds in soft lumps of round bubbles, sagging slowly down walls.
-vec3 sag = vec3(0.0, time * 0.03, 0.0);
-float lump = vnoise(sp * 3.0 + sag) * 0.65 + vnoise(sp * 6.5 + sag) * 0.35;
-float bk = max(scale, 2.6) / scale; // bubbles keep a real-world size (~4 cm cells) on big jobs
-float bigB = mix(0.6, bubbles(sp * 9.0 * bk + sag), 1.0 - smoothstep(0.12, 0.35, 9.0 * bk * px));
-float smallB = mix(0.6, bubbles(sp * 21.0 * bk + sag), 1.0 - smoothstep(0.12, 0.35, 21.0 * bk * px));
-float foamH = lump * 0.35 + bigB * 0.5 + smallB * 0.15;
-// Foam mask, sharpened into crisp bubbly edges: m = saturate((s - 0.5) * sharpness + 0.5).
-float foamS = smoothstep(${SOAP_STICK.toFixed(2)}, ${SOAP_COUNT.toFixed(2)}, foamAmt * (0.8 + 0.4 * lump));
-float cFoam = clamp((foamS - 0.5) * 2.2 + 0.5, 0.0, 1.0);
-// Foam is tinted pale aqua (deeper in the gaps between bubbles), so it never reads
-// as clean white glaze or paint underneath.
-vec3 foamCol = mix(vec3(0.3, 0.55, 0.76), vec3(0.54, 0.79, 0.94), smoothstep(0.15, 0.55, foamH));
-foamCol = mix(foamCol, vec3(0.78, 0.92, 1.0), smoothstep(0.6, 0.95, foamH));
-diffuseColor.rgb = mix(diffuseColor.rgb, foamCol, cFoam * mix(0.85, 1.0, foamH));
+// Snow foam, as it looks on a real car: a thick creamy near-white blanket with a fine
+// grain (no big bubbles), soft lumpy edges, sagging into vertical runs on the sides,
+// and speckled where it's thin, the paint showing through tiny pores.
+float fineFade = 1.0 - smoothstep(0.12, 0.35, 40.0 * px); // drop detail finer than ~3 px
+float wallF = 1.0 - smoothstep(0.35, 0.8, abs(vWashNrm.y));
+vec3 sag = vec3(0.0, time * 0.035, 0.0); // the whole layer creeps downhill
+float lump = vnoise(sp * 2.6 + sag) * 0.6 + vnoise(sp * 6.0 + sag) * 0.4;
+// Runs: thickness stretched into vertical streaks on walls.
+float runs = mix(0.5, vnoise(vec3(sp.x * 11.0, sp.y * 0.8 + time * 0.05, sp.z * 11.0)), wallF * (1.0 - smoothstep(0.12, 0.35, 11.0 * px)));
+float fgrain = mix(0.5, vnoise(sp * 40.0 + sag), fineFade);
+float grain2 = mix(0.5, vnoise(sp * 26.0 + sag * 2.0) * 0.7 + vnoise(sp * 60.0) * 0.3, 1.0 - smoothstep(0.12, 0.35, 26.0 * px));
+float foamH = lump * 0.55 + runs * 0.25 + fgrain * 0.2;
+float thick = foamAmt * (0.75 + 0.5 * lump) * (0.8 + 0.45 * runs);
+float foamS = smoothstep(${SOAP_STICK.toFixed(2)}, ${SOAP_COUNT.toFixed(2)}, thick);
+// Pores: where the layer is thin it breaks into holes, the surface showing through.
+float pore = smoothstep(0.66, 0.72, grain2 + 0.12 * (1.0 - foamS)); // always a few holes, more where thin
+float cFoam = clamp((foamS * (1.0 - pore) - 0.5) * 3.2 + 0.5, 0.0, 1.0); // crisp-edged blobs, like the reference
+// Off-white with a faint cool shadow in the thin, low parts; brighter on the thick lumps.
+// Bright, flat white: reads at a glance against dirt and paint alike.
+vec3 foamCol = mix(vec3(0.74, 0.78, 0.82), vec3(0.9, 0.91, 0.91), smoothstep(0.2, 0.6, foamH)); // below bloom threshold
+foamCol *= 0.97 + 0.04 * fgrain;
+diffuseColor.rgb = mix(diffuseColor.rgb, foamCol, cFoam);
 // Parts you aren't working on step back.
 bool unfocused = focusPart >= 0.0 && abs(vWashPart - focusPart) > 0.5;
 if (unfocused) diffuseColor.rgb = mix(vec3(dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11))), diffuseColor.rgb, 0.4) * 0.45;`
@@ -962,7 +955,7 @@ if (unfocused) diffuseColor.rgb = mix(vec3(dot(diffuseColor.rgb, vec3(0.3, 0.59,
 roughnessFactor = mix(roughnessFactor, 0.04, wet);
 roughnessFactor = mix(roughnessFactor, mix(0.9, 0.45, wet), grimy);
 roughnessFactor = mix(roughnessFactor, 0.5, cTar);
-roughnessFactor = mix(roughnessFactor, mix(0.5, 0.22, foamH), cFoam); // wet bubble tops glint`
+roughnessFactor = mix(roughnessFactor, mix(0.75, 0.45, foamH), cFoam); // creamy satin, a soft sheen on the lumps`
         )
         .replace(
           '#include <metalnessmap_fragment>',
@@ -973,7 +966,7 @@ metalnessFactor *= 1.0 - max(grimy, cFoam);`
           '#include <normal_fragment_maps>',
           `#include <normal_fragment_maps>
 { // raise grime and foam off the surface
-  float h = cGrime * (0.3 + 0.7 * grain) + cMud * (0.8 + 0.8 * grain) + cTar * 0.6 + cFoam * (0.5 + 1.5 * foamH);
+  float h = cGrime * (0.3 + 0.7 * grain) + cMud * (0.8 + 0.8 * grain) + cTar * 0.6 + cFoam * (0.3 + 0.4 * lump + 0.1 * fgrain);
   // Wet runoff: rivulets scroll down walls (not across flat tops) while wet,
   // fading out where they'd be finer than a few pixels.
   float wall = 1.0 - smoothstep(0.4, 0.8, abs(vWashNrm.y));
@@ -1006,7 +999,7 @@ float fres = pow(1.0 - abs(dot(normalize(vViewPosition), normal)), 3.0);
 // Freshly blasted surface: a brief bright sheen with a few glints right behind the jet.
 totalEmissiveRadiance += vec3(0.8, 0.93, 1.0) * fresh * (1.0 - grimy) * (1.0 - cFoam) * (0.06 + 0.3 * fres); // smooth sheen, no speckle
 // Suds scatter light inside: a touch of glow keeps them fluffy in shadow.
-totalEmissiveRadiance += foamCol * cFoam * (unfocused ? 0.02 : 0.05);
+totalEmissiveRadiance += foamCol * cFoam * (unfocused ? 0.01 : 0.02);
 // Dirt radar: I = DirtMask * gradient(t / T), a wave rising through leftover grime only.
 if (highlight > 0.0) {
   float env = smoothstep(0.0, 0.08, highlight) * (1.0 - smoothstep(0.7, 1.0, highlight));

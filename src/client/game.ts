@@ -466,11 +466,11 @@ const job = () => jobs[roundIx]!;
 // The water's footprint comes from the nozzle, not the object: a fan tip spreads with
 // distance (width = distance * tan(half-angle)), so close in you cut a thin stripe and
 // stepping back widens it. A car door takes several passes, like the real thing.
-const FAN_TAN = { soap: 0.12, rinse: 0.085, blast: 0.06 };
+const FAN_TAN = { soap: 0.16, rinse: 0.12, blast: 0.11 }; // blast: ~40 cm blade from 2 m, about half a door
 function tool(dist: number): Tool {
   const p = UPGRADES.pressure.effect(wallet.levels.pressure);
   const w = UPGRADES.nozzle.effect(wallet.levels.nozzle);
-  const r = THREE.MathUtils.clamp(dist * FAN_TAN[stage], 0.02, 0.24);
+  const r = THREE.MathUtils.clamp(dist * FAN_TAN[stage], 0.03, 0.32);
   if (stage === 'soap') return { radius: r, rate: 5 }; // generous: foaming should feel easy
   if (stage === 'rinse') return { radius: r, rate: 2.6 };
   // Blast: a flat stripe, wide along fanAxis and thin across it, so sweeping leaves crisp lines.
