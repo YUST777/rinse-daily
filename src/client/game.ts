@@ -15,11 +15,14 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { N8AOPass } from 'n8ao';
 import { acceleratedRaycast, computeBoundsTree } from 'three-mesh-bvh';
 import { UPGRADES, dayKey, overtimeRound, shiftFor, type Round, type Shift, type UpgradeKind } from '../shared/daily';
+import { applyGarden, newGarden, readGarden, RIPE, seedDrop, SEEDS, type Garden, type SeedKind } from '../shared/garden';
+import type { GardenRequest, GardenResponse } from '../shared/api';
 import type { FinishRequest, FinishResponse, InitResponse, Levels, OvertimeRequest, OvertimeResponse, Result, UpgradeResponse } from '../shared/api';
 import { ADR_SECONDS, SOAP_COUNT, SOAP_STICK, TAU, Washable, type Tool } from './wash';
 import { Spray } from './spray';
 import { Sfx, type Material } from './sfx';
 import { buildEnv, buildSky, buildNature, natureTime, skyEnvironment } from './scenery';
+import { BED_CENTER, GardenBed } from './gardenbed';
 import { Walker } from './walk';
 import { ui } from './ui';
 import { Props } from './props';
@@ -70,7 +73,23 @@ async function loadInit(): Promise<InitResponse> {
   } catch {
     online = false; // plain static preview: no Devvit server
     const w = localWallet();
-    return { type: 'init', date: dayKey(), today: true, username: null, streak: 0, finishers: 0, coins: w.coins, levels: w.levels, result: null };
+    return { type: 'init', date: dayKey(), today: true, username: null, streak: 0, finishers: 0, coins: w.coins, levels: w.levels, result: null, garden: localGarden() };
+  }
+}
+
+// Offline preview keeps the garden in this browser (the server keeps it in Reddit).
+function localGarden(): Garden {
+  try {
+    return readGarden(localStorage.getItem('rinse.garden'));
+  } catch {
+    return newGarden();
+  }
+}
+function saveGarden(g: Garden) {
+  try {
+    localStorage.setItem('rinse.garden', JSON.stringify(g));
+  } catch {
+    // private mode: this session only
   }
 }
 
@@ -913,9 +932,13 @@ async function finishShift() {
   if (res) {
     result = res.result;
     wallet.coins = res.coins;
+    if (res.seed) gotSeed(res.seed);
   } else {
     result = init.result ?? { seconds, rank: 0, finishers: 0, streak: init.streak, earned: shift.rounds.reduce((s, r) => s + r.coins, 0) };
-    if (!online) saveLocal(wallet);
+    if (!online) {
+      saveLocal(wallet);
+      if (!init.result) gotSeed(seedDrop(Math.random()));
+    }
   }
   ui.coins(wallet.coins, 0);
   const v = overview(job());
@@ -928,6 +951,143 @@ async function finishShift() {
 function showResult(r: Result) {
   lastResult = r;
   ui.result(r, init.today, shopItems, buy);
+}
+
+// ---- Garden (shared/garden.ts rules, gardenbed.ts scene): from the results screen you
+// walk over to the bed: tap an empty plot to plant, hold on a plant to water it with the
+// washer (once a day, it grows a stage), tap a ripe one to harvest.
+let garden: Garden = newGarden();
+let gardenMode = false;
+let bed: GardenBed;
+let wateringPlot = -1;
+let waterT = 0;
+let waterStart = 0;
+const WATER_TIME = 1.2; // seconds of misting to water a plot
+const GARDEN_VIEW = { pos: new THREE.Vector3(9.2, 2.4, 4.2), target: BED_CENTER.clone().setY(0.3) };
+const gardenToday = () => dayKey();
+
+function gotSeed(seed: SeedKind) {
+  garden.seeds[seed] = (garden.seeds[seed] ?? 0) + 1;
+  if (!online) saveGarden(garden);
+  setTimeout(() => ui.toast(`You found a ${SEEDS[seed].label.toLowerCase()} seed!`), 1400);
+}
+
+function drawGardenHud() {
+  document.getElementById('garden-seeds')!.innerHTML = (Object.keys(SEEDS) as SeedKind[])
+    .map((k) => `<span class="seed-chip seed-${k}"><i></i>${SEEDS[k].label} <b>${garden.seeds[k] ?? 0}</b></span>`)
+    .join('');
+}
+
+async function doGarden(a: GardenRequest, popPlot = -1) {
+  const local = applyGarden(garden, a, gardenToday());
+  if (!local.ok) {
+    ui.toast(local.error[0]!.toUpperCase() + local.error.slice(1));
+    sfx.ui('invalid');
+    bed.sync(garden, gardenToday());
+    return false;
+  }
+  if (online) {
+    const res = await post<GardenResponse>('/api/garden', a);
+    if (!res) {
+      ui.toast('Couldn’t reach your garden. Try again.');
+      bed.sync(garden, gardenToday());
+      return false;
+    }
+    garden = res.garden;
+    wallet.coins = res.coins;
+  } else {
+    garden = local.garden;
+    wallet.coins += local.coins;
+    saveGarden(garden);
+    saveLocal(wallet);
+  }
+  ui.coins(wallet.coins, local.coins);
+  ui.toast(local.note);
+  bed.sync(garden, gardenToday(), popPlot);
+  drawGardenHud();
+  return true;
+}
+
+async function enterGarden() {
+  document.getElementById('result')!.classList.add('is-hidden');
+  gardenMode = true;
+  controls.autoRotate = false;
+  controls.minDistance = 1.6;
+  controls.maxDistance = 7;
+  drawGardenHud();
+  document.getElementById('garden-hud')!.classList.remove('is-hidden');
+  await fly(GARDEN_VIEW.pos, GARDEN_VIEW.target, 1100);
+  controls.enabled = true;
+}
+
+function leaveGarden() {
+  gardenMode = false;
+  wateringPlot = -1;
+  document.getElementById('garden-hud')!.classList.add('is-hidden');
+  if (lastResult) showResult({ ...lastResult });
+}
+
+// Seed picker for an empty plot.
+function pickSeed(plot: number) {
+  const sheet = document.getElementById('seed-pick')!;
+  document.getElementById('seed-row')!.innerHTML = (Object.keys(SEEDS) as SeedKind[])
+    .map((k) => `<button class="btn seed-btn seed-${k}" data-seed="${k}" ${(garden.seeds[k] ?? 0) < 1 ? 'disabled' : ''}><i></i>${SEEDS[k].label}<small>${garden.seeds[k] ?? 0} left</small></button>`)
+    .join('');
+  sheet.classList.remove('is-hidden');
+  document.getElementById('seed-row')!.onclick = (e) => {
+    const b = (e.target as HTMLElement).closest<HTMLButtonElement>('[data-seed]');
+    if (!b || b.disabled) return;
+    sheet.classList.add('is-hidden');
+    sfx.crouch(); // a soft rustle as it goes in
+    void doGarden({ act: 'plant', plot, seed: b.dataset.seed as SeedKind }, plot);
+  };
+}
+document.getElementById('seed-cancel')!.addEventListener('click', () => document.getElementById('seed-pick')!.classList.add('is-hidden'));
+document.getElementById('garden-go')!.addEventListener('click', () => void enterGarden());
+document.getElementById('garden-back')!.addEventListener('click', leaveGarden);
+
+function gardenPress(e: PointerEvent) {
+  setPointer(e);
+  ray.setFromCamera(pointer, camera);
+  const i = bed.plotAt(ray.ray);
+  if (i < 0) return false; // empty lawn: orbit
+  const p = garden.plots[i]!;
+  if (!p.seed) pickSeed(i);
+  else if (p.stage >= RIPE) {
+    sfx.play('sparkle', 0.6);
+    void doGarden({ act: 'harvest', plot: i });
+  } else if (p.watered === gardenToday()) ui.toast('Watered today. Water it again tomorrow and it grows.');
+  else {
+    wateringPlot = i;
+    waterT = 0;
+    waterStart = performance.now();
+    controls.enabled = false;
+  }
+  return true;
+}
+
+// Misting a plot: water arcs from the nozzle to the soil; held long enough, it counts.
+function gardenFrame(dt: number) {
+  const on = wateringPlot >= 0;
+  if (on) {
+    tip.copy(TIP);
+    aim.localToWorld(tip);
+    const at = bed.plotTop(wateringPlot);
+    const d = at.clone().sub(tip).normalize();
+    spray.stream('rinse', tip, at, 0.22, camera.getWorldDirection(new THREE.Vector3()), dt, 1, camVel);
+    spray.hit(at, new THREE.Vector3(0, 1, 0), d, 'rinse', dt, 0.3, 1);
+    hitPos.copy(at);
+    waterT = (performance.now() - waterStart) / 1000; // real time: same hold on any frame rate
+    bed.soak(wateringPlot, waterT / WATER_TIME);
+    if (waterT >= WATER_TIME) {
+      const i = wateringPlot;
+      wateringPlot = -1;
+      controls.enabled = true;
+      sfx.play('milestone', 0.5, 1, false);
+      void doGarden({ act: 'water', plot: i }, i);
+    }
+  } else spray.stop();
+  sfx.spray(on, on, { tool: 'rinse', dirty: false, material: 'rubber' }, dt);
 }
 
 // ---- Overtime: after the shift, an endless queue of random jobs, paid per job by the
@@ -956,8 +1116,10 @@ async function startOvertime() {
 
 async function overtimeDone(j: Job) {
   const res = await post<OvertimeResponse>('/api/overtime', { model: j.round.model, seconds: Math.round(seconds - otStartSeconds) } satisfies OvertimeRequest);
+  if (!online && Math.random() < 0.25) gotSeed(seedDrop(Math.random()));
   if (res) {
     wallet.coins = res.coins;
+    if (res.seed) gotSeed(res.seed);
     if (res.pay === 0) ui.toast('Overtime is full for today. Back tomorrow!');
     else if (res.left <= 3) ui.toast(`${res.left} paid overtime job${res.left === 1 ? '' : 's'} left today`);
   } else if (!online) saveLocal(wallet);
@@ -1065,6 +1227,10 @@ canvas.addEventListener(
   (e) => {
     touches.add(e.pointerId);
     sfx.unlock();
+    if (gardenMode && !flying && e.button === 0 && touches.size === 1) {
+      if (gardenPress(e)) e.stopImmediatePropagation();
+      return;
+    }
     if (!playing || flying) return;
     if (walkMode()) {
       e.stopImmediatePropagation(); // no orbiting
@@ -1246,6 +1412,13 @@ canvas.addEventListener('pointerleave', () => (reticle.style.opacity = '0'));
 canvas.addEventListener('pointerenter', () => (reticle.style.opacity = ''));
 const release = (e: PointerEvent) => {
   touches.delete(e.pointerId);
+  if (wateringPlot >= 0) {
+    // Let go too early: the soil dries back, nothing counted.
+    bed.soak(wateringPlot, 0);
+    bed.sync(garden, gardenToday());
+    wateringPlot = -1;
+    controls.enabled = true;
+  }
   if (e.pointerId === joyId) joyEnd();
   if (e.pointerId === lookId) lookId = -1;
   if (walkMode() && e.pointerType !== 'mouse' && e.pointerId !== joyId) {
@@ -1353,7 +1526,7 @@ function frame() {
   // Pressure kick: the gun buzzes hard while the jet is on (harder on grime).
   const kick = spraying ? (stage === 'blast' ? (hitDirty ? 0.014 : 0.009) : 0.004) : 0;
   aim.position.set((gunX + (Math.random() - 0.5) * kick * 0.5) * gs, (-0.175 + Math.sin(t * 1.6) * 0.004 + (Math.random() - 0.5) * kick) * gs, (-0.26 + Math.random() * kick * 0.6) * gs);
-  aim.visible = playing;
+  aim.visible = playing || gardenMode;
 
   if (jobs.length && playing) {
     const j = job();
@@ -1468,6 +1641,8 @@ function frame() {
     j.wash.uniforms.highlight.value = highlightT > 0 ? 1 - highlightT / RADAR_T : 0;
   }
   props.update(dt); // toys keep rolling whether or not you spray
+  bed?.update(dt, t);
+  if (gardenMode) gardenFrame(dt);
   blingStep(dt);
   for (const jb of jobs) jb.wash.uniforms.time.value = t;
   spray.step(dt, t);
@@ -1505,6 +1680,9 @@ async function boot() {
   // Scenery and reflections aren't needed to play: they stream in once the game is up.
   scene.environment = skyEnvironment(renderer, SUN);
   buildNature(scene, kit, LOW);
+  garden = init.garden ?? newGarden();
+  bed = new GardenBed(scene);
+  bed.sync(garden, gardenToday());
   gun.scene.traverse((o) => {
     if (o instanceof THREE.Mesh) {
       const m = o.material as THREE.MeshStandardMaterial;

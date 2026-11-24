@@ -1,6 +1,7 @@
 import { Hono } from 'hono';
 import { context, redis, reddit } from '@devvit/web/server';
-import type { FinishRequest, FinishResponse, InitResponse, Levels, OvertimeRequest, OvertimeResponse, Result, UpgradeRequest, UpgradeResponse } from '../../shared/api';
+import type { FinishRequest, FinishResponse, GardenRequest, GardenResponse, InitResponse, Levels, OvertimeRequest, OvertimeResponse, Result, UpgradeRequest, UpgradeResponse } from '../../shared/api';
+import { applyGarden, readGarden, seedDrop, type SeedKind } from '../../shared/garden';
 import { OVERTIME_CAP, OVERTIME_MODELS, UPGRADES, dayKey, overtimePay, shiftFor } from '../../shared/daily';
 import { postDate } from '../core/post';
 
@@ -11,6 +12,15 @@ export const api = new Hono();
 const timesKey = (date: string) => `day:${date}:times`; // zset: username -> seconds
 const resultKey = (date: string, user: string) => `day:${date}:result:${user}`;
 const userKey = (user: string) => `user:${user}`; // hash: last, streak, coins, pressure, nozzle
+
+const gardenKey = (user: string) => `garden:${user}`;
+async function giveSeed(user: string): Promise<SeedKind> {
+  const g = readGarden(await redis.get(gardenKey(user)));
+  const seed = seedDrop(Math.random());
+  g.seeds[seed] = (g.seeds[seed] ?? 0) + 1;
+  await redis.set(gardenKey(user), JSON.stringify(g));
+  return seed;
+}
 
 const yesterday = (date: string) => dayKey(Date.parse(date + 'T00:00:00Z') - 86400000);
 
@@ -26,10 +36,11 @@ api.get('/init', async (c) => {
   if (!postId) return c.json<ErrorResponse>({ status: 'error', message: 'postId missing' }, 400);
   const [date, username] = await Promise.all([postDate(postId), reddit.getCurrentUsername()]);
   const today = dayKey();
-  const [finishers, saved, me] = await Promise.all([
+  const [finishers, saved, me, garden] = await Promise.all([
     redis.zCard(timesKey(date)),
     username ? redis.get(resultKey(date, username)) : Promise.resolve(undefined),
     username ? profile(username, today) : Promise.resolve(null),
+    username ? redis.get(gardenKey(username)) : Promise.resolve(undefined),
   ]);
   let result: Result | null = null;
   if (saved && username) {
@@ -47,6 +58,7 @@ api.get('/init', async (c) => {
     coins: me?.coins ?? 0,
     levels: me?.levels ?? { pressure: 0, nozzle: 0 },
     result,
+    garden: readGarden(garden),
   });
 });
 
@@ -65,7 +77,9 @@ api.post('/finish', async (c) => {
   const me = await profile(username, today);
   let earned = 0;
   let coins = me.coins;
+  let seed: SeedKind | null = null;
   if (!existing) {
+    seed = await giveSeed(username); // every finished shift brings a seed for the garden
     // First finish of the day counts and pays; replays don't.
     const pay = shiftFor(today).rounds.reduce((s, r) => s + r.coins, 0);
     const streak = me.last === yesterday(today) ? me.streak + 1 : me.last === today ? me.streak : 1;
@@ -80,6 +94,7 @@ api.post('/finish', async (c) => {
   return c.json<FinishResponse>({
     type: 'finish',
     coins,
+    seed,
     result: { ...saved, rank: (rank ?? 0) + 1, finishers, streak: after.streak },
   });
 });
@@ -97,11 +112,25 @@ api.post('/overtime', async (c) => {
   const done = await redis.incrBy(countKey, 1);
   if (done === 1) await redis.expire(countKey, 2 * 86400);
   const me = await profile(username, today);
-  if (done > OVERTIME_CAP) return c.json<OvertimeResponse>({ type: 'overtime', coins: me.coins, pay: 0, left: 0 });
+  if (done > OVERTIME_CAP) return c.json<OvertimeResponse>({ type: 'overtime', coins: me.coins, pay: 0, left: 0, seed: null });
   const pay = overtimePay(model);
   const coins = me.coins + pay;
   await redis.hSet(userKey(username), { coins: String(coins) });
-  return c.json<OvertimeResponse>({ type: 'overtime', coins, pay, left: OVERTIME_CAP - done });
+  const seed = Math.random() < 0.25 ? await giveSeed(username) : null; // one paid job in four drops a seed
+  return c.json<OvertimeResponse>({ type: 'overtime', coins, pay, left: OVERTIME_CAP - done, seed });
+});
+
+api.post('/garden', async (c) => {
+  const username = await reddit.getCurrentUsername();
+  if (!username) return c.json<ErrorResponse>({ status: 'error', message: 'log in to keep a garden' }, 401);
+  const action = await c.req.json<GardenRequest>();
+  const today = dayKey();
+  const [raw, me] = await Promise.all([redis.get(gardenKey(username)), profile(username, today)]);
+  const r = applyGarden(readGarden(raw), action, today);
+  if (!r.ok) return c.json<ErrorResponse>({ status: 'error', message: r.error }, 400);
+  const coins = me.coins + r.coins;
+  await Promise.all([redis.set(gardenKey(username), JSON.stringify(r.garden)), r.coins ? redis.hSet(userKey(username), { coins: String(coins) }) : Promise.resolve(0)]);
+  return c.json<GardenResponse>({ type: 'garden', garden: r.garden, coins, note: r.note });
 });
 
 api.post('/upgrade', async (c) => {

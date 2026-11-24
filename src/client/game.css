@@ -788,3 +788,24 @@ body.car-round #ctl-mode { display: inline-flex; }
 #reticle.denied::after { border-left-color: transparent; border-right-color: #ff5a4e; }
 @keyframes denied { 0%, 100% { margin-left: -17px; } 20% { margin-left: -23px; } 40% { margin-left: -11px; } 60% { margin-left: -21px; } 80% { margin-left: -14px; } }
 #done-out, #ot-go { width: 100%; margin-top: 10px; justify-content: center; }
+
+/* Garden */
+#garden-go { width: 100%; margin-top: 8px; justify-content: center; }
+.garden-hud {
+  position: fixed; left: 14px; right: 14px; bottom: max(16px, env(safe-area-inset-bottom)); z-index: 5;
+  display: flex; flex-direction: column; align-items: center; gap: 10px; pointer-events: none;
+}
+.garden-hud > * { pointer-events: auto; }
+.garden-hud .hint { margin: 0; }
+.garden-seeds { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; }
+.seed-chip { background: var(--panel); border: 1px solid var(--line); border-radius: 999px; padding: 6px 12px; font-size: 14px; display: inline-flex; align-items: center; gap: 6px; backdrop-filter: blur(8px); }
+.seed-chip i, .seed-btn i { width: 12px; height: 12px; border-radius: 50%; display: inline-block; }
+.seed-sunflower i { background: #ffc93c; }
+.seed-tulip i { background: #e0453a; }
+.seed-tomato i { background: #ff6b3d; box-shadow: inset 0 -3px 0 #c43a1e; }
+.seed-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin: 12px 0; }
+.seed-btn { flex-direction: column; gap: 4px; min-height: 84px; justify-content: center; }
+.seed-btn small { opacity: 0.7; font-size: 12px; }
+.seed-btn i { width: 22px; height: 22px; }
+#seed-cancel { width: 100%; justify-content: center; }
+#seed-pick { z-index: 20; }

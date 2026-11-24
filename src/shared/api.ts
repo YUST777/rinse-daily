@@ -1,4 +1,5 @@
 import type { UpgradeKind } from './daily';
+import type { Garden, GardenAction, SeedKind } from './garden';
 
 export type Levels = Record<UpgradeKind, number>;
 
@@ -20,14 +21,18 @@ export type InitResponse = {
   coins: number;
   levels: Levels;
   result: Result | null; // set once this user has finished this post's shift
+  garden: Garden;
 };
 
 export type FinishRequest = { date: string; seconds: number };
-export type FinishResponse = { type: 'finish'; result: Result; coins: number };
+export type FinishResponse = { type: 'finish'; result: Result; coins: number; seed: SeedKind | null };
 
 // Overtime: extra jobs after the daily shift, paid per job up to a daily cap.
 export type OvertimeRequest = { model: string; seconds: number };
-export type OvertimeResponse = { type: 'overtime'; coins: number; pay: number; left: number };
+export type OvertimeResponse = { type: 'overtime'; coins: number; pay: number; left: number; seed: SeedKind | null };
+
+export type GardenRequest = GardenAction;
+export type GardenResponse = { type: 'garden'; garden: Garden; coins: number; note: string };
 
 export type UpgradeRequest = { kind: UpgradeKind };
 export type UpgradeResponse = { type: 'upgrade'; coins: number; levels: Levels };

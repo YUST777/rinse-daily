@@ -94,6 +94,18 @@
       <button class="btn btn-main" id="walk-go">Let's wash</button>
     </section>
 
+    <!-- Garden: seed bag, hint, back -->
+    <div class="garden-hud is-hidden" id="garden-hud">
+      <div class="garden-seeds" id="garden-seeds"></div>
+      <p class="hint">Tap an empty plot to plant &middot; hold on a plant to water it &middot; tap a ripe one to harvest</p>
+      <button class="btn btn-ghost" id="garden-back">Back</button>
+    </div>
+    <section class="sheet is-hidden" id="seed-pick">
+      <h2>Plant a seed</h2>
+      <div class="seed-row" id="seed-row"></div>
+      <button class="btn btn-ghost" id="seed-cancel">Cancel</button>
+    </section>
+
     <!-- End of shift: stats and the gear shop -->
     <section class="sheet is-hidden" id="result">
       <div class="brand"><svg viewBox="0 0 24 24"><path d="M12 2c3.5 5 7 9 7 12.5a7 7 0 0 1-14 0C5 11 8.5 7 12 2z" /></svg>RINSE</div>
@@ -108,6 +120,7 @@
       <div class="shop" id="shop"></div>
       <p class="sheet-sub" id="res-note"></p>
       <button class="btn btn-main" id="ot-go">Keep working (Overtime)</button>
+      <button class="btn btn-ghost" id="garden-go">Your garden</button>
     </section>
 
     <div class="loading" id="loading">

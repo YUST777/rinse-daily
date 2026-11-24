@@ -149,6 +149,7 @@ const BASE: Record<string, number> = {
 
 const KEEP_OUT: Rect[] = [
   [-7.4, 7.4, -4.2, 6.4], // wash pad + canopy
+  [7.6, 10.8, -1.4, 2.2], // garden bed
   [-60, 60, -21.2, -9.8], // road and pavements
   [-55, 55, -33, -21.6], // houses across the street
   [-44, -11, 12.5, 22], // houses behind the bay

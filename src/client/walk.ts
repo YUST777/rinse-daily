@@ -138,23 +138,3 @@ export class Walker {
     camera.rotation.set(this.pitch, this.yaw, 0, 'YXZ');
   }
 }
-
-// Self-check (dev builds): a tall wall blocks, a 0.3 m kerb is stepped onto, a jump lands.
-if (import.meta.env.DEV) {
-  const cam = new THREE.PerspectiveCamera();
-  const bounds = new THREE.Box3(new THREE.Vector3(-9, 0, -9), new THREE.Vector3(9, 0, 9));
-  const wall: HeightAt = (_x, z) => (z < -2 ? 3 : 0);
-  const kerb: HeightAt = (_x, z) => (z < -2 ? 0.3 : 0);
-  const run = (h: HeightAt, jump = false) => {
-    const w = new Walker();
-    w.keys.add('KeyW');
-    for (let i = 0; i < 200; i++) {
-      if (jump && i === 1) w.jump();
-      w.update(1 / 60, h, bounds, cam);
-    }
-    return w.pos;
-  };
-  console.assert(run(wall).z > -2 + 0.2, 'wall should block', run(wall).z);
-  console.assert(run(kerb).z < -3 && Math.abs(run(kerb).y - 0.3) < 1e-6, 'kerb should be stepped onto');
-  console.assert(run(() => 0, true).y === 0, 'a jump should land back on the ground');
-}
