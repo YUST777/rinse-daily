@@ -993,9 +993,10 @@ metalnessFactor *= 1.0 - max(grimy, cFoam);`
 material.clearcoat = mix(material.clearcoat, 1.0, wet) * (1.0 - max(grimy, cFoam));
 material.clearcoatRoughness = mix(material.clearcoatRoughness, min(material.clearcoatRoughness, 0.03), wet);
 // Job done: a showroom polish, mirror clear-coat and glossier base.
-material.clearcoat = mix(material.clearcoat, 1.0, polish * (1.0 - max(grimy, cFoam)));
-material.clearcoatRoughness = mix(material.clearcoatRoughness, 0.02, polish);
-material.roughness = mix(material.roughness, max(0.06, material.roughness * 0.45), polish);`
+float pol = polish * (1.0 - step(0.5, replay)); // the timelapse replays the dirty car: no showroom gloss
+material.clearcoat = mix(material.clearcoat, 1.0, pol * (1.0 - max(grimy, cFoam)));
+material.clearcoatRoughness = mix(material.clearcoatRoughness, 0.02, pol);
+material.roughness = mix(material.roughness, max(0.06, material.roughness * 0.45), pol);`
         )
         .replace(
           '#include <emissivemap_fragment>',

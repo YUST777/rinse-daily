@@ -94,12 +94,17 @@ export async function buildBay(scene: THREE.Scene, loader: GLTFLoader) {
     o.castShadow = !/Roof|Fascia|Text|Slab|Drain|Bar|Line/.test(o.name);
   });
   scene.add(bay);
-  // The neighbourhood around the lot: street, houses, trees, hills (world.glb).
-  const world = (await loader.loadAsync('/models/world.glb')).scene;
-  world.traverse((o) => {
-    if (o instanceof THREE.Mesh) o.receiveShadow = true; // too far to cast into the bay
-  });
-  scene.add(world);
+  // The neighbourhood around the lot (world.glb, the biggest file): streamed in after
+  // the game starts, since nothing you play with depends on it.
+  loader
+    .loadAsync('/models/world.glb')
+    .then(({ scene: world }) => {
+      world.traverse((o) => {
+        if (o instanceof THREE.Mesh) o.receiveShadow = true; // too far to cast into the bay
+      });
+      scene.add(world);
+    })
+    .catch((e) => console.warn('world.glb failed; playing without the street', e));
 }
 
 // ---- Nature: Lowpoly_Forest_Pack (trees, rocks) + LowPoly_Environment_Pack (bushes, grass,

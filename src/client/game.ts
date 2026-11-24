@@ -1171,6 +1171,9 @@ async function loadEnvironment(pmrem: THREE.PMREMGenerator) {
 }
 
 async function boot() {
+  // Downloads that don't depend on the day start before the server round-trip.
+  const gunP = loader.loadAsync('/models/gun.glb');
+  const bayP = buildBay(scene, loader);
   init = await loadInit();
   shift = shiftFor((location.search.includes('debug') && new URLSearchParams(location.search).get('date')) || init.date); // ?debug&date= previews another day
   wallet = { coins: init.coins, levels: init.levels };
@@ -1190,13 +1193,10 @@ async function boot() {
     .then((j) => (reach = j));
   let dish = 0;
   const jobsP = Promise.all([mudP, reachP]).then(([mud]) => Promise.all(shift.rounds.map((r) => loadJob(r, r.kind === 'car' ? new THREE.Vector3() : DISH_SLOTS[dish++]!, mud))));
-  const [gun] = await Promise.all([
-    loader.loadAsync('/models/gun.glb'),
-    loadEnvironment(new THREE.PMREMGenerator(renderer)),
-    buildBay(scene, loader),
-    buildNature(scene, loader, LOW),
-    jobsP,
-  ]);
+  const [gun] = await Promise.all([gunP, bayP, jobsP]);
+  // Scenery and reflections aren't needed to play: they stream in once the game is up.
+  loadEnvironment(new THREE.PMREMGenerator(renderer)).catch((e) => console.warn('sky.hdr failed; flat reflections', e));
+  buildNature(scene, loader, LOW).catch((e) => console.warn('nature.glb failed; playing without trees', e));
   gun.scene.traverse((o) => {
     if (o instanceof THREE.Mesh) {
       const m = o.material as THREE.MeshStandardMaterial;
@@ -1243,6 +1243,14 @@ async function boot() {
   roundIx = 0;
   await startRound();
 }
+
+// Mobile webviews drop the GPU context when you switch apps; the masks live on the
+// GPU, so the only fix is a reload (which restarts the shift).
+canvas.addEventListener('webglcontextlost', (e) => {
+  e.preventDefault();
+  ui.loading('The graphics took a break. Tap to reload.');
+  document.addEventListener('pointerdown', () => location.reload(), { once: true });
+});
 
 boot().catch((err: unknown) => {
   console.error(err);
