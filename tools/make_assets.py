@@ -894,7 +894,7 @@ def build_bay():
     box("RackBase", tx - 0.19, tx + 0.15, ty - 0.4, ty - 0.26, 0.88, 0.9, steel, bevel=0.005)
     # Soap bottle and sponge.
     lathe("Soap", [(0.0, 0.88), (0.05, 0.88), (0.055, 0.9), (0.055, 1.05), (0.03, 1.1), (0.012, 1.12), (0.012, 1.16), (0.0, 1.16)],
-          mat("SoapBottle", (0.2, 0.75, 0.9), 0.2), steps=32).location = (tx + 0.05, ty + 0.3, 0)
+          mat("SoapBottle", (0.2, 0.75, 0.9), 0.2), steps=32).location = (tx + 0.8, ty - 0.4, 0)  # far corner, out of the dish view
     box("Sponge", tx + 0.1, tx + 0.22, ty + 0.12, ty + 0.2, 0.88, 0.92, mat("SpongeY", (1.0, 0.85, 0.25), 0.9), bevel=0.01)
     box("SpongeG", tx + 0.1, tx + 0.22, ty + 0.12, ty + 0.2, 0.92, 0.935, mat("SpongeG", (0.15, 0.55, 0.25), 0.9), bevel=0.005)
 
