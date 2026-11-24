@@ -1,7 +1,7 @@
 import { Hono } from 'hono';
 import { context, redis, reddit } from '@devvit/web/server';
-import type { FinishRequest, FinishResponse, InitResponse, Levels, Result, UpgradeRequest, UpgradeResponse } from '../../shared/api';
-import { UPGRADES, dayKey, shiftFor } from '../../shared/daily';
+import type { FinishRequest, FinishResponse, InitResponse, Levels, OvertimeRequest, OvertimeResponse, Result, UpgradeRequest, UpgradeResponse } from '../../shared/api';
+import { OVERTIME_CAP, OVERTIME_MODELS, UPGRADES, dayKey, overtimePay, shiftFor } from '../../shared/daily';
 import { postDate } from '../core/post';
 
 type ErrorResponse = { status: 'error'; message: string };
@@ -82,6 +82,26 @@ api.post('/finish', async (c) => {
     coins,
     result: { ...saved, rank: (rank ?? 0) + 1, finishers, streak: after.streak },
   });
+});
+
+api.post('/overtime', async (c) => {
+  const username = await reddit.getCurrentUsername();
+  if (!username) return c.json<ErrorResponse>({ status: 'error', message: 'log in to get paid for overtime' }, 401);
+  const { model, seconds } = await c.req.json<OvertimeRequest>();
+  // Untrusted client: a known job, washed in a believable time, within today's cap.
+  if (!OVERTIME_MODELS.includes(model) || !(Number(seconds) >= (model.startsWith('car_') ? 20 : 6) && Number(seconds) < 3600)) {
+    return c.json<ErrorResponse>({ status: 'error', message: 'invalid overtime job' }, 400);
+  }
+  const today = dayKey();
+  const countKey = `day:${today}:ot:${username}`;
+  const done = await redis.incrBy(countKey, 1);
+  if (done === 1) await redis.expire(countKey, 2 * 86400);
+  const me = await profile(username, today);
+  if (done > OVERTIME_CAP) return c.json<OvertimeResponse>({ type: 'overtime', coins: me.coins, pay: 0, left: 0 });
+  const pay = overtimePay(model);
+  const coins = me.coins + pay;
+  await redis.hSet(userKey(username), { coins: String(coins) });
+  return c.json<OvertimeResponse>({ type: 'overtime', coins, pay, left: OVERTIME_CAP - done });
 });
 
 api.post('/upgrade', async (c) => {

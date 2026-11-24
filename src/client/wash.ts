@@ -542,6 +542,17 @@ export class Washable {
     this.dirtPaint.uniforms.soaped!.value = on ? 1 : 0;
   }
 
+  // Frees the GPU memory of a job that has left the bay (overtime swaps jobs in and out).
+  dispose() {
+    for (const rt of [this.mask, this.shown, this.foam, this.foamShown, this.wet, ...this.snaps]) rt.dispose();
+    this.snaps = [];
+    this.uvMesh.geometry.dispose();
+    const mats = this.mesh.material;
+    for (const m of Array.isArray(mats) ? mats : [mats]) m.dispose();
+    this.mesh.geometry.dispose();
+    this.mesh.removeFromParent();
+  }
+
   focus(part: number) {
     this.record({ k: 'focus', part });
     // Visual only: the jet cleans whatever it hits, so one sweep runs on across part seams.

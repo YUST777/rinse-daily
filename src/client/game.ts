@@ -14,8 +14,8 @@ import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { N8AOPass } from 'n8ao';
 import { acceleratedRaycast, computeBoundsTree } from 'three-mesh-bvh';
-import { UPGRADES, dayKey, shiftFor, type Round, type Shift, type UpgradeKind } from '../shared/daily';
-import type { FinishRequest, FinishResponse, InitResponse, Levels, Result, UpgradeResponse } from '../shared/api';
+import { UPGRADES, dayKey, overtimeRound, shiftFor, type Round, type Shift, type UpgradeKind } from '../shared/daily';
+import type { FinishRequest, FinishResponse, InitResponse, Levels, OvertimeRequest, OvertimeResponse, Result, UpgradeResponse } from '../shared/api';
 import { ADR_SECONDS, SOAP_COUNT, SOAP_STICK, TAU, Washable, type Tool } from './wash';
 import { Spray } from './spray';
 import { Sfx, type Material } from './sfx';
@@ -835,6 +835,7 @@ async function roundDone() {
   outline.selectedObjects = [];
   job().wash.uniforms.contourMode.value = 0;
   await new Promise((r) => setTimeout(r, SHINE_T * 1000 - 300)); // let the shine play before the card covers it
+  if (overtime > 0) return overtimeDone(j);
   const last = roundIx === jobs.length - 1;
   sfx.ui('popup');
   await ui.roundCard(j.round.title, j.round.coins, last ? null : jobs[roundIx + 1]!.round.title);
@@ -848,6 +849,7 @@ async function startRound() {
   const j = job();
   focus = -1;
   ui.round(roundIx, jobs.length, j.round.title);
+  if (overtime > 0) document.getElementById('round-num')!.textContent = `OT ${overtime}`;
   spray.setScale(j.round.kind === 'car' ? 1 : 0.25, j.round.kind === 'car' ? 0 : DISH_SLOTS[0]!.y);
   controls.minDistance = j.dist * 0.3;
   controls.maxDistance = j.dist * 1.6;
@@ -924,8 +926,57 @@ async function finishShift() {
 }
 
 function showResult(r: Result) {
+  lastResult = r;
   ui.result(r, init.today, shopItems, buy);
 }
+
+// ---- Overtime: after the shift, an endless queue of random jobs, paid per job by the
+// server (capped per day). The finished jobs leave the bay so only the current one is out.
+let overtime = 0; // overtime jobs started this session
+let otStartSeconds = 0;
+let nextOt: Round | null = null;
+let lastResult: Result | null = null;
+let mudTexture: THREE.Texture;
+const otSeed = () => (Math.random() * 2 ** 31) | 0;
+
+async function startOvertime() {
+  document.getElementById('result')!.classList.add('is-hidden');
+  ui.loading('Next job rolling in…');
+  const round = nextOt ?? overtimeRound(otSeed());
+  nextOt = overtimeRound(otSeed());
+  for (const jb of jobs) jb.wash.dispose();
+  jobs = [await loadJob(round, round.kind === 'car' ? new THREE.Vector3() : DISH_SLOTS[0]!, mudTexture)];
+  roundIx = 0;
+  overtime++;
+  props.obstacles = round.kind === 'car' ? [new THREE.Box3().setFromObject(jobs[0]!.wash.mesh)] : [];
+  ui.loading(null);
+  otStartSeconds = seconds;
+  await startRound();
+}
+
+async function overtimeDone(j: Job) {
+  const res = await post<OvertimeResponse>('/api/overtime', { model: j.round.model, seconds: Math.round(seconds - otStartSeconds) } satisfies OvertimeRequest);
+  if (res) {
+    wallet.coins = res.coins;
+    if (res.pay === 0) ui.toast('Overtime is full for today. Back tomorrow!');
+    else if (res.left <= 3) ui.toast(`${res.left} paid overtime job${res.left === 1 ? '' : 's'} left today`);
+  } else if (!online) saveLocal(wallet);
+  ui.coins(wallet.coins, 0);
+  sfx.ui('popup');
+  // The card's main button takes the next job; "Clock out" goes back to the results.
+  const out = document.getElementById('done-out')!;
+  out.classList.remove('is-hidden');
+  const clockOut = new Promise<boolean>((done) => out.addEventListener('click', () => done(true), { once: true }));
+  const next = ui.roundCard(j.round.title, j.round.coins, nextOt?.title ?? 'Another job').then(() => false);
+  const leave = await Promise.race([next, clockOut]);
+  out.classList.add('is-hidden');
+  controls.autoRotate = false;
+  if (!leave) return startOvertime();
+  document.getElementById('round-done')!.classList.add('is-hidden');
+  if (document.pointerLockElement) document.exitPointerLock();
+  if (lastResult) showResult({ ...lastResult });
+}
+document.getElementById('ot-go')!.addEventListener('click', () => void startOvertime());
 
 function shopItems() {
   return (Object.keys(UPGRADES) as UpgradeKind[]).map((k) => {
@@ -1449,7 +1500,7 @@ async function boot() {
     .catch(() => ({}))
     .then((j) => (reach = j));
   let dish = 0;
-  const jobsP = Promise.all([mudP, reachP]).then(([mud]) => Promise.all(shift.rounds.map((r) => loadJob(r, r.kind === 'car' ? new THREE.Vector3() : DISH_SLOTS[dish++]!, mud))));
+  const jobsP = Promise.all([mudP, reachP]).then(([mud]) => (mudTexture = mud)).then((mud) => Promise.all(shift.rounds.map((r) => loadJob(r, r.kind === 'car' ? new THREE.Vector3() : DISH_SLOTS[dish++]!, mud))));
   const [gun, kit] = await Promise.all([gunP, envP, jobsP]);
   // Scenery and reflections aren't needed to play: they stream in once the game is up.
   scene.environment = skyEnvironment(renderer, SUN);

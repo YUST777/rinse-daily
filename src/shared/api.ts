@@ -25,5 +25,9 @@ export type InitResponse = {
 export type FinishRequest = { date: string; seconds: number };
 export type FinishResponse = { type: 'finish'; result: Result; coins: number };
 
+// Overtime: extra jobs after the daily shift, paid per job up to a daily cap.
+export type OvertimeRequest = { model: string; seconds: number };
+export type OvertimeResponse = { type: 'overtime'; coins: number; pay: number; left: number };
+
 export type UpgradeRequest = { kind: UpgradeKind };
 export type UpgradeResponse = { type: 'upgrade'; coins: number; levels: Levels };
