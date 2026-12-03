@@ -337,6 +337,18 @@ export class Sfx {
     this.play(name, 0.35);
   }
 
+  // App in the background (Reddit switched away, phone locked): silence everything.
+  pause(hidden: boolean) {
+    if (!this.ctx) return;
+    if (hidden) {
+      void this.ctx.suspend();
+      this.music?.pause();
+    } else {
+      void this.ctx.resume();
+      if (this.music?.paused) void this.music.play().catch(() => {});
+    }
+  }
+
   // Camera glide: a soft air swish, a band of noise sweeping up then down, under everything.
   whoosh(ms: number) {
     if (!this.ctx || !this.noise || this.ctx.state !== 'running') return;

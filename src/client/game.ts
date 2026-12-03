@@ -12,7 +12,6 @@ import { OutlinePass } from 'three/examples/jsm/postprocessing/OutlinePass.js';
 import { SMAAPass } from 'three/examples/jsm/postprocessing/SMAAPass.js';
 import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { N8AOPass } from 'n8ao';
 import { acceleratedRaycast, computeBoundsTree } from 'three-mesh-bvh';
 import { UPGRADES, dayKey, overtimeRound, shiftFor, type Round, type Shift, type UpgradeKind } from '../shared/daily';
 import { applyGarden, newGarden, readGarden, RIPE, seedDrop, SEEDS, type Garden, type SeedKind } from '../shared/garden';
@@ -158,17 +157,29 @@ controls.maxPolarAngle = Math.PI * 0.47;
 controls.mouseButtons = { LEFT: THREE.MOUSE.ROTATE, MIDDLE: THREE.MOUSE.DOLLY, RIGHT: THREE.MOUSE.ROTATE };
 controls.enabled = false;
 
-const composer = new EffectComposer(renderer);
-const ao = new N8AOPass(scene, camera, window.innerWidth, window.innerHeight);
-ao.configuration.aoRadius = 0.6;
-ao.configuration.distanceFalloff = 1.0;
-ao.configuration.intensity = 2.5;
-ao.configuration.halfRes = true;
-ao.configuration.gammaCorrection = false;
-ao.setQualityMode('Low');
-// N8AO also renders the scene itself, so Low swaps it for a plain RenderPass
-// rather than disabling it (a disabled AO pass leaves the screen black).
-composer.addPass(LOW ? new RenderPass(scene, camera) : ao);
+// Phones (LOW): one 4x MSAA scene render, the colour grade, output. That's it: the
+// outline re-renders the scene, bloom is a 5-level blur and SMAA is 3 passes, so
+// together they cost a phone GPU more than the scene. Tile GPUs resolve MSAA cheaply.
+const composer = new EffectComposer(renderer, LOW ? new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: 4 }) : undefined);
+const scenePass = new RenderPass(scene, camera);
+composer.addPass(scenePass);
+// Desktop: ambient occlusion, loaded on its own so phones never download or parse it.
+// N8AO renders the scene itself, so it replaces the plain RenderPass.
+let ao: { setSize(w: number, h: number): void } | null = null;
+if (!LOW)
+  void import('n8ao').then(({ N8AOPass }) => {
+    const pass = new N8AOPass(scene, camera, window.innerWidth, window.innerHeight);
+    pass.configuration.aoRadius = 0.6;
+    pass.configuration.distanceFalloff = 1.0;
+    pass.configuration.intensity = 2.5;
+    pass.configuration.halfRes = true;
+    pass.configuration.gammaCorrection = false;
+    pass.setQualityMode('Low');
+    composer.removePass(scenePass);
+    composer.insertPass(pass, 0);
+    ao = pass;
+    resize();
+  });
 // Blue silhouette outline around the job you're working on (screen-space, so it
 // works on any mesh without extra geometry). Hidden edges show faintly through.
 const outline = new OutlinePass(new THREE.Vector2(window.innerWidth, window.innerHeight), scene, camera);
@@ -177,8 +188,8 @@ outline.hiddenEdgeColor.set(0x123a66);
 outline.edgeThickness = 2;
 outline.edgeGlow = 0.6;
 outline.edgeStrength = 3;
-composer.addPass(outline);
-composer.addPass(new UnrealBloomPass(new THREE.Vector2(256, 256), 0.25, 0.5, 0.9));
+if (!LOW) composer.addPass(outline); // phones: the wash shader's own blue contour shows the job
+if (!LOW) composer.addPass(new UnrealBloomPass(new THREE.Vector2(256, 256), 0.25, 0.5, 0.9));
 composer.addPass(new OutputPass());
 composer.addPass(
   new ShaderPass({
@@ -197,8 +208,7 @@ void main() {
   })
 );
 // Antialiasing last: hardware MSAA doesn't survive the AO pass, so edges were jagged.
-const smaa = new SMAAPass();
-composer.addPass(smaa);
+if (!LOW) composer.addPass(new SMAAPass()); // phones use the MSAA target instead
 
 // ---------------------------------------------------------------- gun (gloved hands + washer, from gun.glb)
 
@@ -218,6 +228,9 @@ const PROP_PUSH = 0.8; // N per unit of tool rate
 const sfx = new Sfx();
 // Audio may only start after a gesture: any tap on the page (buttons included) unlocks it.
 document.addEventListener('pointerdown', () => sfx.unlock(), { capture: true });
+// Webview hygiene: no sound in the background, no long-press menu on the canvas.
+document.addEventListener('visibilitychange', () => sfx.pause(document.hidden));
+canvas.addEventListener('contextmenu', (e) => e.preventDefault());
 // Sound button (always on screen): full -> low -> off.
 const volBtn = document.getElementById('vol')!;
 const showVol = (l: number) => {
@@ -238,7 +251,7 @@ function resize() {
   const h = window.innerHeight;
   renderer.setSize(w, h, false);
   composer.setSize(w, h);
-  ao.setSize(w, h);
+  ao?.setSize(w, h);
   camera.aspect = w / h;
   camera.fov = w < h ? 62 : 48; // portrait phones need a wider view
   camera.updateProjectionMatrix();
@@ -1771,6 +1784,7 @@ if (location.search.includes('debug')) {
       check();
     },
     rinseJobs: () => jobs,
+    rinseInfo: () => ({ ...renderer.info.render, passes: composer.passes.filter((x) => x.enabled).length, dpr }),
     // Cleanability QA (study doc 22): jets from many reachable angles sweep the
     // whole job; any part left under 100% has dirt a player can't reach.
     rinseSweep: (ix: number, dirs = 32, grid = 14, rate = 100, reps = 1) => {

@@ -33,6 +33,8 @@ body {
   -webkit-user-select: none;
   user-select: none;
   -webkit-tap-highlight-color: transparent;
+  -webkit-touch-callout: none; /* no iOS long-press menu while holding to spray */
+  overscroll-behavior: none; /* no pull-to-refresh or bounce mid-drag */
 }
 
 button {
