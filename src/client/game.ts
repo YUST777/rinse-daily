@@ -218,6 +218,8 @@ const PROP_PUSH = 0.8; // N per unit of tool rate
 const sfx = new Sfx();
 // Audio may only start after a gesture: any tap on the page (buttons included) unlocks it.
 document.addEventListener('pointerdown', () => sfx.unlock(), { capture: true });
+// Every sheet / HUD button gets a soft press (the walk pad has its own body sounds).
+document.addEventListener('click', (e) => (e.target as HTMLElement).closest('.btn:not(.walk-btn):not(#rotate)') && sfx.ui('button'), { capture: true });
 
 function resize() {
   const w = window.innerWidth;
@@ -294,6 +296,7 @@ let flying = false;
 const ease = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
 function fly(pos0: THREE.Vector3, target: THREE.Vector3, ms = 1100) {
   const pos = safeCam(pos0, target);
+  if (ms >= 600 && camera.position.distanceTo(pos) > 0.5) sfx.whoosh(ms);
   flying = true;
   controls.enabled = false;
   const p0 = camera.position.clone();
@@ -736,8 +739,8 @@ function bling(j: Job) {
     glint(p.addScaledVector(n, size * 0.15), size * (0.6 + Math.random() * 0.7), 0.15 + (k / 26) * (SHINE_T - 0.6) + Math.random() * 0.2);
     k++;
   }
-  sfx.play('shine_sweep', 0.8, 1, false);
-  [0, 700, 1300].forEach((ms) => setTimeout(() => sfx.play('sparkle', 0.5), 350 + ms)); // twinkles under the sweep
+  sfx.play('shine_sweep', 0.45, 1, false);
+  [0, 700, 1300].forEach((ms) => setTimeout(() => sfx.play('sparkle', 0.3), 350 + ms)); // twinkles under the sweep
 }
 
 // One star glint at p, `delay` seconds from now.
@@ -814,7 +817,7 @@ function check() {
     const q = Math.floor(jobProgress() * 4);
     if (q > milestone && q < 4) {
       milestone = q;
-      sfx.play('milestone', 0.6, 1, false);
+      sfx.play('milestone', 0.35, 1, false);
       ui.meterPop();
       ui.toast(['', 'A quarter clean!', 'Halfway there!', 'Almost spotless!'][q]!);
     }
@@ -969,7 +972,10 @@ const gardenToday = () => dayKey();
 function gotSeed(seed: SeedKind) {
   garden.seeds[seed] = (garden.seeds[seed] ?? 0) + 1;
   if (!online) saveGarden(garden);
-  setTimeout(() => ui.toast(`You found a ${SEEDS[seed].label.toLowerCase()} seed!`), 1400);
+  setTimeout(() => {
+    ui.toast(`You found a ${SEEDS[seed].label.toLowerCase()} seed!`);
+    sfx.play('sparkle', 0.3);
+  }, 1400);
 }
 
 function drawGardenHud() {
@@ -1383,8 +1389,7 @@ modeBtn.addEventListener('click', (e) => {
   } catch {
     // not remembered, still switched
   }
-  sfx.click();
-  applyMode();
+  applyMode(); // the press sound comes from the global .btn handler
 });
 // Switch the camera over when the mode changes mid-round (toggle, or turning the phone).
 let lastWalk = false;

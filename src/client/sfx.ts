@@ -27,7 +27,7 @@ const NOTES = [523.3, 587.3, 659.3, 784, 880, 1046.5, 1174.7, 1318.5];
 
 type Voice = { gain: GainNode; filter: BiquadFilterNode };
 
-const MUSIC_VOL = 0.18; // well under the effects
+const MUSIC_VOL = 0.28; // a quiet bed: ~-50 dBFS idle, ducked under the spray
 
 export class Sfx {
   private ctx: AudioContext | null = null;
@@ -50,6 +50,7 @@ export class Sfx {
   private lastDing = -10;
   // Synth fallback (filtered noise) for when samples are missing.
   private hiss: Voice | null = null;
+  private noise: AudioBuffer | null = null;
   // Background track: streamed, not decoded (2 min of PCM would be ~40 MB).
   private music: HTMLAudioElement | null = null;
   private musicGain: GainNode | null = null;
@@ -67,7 +68,7 @@ export class Sfx {
     // Master bus: a gentle glue compressor (spray + hit + accents stacking can't jump out),
     // then a fast brick-wall limiter so nothing ever clips on phone speakers.
     this.master = ctx.createGain();
-    this.master.gain.value = 0.75;
+    this.master.gain.value = 0.55; // measured: spray ~-31 dBFS RMS, events peak ~-10 (Dec 2026)
     const glue = new DynamicsCompressorNode(ctx, { threshold: -24, knee: 12, ratio: 3, attack: 0.01, release: 0.25 });
     const wall = new DynamicsCompressorNode(ctx, { threshold: -3, knee: 0, ratio: 20, attack: 0.001, release: 0.08 });
     this.master.connect(glue).connect(wall).connect(ctx.destination);
@@ -76,6 +77,7 @@ export class Sfx {
     const buf = ctx.createBuffer(1, len, ctx.sampleRate);
     const d = buf.getChannelData(0);
     for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
+    this.noise = buf;
     this.hiss = this.startLoop(buf, 'bandpass');
     this.music = new Audio('/sfx/music.mp3');
     this.music.loop = true;
@@ -184,7 +186,7 @@ export class Sfx {
     const t = this.ctx.currentTime;
     // Trigger sounds only for real presses: quick re-taps don't machine-gun clicks.
     if (on !== this.wasOn) {
-      if (on && this.offFor > 0.25) this.play(s.tool === 'soap' ? 'foam_attack' : 'spray_start', 0.45);
+      if (on && this.offFor > 0.25) this.play(s.tool === 'soap' ? 'foam_attack' : 'spray_start', 0.3);
       if (!on && this.onFor > 0.25) this.play('spray_stop', 0.4);
       // After a real wash, the surface keeps dripping for a moment.
       if (!on && this.onFor > 0.8 && s.tool !== 'soap') setTimeout(() => this.play('drips', 0.35), 300);
@@ -266,7 +268,7 @@ export class Sfx {
     this.combo = t - this.lastDing < 1.5 ? this.combo + 1 : 0;
     this.lastDing = t;
     const step = STEPS[Math.min(n - 1, STEPS.length - 1)]! + this.combo;
-    if (this.play('part_done', 0.8, Math.pow(2, step / 12) * 0.85, false)) return;
+    if (this.play('part_done', 0.4, Math.pow(2, step / 12) * 0.85, false)) return;
     const f = NOTES[Math.min(n - 1, NOTES.length - 1)]! * Math.pow(2, this.combo / 12);
     this.tone(f, t, 0.9, 0.2);
     this.tone(f * 2, t + 0.06, 0.6, 0.08);
@@ -291,27 +293,48 @@ export class Sfx {
   }
 
   coin() {
-    this.play('coin', 0.4);
+    this.play('coin', 0.25);
   }
 
   // A whole job (dish or vehicle) done.
   fanfare() {
-    if (!this.ctx || this.play('round_done', 0.9, 1, false)) return;
+    if (!this.ctx || this.play('round_done', 0.45, 1, false)) return;
     const t = this.ctx.currentTime + 0.25;
     [523.3, 659.3, 784, 1046.5].forEach((f, i) => this.tone(f, t + i * 0.09, 1.6, 0.14));
   }
 
   shiftDone() {
-    this.play('shift_done', 1, 1, false);
+    this.play('shift_done', 0.5, 1, false);
   }
 
   click() {
-    if (!this.ctx || this.play('tick', 0.4)) return;
+    if (!this.ctx || this.play('tick', 0.25)) return;
     this.tone(1800, this.ctx.currentTime, 0.05, 0.06);
   }
 
   ui(name: 'button' | 'start_job' | 'popup' | 'purchase' | 'invalid' | 'star') {
-    this.play(name, 0.7);
+    this.play(name, 0.35);
+  }
+
+  // Camera glide: a soft air swish, a band of noise sweeping up then down, under everything.
+  whoosh(ms: number) {
+    if (!this.ctx || !this.noise || this.ctx.state !== 'running') return;
+    const ctx = this.ctx;
+    const t = ctx.currentTime;
+    const d = ms / 1000;
+    const src = ctx.createBufferSource();
+    src.buffer = this.noise;
+    const bp = new BiquadFilterNode(ctx, { type: 'bandpass', Q: 1.2, frequency: 300 });
+    bp.frequency.setValueAtTime(300, t);
+    bp.frequency.exponentialRampToValueAtTime(1100, t + d * 0.45);
+    bp.frequency.exponentialRampToValueAtTime(350, t + d);
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0, t);
+    g.gain.linearRampToValueAtTime(0.05, t + d * 0.45);
+    g.gain.linearRampToValueAtTime(0, t + d);
+    src.connect(bp).connect(g).connect(this.master!);
+    src.start(t, Math.random());
+    src.stop(t + d + 0.05);
   }
 
   // Resolves once samples are decoded (or failed); used by tests.
