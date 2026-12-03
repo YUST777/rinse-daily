@@ -64,9 +64,13 @@ export class Sfx {
   private setup() {
     const ctx = new AudioContext();
     this.ctx = ctx;
+    // Master bus: a gentle glue compressor (spray + hit + accents stacking can't jump out),
+    // then a fast brick-wall limiter so nothing ever clips on phone speakers.
     this.master = ctx.createGain();
-    this.master.gain.value = 0.55; // quieter overall: phones play this at full volume
-    this.master.connect(ctx.destination);
+    this.master.gain.value = 0.75;
+    const glue = new DynamicsCompressorNode(ctx, { threshold: -24, knee: 12, ratio: 3, attack: 0.01, release: 0.25 });
+    const wall = new DynamicsCompressorNode(ctx, { threshold: -3, knee: 0, ratio: 20, attack: 0.001, release: 0.08 });
+    this.master.connect(glue).connect(wall).connect(ctx.destination);
     // Fallback hiss.
     const len = ctx.sampleRate * 2;
     const buf = ctx.createBuffer(1, len, ctx.sampleRate);

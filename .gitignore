@@ -11,3 +11,4 @@ vendor/**/*.zip
 vendor/kenney_suburban/Models/FBX format
 vendor/kenney_suburban/Models/OBJ format
 vendor/kenney_suburban/Previews
+sfx_master
