@@ -27,7 +27,7 @@ const NOTES = [523.3, 587.3, 659.3, 784, 880, 1046.5, 1174.7, 1318.5];
 
 type Voice = { gain: GainNode; filter: BiquadFilterNode };
 
-const MUSIC_VOL = 0.3; // about -10 dB under the effects
+const MUSIC_VOL = 0.18; // well under the effects
 
 export class Sfx {
   private ctx: AudioContext | null = null;
@@ -65,7 +65,7 @@ export class Sfx {
     const ctx = new AudioContext();
     this.ctx = ctx;
     this.master = ctx.createGain();
-    this.master.gain.value = 0.9;
+    this.master.gain.value = 0.55; // quieter overall: phones play this at full volume
     this.master.connect(ctx.destination);
     // Fallback hiss.
     const len = ctx.sampleRate * 2;
@@ -193,12 +193,12 @@ export class Sfx {
     this.musicGain?.gain.setTargetAtTime(on ? MUSIC_VOL * 0.55 : MUSIC_VOL, t, on ? 0.15 : 0.6);
     const nozzle: LoopName = s.tool === 'soap' ? 'soap_loop' : s.tool === 'rinse' ? 'rinse_loop' : 'blast_loop';
     const haveSamples = this.voices.has(nozzle);
-    for (const n of ['blast_loop', 'rinse_loop', 'soap_loop'] as const) this.level(n, on && n === nozzle ? (hitting ? 0.42 : 0.3) : 0, on ? 0.04 : 0.12);
+    for (const n of ['blast_loop', 'rinse_loop', 'soap_loop'] as const) this.level(n, on && n === nozzle ? (hitting ? 0.3 : 0.2) : 0, on ? 0.04 : 0.12);
     // Material layer only while the water lands; the jet on grime is duller,
     // and it brightens as the spot comes clean (you hear it before you see it).
     const mat: LoopName = `hit_${s.material}`;
     for (const n of ['hit_ceramic', 'hit_metal', 'hit_glass', 'hit_rubber', 'hit_plush'] as const) {
-      this.level(n, on && hitting && n === mat && s.tool !== 'soap' ? 0.22 : 0, on ? 0.06 : 0.12);
+      this.level(n, on && hitting && n === mat && s.tool !== 'soap' ? 0.12 : 0, on ? 0.06 : 0.12);
       this.voices.get(n)?.filter.frequency.setTargetAtTime(s.dirty ? 2200 : 6000, t, 0.08);
     }
     // Keep the spray's top end soft: a bright hiss gets tiring fast.
@@ -208,14 +208,13 @@ export class Sfx {
     if (blasting && s.dirty) {
       this.crackleIn -= dt;
       if (this.crackleIn <= 0) {
-        this.crackleIn = 0.28 + Math.random() * 0.35;
-        this.play('grime_crackle', 0.3);
+        this.crackleIn = 0.7 + Math.random() * 0.8; // an accent, not a carpet
+        this.play('grime_crackle', 0.14);
       }
     }
-    if (blasting && this.wasDirty && !s.dirty && t - this.squeakAt > 0.6) {
+    if (blasting && this.wasDirty && !s.dirty && t - this.squeakAt > 1.2) {
       this.squeakAt = t;
-      this.play('clean_squeak', 0.3);
-      this.play('chunk_pop', 0.45); // the slab of dirt letting go
+      this.play('chunk_pop', 0.2); // the slab of dirt letting go (one sound, not two)
     }
     this.wasDirty = blasting && s.dirty;
     // Foam accents: bubble pops while soaping, fizz while rinsing suds away.
@@ -223,7 +222,7 @@ export class Sfx {
       this.bubbleIn -= dt;
       if (this.bubbleIn <= 0) {
         this.bubbleIn = 0.22 + Math.random() * 0.35;
-        this.play('bubble', 0.22);
+        this.play('bubble', 0.12);
       }
     }
     if (on && hitting && s.tool === 'rinse') {

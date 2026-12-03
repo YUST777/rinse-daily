@@ -807,7 +807,7 @@ function check() {
     // Every 10% of a part: a soft tick, a step higher each time, like a counter filling.
     w.parts.forEach((_, i) => {
       const step = Math.floor(Math.min(0.999, w.progress(i)) * 10);
-      if (step > (tenths[i] ?? 0) && !w.done[i]) sfx.play('tick', 0.3, Math.pow(2, step / 12), false);
+      if (step > (tenths[i] ?? 0) && !w.done[i]) sfx.play('tick', 0.12, Math.pow(2, step / 12), false);
       tenths[i] = Math.max(tenths[i] ?? 0, step);
     });
     // Job quarters: a little run and a word of encouragement.
