@@ -27,6 +27,9 @@ const NOTES = [523.3, 587.3, 659.3, 784, 880, 1046.5, 1174.7, 1318.5];
 
 type Voice = { gain: GainNode; filter: BiquadFilterNode };
 
+// Master level at 'full' on the sound button; 'low' and 'off' scale it.
+const MASTER = 0.3;
+const LEVELS = [1, 0.35, 0];
 const MUSIC_VOL = 0.28; // a quiet bed: ~-50 dBFS idle, ducked under the spray
 
 export class Sfx {
@@ -51,6 +54,25 @@ export class Sfx {
   // Synth fallback (filtered noise) for when samples are missing.
   private hiss: Voice | null = null;
   private noise: AudioBuffer | null = null;
+  // Sound button: full / low / off, remembered on this device.
+  volume = (() => {
+    try {
+      return Math.min(2, Math.max(0, Number(localStorage.getItem('rinse.vol') ?? 0) | 0));
+    } catch {
+      return 0;
+    }
+  })();
+
+  cycleVolume() {
+    this.volume = (this.volume + 1) % LEVELS.length;
+    try {
+      localStorage.setItem('rinse.vol', String(this.volume));
+    } catch {
+      // not remembered, still applied
+    }
+    if (this.ctx && this.master) this.master.gain.setTargetAtTime(MASTER * LEVELS[this.volume]!, this.ctx.currentTime, 0.05);
+    return this.volume;
+  }
   // Background track: streamed, not decoded (2 min of PCM would be ~40 MB).
   private music: HTMLAudioElement | null = null;
   private musicGain: GainNode | null = null;
@@ -65,13 +87,12 @@ export class Sfx {
   private setup() {
     const ctx = new AudioContext();
     this.ctx = ctx;
-    // Master bus: a gentle glue compressor (spray + hit + accents stacking can't jump out),
-    // then a fast brick-wall limiter so nothing ever clips on phone speakers.
+    // Master bus: plain gain to the speakers. No DynamicsCompressorNode: Web Audio adds
+    // automatic makeup gain, which made everything louder. Files are peak-limited at -1 dBFS
+    // (tools/master_sfx.py) and MASTER leaves headroom for stacking.
     this.master = ctx.createGain();
-    this.master.gain.value = 0.55; // measured: spray ~-31 dBFS RMS, events peak ~-10 (Dec 2026)
-    const glue = new DynamicsCompressorNode(ctx, { threshold: -24, knee: 12, ratio: 3, attack: 0.01, release: 0.25 });
-    const wall = new DynamicsCompressorNode(ctx, { threshold: -3, knee: 0, ratio: 20, attack: 0.001, release: 0.08 });
-    this.master.connect(glue).connect(wall).connect(ctx.destination);
+    this.master.gain.value = MASTER * LEVELS[this.volume]!;
+    this.master.connect(ctx.destination);
     // Fallback hiss.
     const len = ctx.sampleRate * 2;
     const buf = ctx.createBuffer(1, len, ctx.sampleRate);

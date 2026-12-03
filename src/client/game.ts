@@ -218,6 +218,18 @@ const PROP_PUSH = 0.8; // N per unit of tool rate
 const sfx = new Sfx();
 // Audio may only start after a gesture: any tap on the page (buttons included) unlocks it.
 document.addEventListener('pointerdown', () => sfx.unlock(), { capture: true });
+// Sound button (always on screen): full -> low -> off.
+const volBtn = document.getElementById('vol')!;
+const showVol = (l: number) => {
+  volBtn.dataset.level = String(l);
+  volBtn.setAttribute('aria-label', `Sound: ${['full', 'low', 'off'][l]} (tap to change)`);
+};
+showVol(sfx.volume);
+volBtn.addEventListener('click', (e) => {
+  e.stopPropagation();
+  showVol(sfx.cycleVolume());
+  sfx.click();
+});
 // Every sheet / HUD button gets a soft press (the walk pad has its own body sounds).
 document.addEventListener('click', (e) => (e.target as HTMLElement).closest('.btn:not(.walk-btn):not(#rotate)') && sfx.ui('button'), { capture: true });
 
