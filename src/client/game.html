@@ -74,9 +74,9 @@
     <section class="sheet intro is-hidden" id="intro">
       <div class="brand"><svg viewBox="0 0 24 24"><path d="M12 2c3.5 5 7 9 7 12.5a7 7 0 0 1-14 0C5 11 8.5 7 12 2z" /></svg>RINSE</div>
       <h1 id="intro-day">Shift</h1>
-      <p class="sheet-sub">Same car for everyone. One tank: 60 seconds of water. Clean as much as you can.</p>
+      <p class="sheet-sub">Today's jobs</p>
       <ol class="jobs" id="intro-jobs"></ol>
-      <button class="btn btn-main is-hidden" id="intro-go">Start the tank</button>
+      <button class="btn btn-main is-hidden" id="intro-go">Start shift</button>
     </section>
 
     <!-- Between rounds -->
@@ -109,24 +109,18 @@
     <!-- End of shift: stats and the gear shop -->
     <section class="sheet is-hidden" id="result">
       <div class="brand"><svg viewBox="0 0 24 24"><path d="M12 2c3.5 5 7 9 7 12.5a7 7 0 0 1-14 0C5 11 8.5 7 12 2z" /></svg>RINSE</div>
-      <h2>Today's wash</h2>
+      <h2>Shift done</h2>
       <dl class="stats">
-        <div><dt>Clean</dt><dd id="res-time"></dd></div>
-        <div><dt>Water</dt><dd id="res-water"></dd></div>
+        <div><dt>Time</dt><dd id="res-time"></dd></div>
         <div><dt>Today</dt><dd id="res-rank"></dd></div>
         <div><dt>Streak</dt><dd id="res-streak"></dd></div>
         <div><dt>Earned</dt><dd><i class="coin"></i><span id="res-earned"></span></dd></div>
       </dl>
-      <p class="sheet-sub" id="res-cars"></p>
-      <div id="res-board" class="is-hidden">
-        <h3>Today's top 10</h3>
-        <ol class="jobs" id="res-top"></ol>
-      </div>
-      <!-- Gear shop, overtime and garden: parked for the daily race (upgrades would skew the board) -->
-      <div class="shop is-hidden" id="shop"></div>
+      <h3>Gear shop</h3>
+      <div class="shop" id="shop"></div>
       <p class="sheet-sub" id="res-note"></p>
-      <button class="btn btn-main is-hidden" id="ot-go">Keep working (Overtime)</button>
-      <button class="btn btn-ghost is-hidden" id="garden-go">Your garden</button>
+      <button class="btn btn-main" id="ot-go">Keep working (Overtime)</button>
+      <button class="btn btn-ghost" id="garden-go">Your garden</button>
     </section>
 
     <div class="loading" id="loading">

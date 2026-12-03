@@ -8,16 +8,16 @@ $('start').addEventListener('click', (e) => requestExpandedMode(e, 'game'));
 
 function render(date: string, d: InitResponse | null) {
   const shift = shiftFor(date);
-  $('day').textContent = `Day #${shift.day}`;
+  $('day').textContent = `Shift #${shift.day}`;
   $('date').textContent = new Date(date + 'T12:00:00Z').toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' });
   $('jobs').innerHTML = shift.rounds.map((r, i) => `<li><span>${i + 1}</span>${r.title}</li>`).join('');
   if (!d) return;
   $('stats').textContent = d.result
-    ? `You cleaned ${d.result.pct}% · #${d.result.rank} of ${d.finishers}`
+    ? `Done in ${Math.floor(d.result.seconds / 60)}:${String(Math.floor(d.result.seconds % 60)).padStart(2, '0')} · #${d.result.rank} of ${d.finishers}`
     : d.finishers
-      ? `${d.finishers} washer${d.finishers === 1 ? '' : 's'} played today${d.streak ? ` · your streak ${d.streak}` : ''}`
-      : 'One tank of water. Be the first today';
-  $('start').textContent = d.result ? 'See the board' : 'Start the tank';
+      ? `${d.finishers} washer${d.finishers === 1 ? '' : 's'} finished today${d.streak ? ` · your streak ${d.streak}` : ''}`
+      : 'Be the first to finish today';
+  $('start').textContent = d.result ? 'See your shift' : 'Start shift';
 }
 
 render(dayKey(), null);

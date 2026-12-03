@@ -1,25 +1,20 @@
-/* Rinse theme: cozy-game UI. Cream paper panels with a warm brown outline, brown
-   type, aqua water, butter yellow for anything you press and for coins. */
+/* Rinse theme: night-shift ink panels, foam white type, aqua water,
+   hi-vis yellow for anything you press. */
 :root {
-  --ink: #4a2f1a; /* dark brown: type on yellow and aqua */
-  --panel: rgba(255, 246, 229, 0.95);
-  --panel-solid: #fff6e5;
-  --line: #6b4a2f;
-  --foam: #5a3b22; /* body text */
-  --mute: #9a7a5c;
-  --aqua: #3cc8ea;
-  --aqua-deep: #1f9fc4;
-  --hivis: #ffd166;
-  --hivis-deep: #d9a530;
-  --coral: #ff8a6b;
-  --peach: #ffe1cf;
-  --leaf: #46b86c;
-  --mint: #bfead8;
+  --ink: #0a1520;
+  --panel: rgba(10, 21, 32, 0.82);
+  --panel-solid: #0f1e2d;
+  --line: rgba(255, 255, 255, 0.09);
+  --foam: #f2f9ff;
+  --mute: #8ea3b7;
+  --aqua: #39d5ff;
+  --hivis: #ffcf33;
+  --coral: #ff5a4e;
+  --leaf: #4fd67a;
   --coin: #ffc93c;
-  --track: #eadcc3;
-  --r: 18px;
+  --r: 14px;
   --gap: 12px;
-  --font: 'Fredoka', ui-rounded, 'SF Pro Rounded', 'Nunito', 'Varela Round', 'Segoe UI', system-ui, sans-serif;
+  --font: ui-rounded, 'SF Pro Rounded', 'Nunito', 'Segoe UI', system-ui, sans-serif;
 }
 
 * {
@@ -814,109 +809,3 @@ body.car-round #ctl-mode { display: inline-flex; }
 .seed-btn i { width: 22px; height: 22px; }
 #seed-cancel { width: 100%; justify-content: center; }
 #seed-pick { z-index: 20; }
-
-/* ================================================================ cozy theme components */
-html, body { background: #f3e6cc; }
-.loading { background: #f3e6cc; color: var(--foam); }
-
-/* Paper panels: solid cream, 2px brown outline, soft drop. */
-.round, .wallet, .meter, .parts, .hint, .toast, .replay, .sheet, .btn-ghost, .seed-chip, .walk-btn, .stages li {
-  backdrop-filter: none;
-  -webkit-backdrop-filter: none;
-}
-.round, .wallet, .parts, .hint, .toast, .replay, .sheet, .btn-ghost, .seed-chip, .walk-btn {
-  background: var(--panel);
-  border: 2px solid var(--line);
-  box-shadow: 0 3px 0 rgba(107, 74, 47, 0.28), 0 8px 18px rgba(74, 47, 26, 0.12);
-}
-.sheet { border-radius: 24px; box-shadow: 0 5px 0 rgba(107, 74, 47, 0.3), 0 20px 50px rgba(74, 47, 26, 0.25); }
-.sheet h1, .sheet h2, .sheet h3 { color: var(--foam); }
-
-/* Job chip: number badge + title */
-.round { padding: 5px 16px 5px 5px; font-size: 16px; }
-.round-num { border: 2px solid var(--line); background: var(--hivis); color: var(--ink); }
-
-/* Coins and timer as one cream pill; coin text stays readable brown. */
-.wallet { gap: 14px; padding: 6px 16px; }
-.coins, .job-pay, .pay, .up-cost { color: var(--foam); }
-.timer { color: var(--foam); }
-.coin { box-shadow: inset 0 0 0 1.5px #a8740a, 0 1px 0 rgba(74, 47, 26, 0.3); }
-
-/* Stage tabs: three separate pills; the current one is filled water-blue. */
-.stages { background: none; border: 0; box-shadow: none; padding: 0; gap: 6px; }
-.stages li {
-  padding: 6px 12px; font-size: 13px; color: var(--foam);
-  background: var(--panel); border: 2px solid var(--line); box-shadow: 0 2px 0 rgba(107, 74, 47, 0.28);
-}
-.stages li.is-done { color: var(--leaf); }
-.stages li.is-now { background: var(--aqua); color: var(--ink); box-shadow: 0 2px 0 var(--aqua-deep); }
-
-/* Progress ring: aqua water filling a light track round a cream face. */
-.meter {
-  width: 96px; height: 96px;
-  background:
-    radial-gradient(closest-side, var(--panel-solid) 76%, transparent 78%),
-    conic-gradient(var(--aqua) calc(var(--p) * 360deg), var(--track) 0);
-  border: 2px solid var(--line);
-  box-shadow: 0 3px 0 rgba(107, 74, 47, 0.28);
-}
-.meter b { color: var(--foam); font-size: 26px; }
-.meter small, .meter-label { color: var(--foam); }
-
-/* Parts card: name and %, a green bar underneath. */
-.parts { padding: 8px; gap: 2px; width: 176px; }
-.part { flex-wrap: wrap; padding: 6px 8px 12px; color: var(--foam); }
-.part::before { inset: auto 8px 5px 8px; height: 5px; border-radius: 3px; background: var(--leaf); transform-origin: left; }
-.part::after { content: ''; position: absolute; inset: auto 8px 5px 8px; height: 5px; border-radius: 3px; background: var(--track); z-index: -1; }
-.part { isolation: isolate; }
-.part-pct { color: var(--foam); }
-.part.is-active { background: var(--mint); box-shadow: inset 0 0 0 2px var(--leaf); }
-.part.is-done, .part.is-done .part-pct { color: var(--leaf); }
-.part.is-done .part-pct::after { content: ' \2713'; }
-
-/* Hint: cream pill with a little glowing bulb. */
-.hint { color: var(--foam); padding: 9px 18px 9px 14px; display: inline-flex; align-items: center; gap: 8px; }
-.hint::before {
-  content: ''; width: 12px; height: 12px; border-radius: 50%; flex: none;
-  background: radial-gradient(circle at 40% 35%, #fff6c2, var(--hivis) 60%);
-  box-shadow: 0 0 0 2px var(--line), 0 0 10px rgba(255, 209, 102, 0.9);
-}
-.hint:empty { display: none; }
-
-/* Toast: peach ribbon with brown type. */
-.toast { background: var(--peach); color: var(--foam); border-color: var(--line); }
-
-/* Stars: butter yellow with a brown outline; empty ones are cream. */
-.stars svg { fill: #fff3dc; stroke: var(--line); stroke-width: 1.6; width: 22px; height: 22px; }
-.stars svg.on { fill: var(--hivis); }
-
-/* Buttons: chunky with a pressed edge. */
-.btn { border-radius: 16px; font-weight: 800; }
-.btn-main { background: var(--hivis); color: var(--ink); border: 2px solid var(--line); box-shadow: 0 4px 0 var(--hivis-deep); }
-.btn-main:active { box-shadow: 0 1px 0 var(--hivis-deep); }
-.btn-ghost { color: var(--foam); font-weight: 800; }
-
-/* Lists and stats on the cards */
-.jobs li, .stats div, .upgrade { background: #fffaf0; border: 2px solid var(--track); }
-.jobs li.is-now { background: var(--mint); box-shadow: inset 0 0 0 2px var(--leaf); }
-.stats dt { color: var(--mute); }
-.up-pips i { background: var(--track); }
-.up-pips i.on { background: var(--leaf); }
-.upgrade:not(:disabled):hover { border-color: var(--hivis-deep); }
-.replay-bar { background: var(--track); }
-.brand, .brand svg { color: var(--aqua-deep); fill: var(--aqua-deep); }
-
-/* Touch controls: cream joystick and buttons, a big water-blue Spray. */
-.walk-btn { color: var(--foam); font-weight: 800; border-radius: 50%; width: 64px; height: 64px; min-width: 0; padding: 0; }
-.walk-btn.is-on { background: var(--mint); outline: none; }
-.walk-fire { width: 96px; height: 96px; background: var(--aqua); color: var(--ink); font-size: 20px; box-shadow: 0 4px 0 var(--aqua-deep), 0 10px 22px rgba(31, 159, 196, 0.35); }
-body.walk-touch .joy { border: 2px solid var(--line); background: rgba(255, 246, 229, 0.75); }
-.joy i { background: #fffaf0; border: 2px solid var(--line); box-shadow: 0 3px 0 rgba(107, 74, 47, 0.3); }
-
-/* Reticle: corner brackets read better over both dirt and sky with a brown halo. */
-#reticle { filter: drop-shadow(0 0 1.5px rgba(74, 47, 26, 0.9)); }
-
-/* Daily tank: the water readout turns coral for the last 10 seconds. */
-.timer.is-low { color: var(--coral); animation: tank-low 0.6s ease-in-out infinite alternate; }
-@keyframes tank-low { to { transform: scale(1.12); } }
-#res-board h3 { margin: 10px 0 6px; }
