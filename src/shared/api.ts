@@ -3,6 +3,8 @@ import type { Garden, GardenAction, SeedKind } from './garden';
 
 export type Levels = Record<UpgradeKind, number>;
 
+export type Top = { user: string; seconds: number };
+
 export type Result = {
   seconds: number; // whole shift
   rank: number; // 1-based, by time, among today's finishers
@@ -21,11 +23,16 @@ export type InitResponse = {
   coins: number;
   levels: Levels;
   result: Result | null; // set once this user has finished this post's shift
+  top: Top[]; // this post's fastest ten
+  shared: boolean; // already posted a time card today
   garden: Garden;
 };
 
 export type FinishRequest = { date: string; seconds: number };
-export type FinishResponse = { type: 'finish'; result: Result; coins: number; seed: SeedKind | null };
+export type FinishResponse = { type: 'finish'; result: Result; coins: number; seed: SeedKind | null; top: Top[] };
+
+// Time card: the player's result posted as their own comment on the post (once a day).
+export type ShareResponse = { type: 'share'; ok: boolean };
 
 // Overtime: extra jobs after the daily shift, paid per job up to a daily cap.
 export type OvertimeRequest = { model: string; seconds: number };

@@ -1,4 +1,4 @@
-/* Feed card: same Rinse theme as the game, no images to download. */
+/* Feed card: same Rinse theme as the game; three small webp thumbnails (~5 KB). */
 * {
   box-sizing: border-box;
   margin: 0;
@@ -57,34 +57,101 @@ h1 {
 .jobs {
   list-style: none;
   width: 100%;
-  display: flex;
-  flex-direction: column;
-  gap: 5px;
-  margin: 10px 0 4px;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  margin: 12px 0 6px;
 }
 
 .jobs li {
   display: flex;
+  flex-direction: column;
   align-items: center;
-  gap: 10px;
-  padding: 8px 12px;
-  border-radius: 12px;
-  background: rgba(255, 255, 255, 0.06);
-  border: 1px solid rgba(255, 255, 255, 0.08);
+  gap: 6px;
   font-weight: 800;
-  text-align: left;
+  font-size: 13px;
+  line-height: 1.15;
 }
 
-.jobs span {
-  width: 22px;
-  height: 22px;
-  border-radius: 50%;
-  display: grid;
-  place-items: center;
-  background: #ffcf33;
-  color: #0a1520;
-  font-size: 12px;
-  font-weight: 900;
+/* Today's job, dirty; a water jet sweeps across and leaves it spotless, then it resets.
+   The three tiles take turns (--i staggers them), so the card is always washing something. */
+.thumb {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 1;
+  border-radius: 14px;
+  overflow: hidden;
+  background: #1b2430;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  animation: bob 3.2s ease-in-out infinite;
+  animation-delay: calc(var(--i) * -0.9s);
+}
+.thumb img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.thumb .clean {
+  clip-path: inset(0 100% 0 0);
+  animation: reveal 4.5s infinite;
+  animation-delay: calc(var(--i) * 1.5s);
+}
+.thumb .jet {
+  position: absolute;
+  top: -10%;
+  bottom: -10%;
+  left: 0;
+  width: 6px;
+  margin-left: -3px;
+  background: linear-gradient(180deg, transparent, rgba(190, 240, 255, 0.95) 20%, #fff 50%, rgba(190, 240, 255, 0.95) 80%, transparent);
+  box-shadow: 0 0 12px 3px rgba(120, 220, 255, 0.7);
+  opacity: 0;
+  animation: jet 4.5s infinite;
+  animation-delay: calc(var(--i) * 1.5s);
+}
+.thumb .shine {
+  position: absolute;
+  right: 14%;
+  top: 16%;
+  width: 18px;
+  height: 18px;
+  background: radial-gradient(circle, #fff 0 12%, transparent 14%), linear-gradient(#fff, #fff) center / 2px 100% no-repeat, linear-gradient(#fff, #fff) center / 100% 2px no-repeat;
+  filter: drop-shadow(0 0 4px #fff);
+  opacity: 0;
+  transform: scale(0.2);
+  animation: shine 4.5s infinite;
+  animation-delay: calc(var(--i) * 1.5s);
+}
+@keyframes reveal {
+  0%, 6% { clip-path: inset(0 100% 0 0); }
+  40%, 88% { clip-path: inset(0 0 0 0); }
+  100% { clip-path: inset(0 0 0 100%); }
+}
+@keyframes jet {
+  0%, 5% { left: 0; opacity: 0; }
+  8% { opacity: 1; }
+  38% { left: 100%; opacity: 1; }
+  41%, 100% { left: 100%; opacity: 0; }
+}
+@keyframes shine {
+  0%, 40% { opacity: 0; transform: scale(0.2) rotate(0deg); }
+  46% { opacity: 1; transform: scale(1.1) rotate(45deg); }
+  56%, 100% { opacity: 0; transform: scale(0.4) rotate(90deg); }
+}
+@keyframes bob {
+  50% { transform: translateY(-3px); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .thumb, .thumb .clean, .thumb .jet, .thumb .shine { animation: none; }
+  .thumb .clean { clip-path: inset(0 0 0 50%); }
+}
+
+.best {
+  color: #ffcf33;
+  font-size: 13px;
+  font-weight: 800;
+  min-height: 1em;
 }
 
 .stats {

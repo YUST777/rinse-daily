@@ -825,3 +825,8 @@ body.car-round #ctl-mode { display: inline-flex; }
 .vol-btn[data-level='1'] .w2 { display: none; }
 .vol-btn[data-level='2'] .w1, .vol-btn[data-level='2'] .w2 { display: none; }
 .vol-btn[data-level='2'] .x { display: inline; }
+
+/* Result: today's fastest list (reuses the job rows), your row highlighted. */
+.board h3 { margin: 10px 0 6px; }
+.board .jobs { max-height: 34vh; overflow-y: auto; }
+#share { margin-top: 10px; }

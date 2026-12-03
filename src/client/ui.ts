@@ -1,5 +1,5 @@
 // Every DOM touch for the game screen lives here, so game.ts stays about the game.
-import type { Result } from '../shared/api';
+import type { Result, Top } from '../shared/api';
 import type { UpgradeKind } from '../shared/daily';
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -188,6 +188,16 @@ export const ui = {
         { once: true }
       )
     );
+  },
+
+  // Today's fastest ten, you highlighted; and the Share button (hidden once shared / offline).
+  board(top: Top[], me: string | null, canShare: boolean) {
+    const esc = (t: string) => t.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
+    $('res-top').innerHTML = top
+      .map((t, i) => `<li class="${t.user === me ? 'is-now' : ''}"><span class="job-num">${i + 1}</span><span class="job-title">${esc(t.user)}</span><span class="job-pay">${fmt(t.seconds)}</span></li>`)
+      .join('');
+    show($('res-board'), top.length > 0);
+    show($('share'), canShare);
   },
 
   result(r: Result, today: boolean, shop: () => ShopRow[], buy: (k: UpgradeKind) => Promise<void>) {

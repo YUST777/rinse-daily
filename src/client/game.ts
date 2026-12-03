@@ -16,6 +16,7 @@ import { acceleratedRaycast, computeBoundsTree } from 'three-mesh-bvh';
 import { UPGRADES, dayKey, overtimeRound, shiftFor, type Round, type Shift, type UpgradeKind } from '../shared/daily';
 import { applyGarden, newGarden, readGarden, RIPE, seedDrop, SEEDS, type Garden, type SeedKind } from '../shared/garden';
 import type { GardenRequest, GardenResponse } from '../shared/api';
+import type { ShareResponse } from '../shared/api';
 import type { FinishRequest, FinishResponse, InitResponse, Levels, OvertimeRequest, OvertimeResponse, Result, UpgradeResponse } from '../shared/api';
 import { ADR_SECONDS, SOAP_COUNT, SOAP_STICK, TAU, Washable, type Tool } from './wash';
 import { Spray } from './spray';
@@ -72,7 +73,7 @@ async function loadInit(): Promise<InitResponse> {
   } catch {
     online = false; // plain static preview: no Devvit server
     const w = localWallet();
-    return { type: 'init', date: dayKey(), today: true, username: null, streak: 0, finishers: 0, coins: w.coins, levels: w.levels, result: null, garden: localGarden() };
+    return { type: 'init', date: dayKey(), today: true, username: null, streak: 0, finishers: 0, coins: w.coins, levels: w.levels, result: null, garden: localGarden(), top: [], shared: false };
   }
 }
 
@@ -959,6 +960,7 @@ async function finishShift() {
   let result: Result;
   if (res) {
     result = res.result;
+    init.top = res.top;
     wallet.coins = res.coins;
     if (res.seed) gotSeed(res.seed);
   } else {
@@ -979,6 +981,7 @@ async function finishShift() {
 function showResult(r: Result) {
   lastResult = r;
   ui.result(r, init.today, shopItems, buy);
+  ui.board(init.top, init.username, online && init.today && !!init.username && !init.shared);
 }
 
 // ---- Garden (shared/garden.ts rules, gardenbed.ts scene): from the results screen you
@@ -1127,6 +1130,21 @@ let overtime = 0; // overtime jobs started this session
 let otStartSeconds = 0;
 let nextOt: Round | null = null;
 let lastResult: Result | null = null;
+// Share: posts your time card as your own comment on the post (server builds the text).
+document.getElementById('share')!.addEventListener('click', async (e) => {
+  const b = e.currentTarget as HTMLButtonElement;
+  b.disabled = true;
+  const res = await post<ShareResponse>('/api/share', {});
+  if (res?.ok) {
+    init.shared = true;
+    b.textContent = 'Shared in the comments';
+    ui.toast('Time card posted! Scroll down to the comments');
+    sfx.coin();
+  } else {
+    b.disabled = false;
+    ui.toast('Couldn’t post it. Try again.');
+  }
+});
 let mudTexture: THREE.Texture;
 const otSeed = () => (Math.random() * 2 ** 31) | 0;
 
@@ -1784,6 +1802,47 @@ if (location.search.includes('debug')) {
       check();
     },
     rinseJobs: () => jobs,
+    // Splash thumbnails (tools/thumbs.py): one model, dirty then spotless, 3/4 view on the
+    // card colour. Rendered through the real wash shader on the main canvas (the masks live
+    // in this GL context), cropped from its corner.
+    rinseThumb: async (model: string, paint: number, size = 480) => {
+      const c = new THREE.Color(paint);
+      const job = await loadJob({ kind: model.startsWith('car_') ? 'car' : 'dish', model, title: '', paint: [c.r, c.g, c.b], seed: 11, grime: [0.95, 0.75, 0.55], coins: 0 }, new THREE.Vector3(), mudTexture);
+      const m = job.wash.mesh;
+      const ts = new THREE.Scene();
+      ts.background = new THREE.Color(0x1b2430);
+      ts.environment = scene.environment;
+      const key = new THREE.DirectionalLight(0xfff1dc, 2.6);
+      key.position.set(3, 5, 4);
+      ts.add(new THREE.HemisphereLight(0xcfe6ff, 0x3a3226, 0.8), key, m);
+      const sphere = new THREE.Box3().setFromObject(m).getBoundingSphere(new THREE.Sphere());
+      const cam = new THREE.PerspectiveCamera(30, 1, 0.01, 100);
+      const car = model.startsWith('car_');
+      // Cars (length along X, nose at -X): front three-quarter, framed on the body (the bounding sphere wastes the frame on a long car).
+      cam.position.copy(sphere.center).addScaledVector(new THREE.Vector3(car ? -1 : 0.8, car ? 0.45 : 0.55, car ? 0.75 : 1).normalize(), (sphere.radius / Math.sin((15 * Math.PI) / 180)) * (car ? 0.8 : 1.05));
+      cam.lookAt(sphere.center);
+      const shot = () => {
+        job.wash.present();
+        const pr = renderer.getPixelRatio();
+        renderer.setPixelRatio(1);
+        renderer.setScissorTest(true);
+        renderer.setScissor(0, 0, size, size);
+        renderer.setViewport(0, 0, size, size);
+        renderer.render(ts, cam);
+        const out = document.createElement('canvas');
+        out.width = out.height = size;
+        out.getContext('2d')!.drawImage(canvas, 0, canvas.height - size, size, size, 0, 0, size, size);
+        renderer.setScissorTest(false);
+        renderer.setPixelRatio(pr);
+        resize();
+        return out.toDataURL('image/png');
+      };
+      const dirty = shot();
+      job.wash.parts.forEach((_, i) => job.wash.snap(i));
+      const clean = shot();
+      ts.remove(m);
+      return [dirty, clean];
+    },
     rinseInfo: () => ({ ...renderer.info.render, passes: composer.passes.filter((x) => x.enabled).length, dpr }),
     // Cleanability QA (study doc 22): jets from many reachable angles sweep the
     // whole job; any part left under 100% has dirt a player can't reach.

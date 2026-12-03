@@ -1,6 +1,6 @@
 import { Hono } from 'hono';
 import { context, redis, reddit } from '@devvit/web/server';
-import type { FinishRequest, FinishResponse, GardenRequest, GardenResponse, InitResponse, Levels, OvertimeRequest, OvertimeResponse, Result, UpgradeRequest, UpgradeResponse } from '../../shared/api';
+import type { FinishRequest, FinishResponse, ShareResponse, Top, GardenRequest, GardenResponse, InitResponse, Levels, OvertimeRequest, OvertimeResponse, Result, UpgradeRequest, UpgradeResponse } from '../../shared/api';
 import { applyGarden, readGarden, seedDrop, type SeedKind } from '../../shared/garden';
 import { OVERTIME_CAP, OVERTIME_MODELS, UPGRADES, dayKey, overtimePay, shiftFor } from '../../shared/daily';
 import { postDate } from '../core/post';
@@ -22,6 +22,32 @@ async function giveSeed(user: string): Promise<SeedKind> {
   return seed;
 }
 
+const sharedKey = (date: string, user: string) => `day:${date}:shared:${user}`;
+const boardKey = (postId: string) => `post:${postId}:board`; // id of the app's pinned leaderboard comment
+const clock = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
+
+async function topTen(date: string): Promise<Top[]> {
+  const rows = await redis.zRange(timesKey(date), 0, 9, { by: 'rank' });
+  return rows.map((r) => ({ user: r.member, seconds: r.score }));
+}
+
+// The app's own comment on the post: today's top ten, pinned, rewritten on every finish.
+// Names are plain text (no u/ prefix) so edits never ping anyone.
+async function updateBoard(postId: string, date: string) {
+  const [top, n] = await Promise.all([topTen(date), redis.zCard(timesKey(date))]);
+  const rows = top.map((t, i) => `| ${i + 1} | ${t.user} | ${clock(t.seconds)} |`).join('\n');
+  const text = `**Today's fastest washers: Rinse #${shiftFor(date).day}**\n\n| # | Washer | Time |\n|--:|:--|--:|\n${rows}\n\n*${n} washer${n === 1 ? '' : 's'} clocked out today. Play the post, then share your time card in the comments.*`;
+  const id = await redis.get(boardKey(postId));
+  if (id) {
+    const comment = await reddit.getCommentById(id as `t1_${string}`);
+    await comment.edit({ text });
+    return;
+  }
+  const comment = await reddit.submitComment({ id: postId as `t3_${string}`, text, runAs: 'APP' });
+  await redis.set(boardKey(postId), comment.id);
+  await comment.distinguish(true).catch(() => {}); // pinning needs mod rights; the board still works unpinned
+}
+
 const yesterday = (date: string) => dayKey(Date.parse(date + 'T00:00:00Z') - 86400000);
 
 async function profile(user: string, today: string) {
@@ -36,11 +62,13 @@ api.get('/init', async (c) => {
   if (!postId) return c.json<ErrorResponse>({ status: 'error', message: 'postId missing' }, 400);
   const [date, username] = await Promise.all([postDate(postId), reddit.getCurrentUsername()]);
   const today = dayKey();
-  const [finishers, saved, me, garden] = await Promise.all([
+  const [finishers, saved, me, garden, top, shared] = await Promise.all([
     redis.zCard(timesKey(date)),
     username ? redis.get(resultKey(date, username)) : Promise.resolve(undefined),
     username ? profile(username, today) : Promise.resolve(null),
     username ? redis.get(gardenKey(username)) : Promise.resolve(undefined),
+    topTen(date),
+    username ? redis.get(sharedKey(date, username)) : Promise.resolve(undefined),
   ]);
   let result: Result | null = null;
   if (saved && username) {
@@ -59,6 +87,8 @@ api.get('/init', async (c) => {
     levels: me?.levels ?? { pressure: 0, nozzle: 0 },
     result,
     garden: readGarden(garden),
+    top,
+    shared: !!shared,
   });
 });
 
@@ -91,12 +121,38 @@ api.post('/finish', async (c) => {
   }
   const saved = JSON.parse(existing ?? JSON.stringify({ seconds, earned })) as { seconds: number; earned: number };
   const [rank, finishers, after] = await Promise.all([redis.zRank(key, username), redis.zCard(key), profile(username, today)]);
+  const { postId } = context;
+  if (!existing && postId) await updateBoard(postId, today).catch((e: unknown) => console.error('board', e)); // never blocks the result
   return c.json<FinishResponse>({
     type: 'finish',
     coins,
     seed,
     result: { ...saved, rank: (rank ?? 0) + 1, finishers, streak: after.streak },
+    top: await topTen(today),
   });
+});
+
+// Time card: the player's result as their own comment, only when they press Share, once a day.
+api.post('/share', async (c) => {
+  const { postId } = context;
+  const username = await reddit.getCurrentUsername();
+  if (!username || !postId) return c.json<ErrorResponse>({ status: 'error', message: 'log in to share' }, 401);
+  const date = await postDate(postId);
+  const saved = await redis.get(resultKey(date, username));
+  if (!saved) return c.json<ErrorResponse>({ status: 'error', message: 'finish the shift first' }, 400);
+  if (await redis.get(sharedKey(date, username))) return c.json<ShareResponse>({ type: 'share', ok: true });
+  const { seconds } = JSON.parse(saved) as { seconds: number };
+  const [rank, n, me] = await Promise.all([redis.zRank(timesKey(date), username), redis.zCard(timesKey(date)), profile(username, dayKey())]);
+  const shift = shiftFor(date);
+  const text = [
+    `🧽 **Rinse #${shift.day}**: clocked out in **${clock(seconds)}**`,
+    `🏆 #${(rank ?? 0) + 1} of ${n} today${me.streak > 1 ? ` · 🔥 ${me.streak}-day streak` : ''}`,
+    shift.rounds.map((r) => `${r.title} ✨`).join(' · '),
+  ].join('\n\n');
+  await reddit.submitComment({ id: postId as `t3_${string}`, text, runAs: 'USER' });
+  await redis.set(sharedKey(date, username), '1');
+  await redis.expire(sharedKey(date, username), 3 * 86400);
+  return c.json<ShareResponse>({ type: 'share', ok: true });
 });
 
 api.post('/overtime', async (c) => {
