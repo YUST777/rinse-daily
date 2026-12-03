@@ -14,7 +14,7 @@ import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { N8AOPass } from 'n8ao';
 import { acceleratedRaycast, computeBoundsTree } from 'three-mesh-bvh';
-import { UPGRADES, dayKey, overtimeRound, shiftFor, type Round, type Shift, type UpgradeKind } from '../shared/daily';
+import { TANK, UPGRADES, dayKey, overtimeRound, shiftFor, type Round, type Shift, type UpgradeKind } from '../shared/daily';
 import { applyGarden, newGarden, readGarden, RIPE, seedDrop, SEEDS, type Garden, type SeedKind } from '../shared/garden';
 import type { GardenRequest, GardenResponse } from '../shared/api';
 import type { FinishRequest, FinishResponse, InitResponse, Levels, OvertimeRequest, OvertimeResponse, Result, UpgradeResponse } from '../shared/api';
@@ -453,6 +453,7 @@ function standSpot(j: Job, target: THREE.Vector3, from: THREE.Vector3) {
 let playing = false; // input live and the clock running
 let spraying = false;
 let seconds = 0;
+let water = TANK; // seconds of spraying left in today's tank
 let checkIn = 0;
 let lastBlastT = -1e9;
 let fireStart = 0;
@@ -532,8 +533,9 @@ const job = () => jobs[roundIx]!;
 // stepping back widens it. A car door takes several passes, like the real thing.
 const FAN_TAN = { soap: 0.16, rinse: 0.12, blast: 0.11 }; // blast: ~40 cm blade from 2 m, about half a door
 function tool(dist: number): Tool {
-  const p = UPGRADES.pressure.effect(wallet.levels.pressure);
-  const w = UPGRADES.nozzle.effect(wallet.levels.nozzle);
+  const lv = overtime > 0 ? wallet.levels : { pressure: 0, nozzle: 0 }; // the daily board is gear-free: same jet for everyone
+  const p = UPGRADES.pressure.effect(lv.pressure);
+  const w = UPGRADES.nozzle.effect(lv.nozzle);
   const r = THREE.MathUtils.clamp(dist * FAN_TAN[stage], 0.03, 0.32);
   if (stage === 'soap') return { radius: r, rate: 5 }; // generous: foaming should feel easy
   if (stage === 'rinse') return { radius: r, rate: 2.6 };
@@ -819,7 +821,8 @@ function check() {
       ui.toast(['', 'A quarter clean!', 'Halfway there!', 'Almost spotless!'][q]!);
     }
     const all = w.done.every(Boolean);
-    if (all) {
+    if (all && overtime === 0) void roundDone(); // daily run: spotless ends it, the water left is your bonus
+    else if (all) {
       spraying = false;
       stage = 'rinse'; // stop further blast checks while the camera pulls back
       void unfocus().then(() => setStage('rinse'));
@@ -847,15 +850,18 @@ async function roundDone() {
   const rest = j.round.coins - paidThisJob; // the rest of the job's pay on completion
   wallet.coins += rest;
   ui.coins(wallet.coins, rest);
-  awardStars(1);
-  if (j.round.kind === 'car') j.wash.capture(); // the spotless final frame
-  bling(j);
+  const spotless = j.wash.done.every(Boolean);
+  if (spotless) awardStars(1);
+  else ui.toast('Tank empty!');
+  if (j.round.kind === 'car') j.wash.capture(); // the final frame
+  if (spotless) bling(j);
   controls.autoRotate = true;
   outline.selectedObjects = [];
   job().wash.uniforms.contourMode.value = 0;
   await new Promise((r) => setTimeout(r, SHINE_T * 1000 - 300)); // let the shine play before the card covers it
   if (overtime > 0) return overtimeDone(j);
   const last = roundIx === jobs.length - 1;
+  if (last) return finishShift(); // the result card is the payoff
   sfx.ui('popup');
   await ui.roundCard(j.round.title, j.round.coins, last ? null : jobs[roundIx + 1]!.round.title);
   controls.autoRotate = false;
@@ -869,6 +875,8 @@ async function startRound() {
   focus = -1;
   ui.round(roundIx, jobs.length, j.round.title);
   if (overtime > 0) document.getElementById('round-num')!.textContent = `OT ${overtime}`;
+  else document.getElementById('round-num')!.textContent = `Day ${shift.day}`;
+  document.getElementById('stages')!.classList.toggle('is-hidden', overtime === 0); // the daily run is blast only
   spray.setScale(j.round.kind === 'car' ? 1 : 0.25, j.round.kind === 'car' ? 0 : DISH_SLOTS[0]!.y);
   controls.minDistance = j.dist * 0.3;
   controls.maxDistance = j.dist * 1.6;
@@ -887,7 +895,9 @@ async function startRound() {
     await fly(eye, v.target, 1300);
     walker.placeAt(eye, v.target);
   } else await fly(v.pos, v.target, 1300);
-  setStage('soap');
+  water = TANK;
+  ui.timer(water);
+  setStage(overtime > 0 ? 'soap' : 'blast'); // the daily run is pre-soaped: all 60 s go on the jet
   if (j.round.kind === 'car') await walkHelp();
   if (j.round.kind === 'car') j.wash.capture(); // the filthy first frame
   controls.enabled = true;
@@ -927,14 +937,18 @@ async function finishShift() {
   playing = false;
   sfx.shiftDone();
   // Server pays the shift; the running total shown so far was only a preview.
-  const res = init.today && !init.result ? await post<FinishResponse>('/api/finish', { date: shift.date, seconds } satisfies FinishRequest) : null;
+  const w = job().wash;
+  w.tally();
+  const pct = w.done.every(Boolean) ? 100 : Math.min(99.9, Math.floor(w.overall() * 1000) / 10);
+  const left = pct >= 100 ? Math.round(water) : 0;
+  const res = init.today && !init.result ? await post<FinishResponse>('/api/finish', { date: shift.date, pct, water: left } satisfies FinishRequest) : null;
   let result: Result;
   if (res) {
     result = res.result;
     wallet.coins = res.coins;
     if (res.seed) gotSeed(res.seed);
   } else {
-    result = init.result ?? { seconds, rank: 0, finishers: 0, streak: init.streak, earned: shift.rounds.reduce((s, r) => s + r.coins, 0) };
+    result = init.result ?? { pct, water: left, rank: 0, finishers: 0, top: [], cars: 0, streak: init.streak, earned: Math.round((job().round.coins * pct) / 100) };
     if (!online) {
       saveLocal(wallet);
       if (!init.result) gotSeed(seedDrop(Math.random()));
@@ -1527,11 +1541,17 @@ function frame() {
   const kick = spraying ? (stage === 'blast' ? (hitDirty ? 0.014 : 0.009) : 0.004) : 0;
   aim.position.set((gunX + (Math.random() - 0.5) * kick * 0.5) * gs, (-0.175 + Math.sin(t * 1.6) * 0.004 + (Math.random() - 0.5) * kick) * gs, (-0.26 + Math.random() * kick * 0.6) * gs);
   aim.visible = playing || gardenMode;
+  reticle.hidden = !aim.visible; // nothing to aim at on the cards
 
   if (jobs.length && playing) {
     const j = job();
     seconds += dt;
-    ui.timer(seconds);
+    // The tank drains while the trigger is held, on the car or not: aim before you fire.
+    if (spraying && overtime === 0 && stage === 'blast') {
+      water = Math.max(0, water - dt);
+      ui.timer(water, water < 10);
+      if (water === 0) void roundDone();
+    }
     let hitting = false;
     hitDirty = false;
     if (spraying) {
@@ -1754,6 +1774,7 @@ if (location.search.includes('debug')) {
       check();
     },
     rinseJobs: () => jobs,
+    rinseWater: (s: number) => (water = s),
     // Cleanability QA (study doc 22): jets from many reachable angles sweep the
     // whole job; any part left under 100% has dirt a player can't reach.
     rinseSweep: (ix: number, dirs = 32, grid = 14, rate = 100, reps = 1) => {

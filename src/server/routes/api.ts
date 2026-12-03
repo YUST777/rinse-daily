@@ -2,15 +2,38 @@ import { Hono } from 'hono';
 import { context, redis, reddit } from '@devvit/web/server';
 import type { FinishRequest, FinishResponse, GardenRequest, GardenResponse, InitResponse, Levels, OvertimeRequest, OvertimeResponse, Result, UpgradeRequest, UpgradeResponse } from '../../shared/api';
 import { applyGarden, readGarden, seedDrop, type SeedKind } from '../../shared/garden';
-import { OVERTIME_CAP, OVERTIME_MODELS, UPGRADES, dayKey, overtimePay, shiftFor } from '../../shared/daily';
+import { OVERTIME_CAP, OVERTIME_MODELS, TANK, UPGRADES, dayKey, overtimePay, runScore, shiftFor } from '../../shared/daily';
 import { postDate } from '../core/post';
 
 type ErrorResponse = { status: 'error'; message: string };
 
 export const api = new Hono();
 
-const timesKey = (date: string) => `day:${date}:times`; // zset: username -> seconds
-const resultKey = (date: string, user: string) => `day:${date}:result:${user}`;
+const scoreKey = (date: string) => `day:${date}:score`; // zset: username -> -runScore (best first)
+const resultKey = (date: string, user: string) => `day:${date}:run:${user}`; // {pct, water, earned}
+const sumKey = (date: string) => `day:${date}:sum`; // tenths of a percent cleaned by everyone
+
+// A saved run plus today's standing, the top ten and the community total.
+async function standing(date: string, user: string, saved: { pct: number; water: number; earned: number }, streak: number): Promise<Result> {
+  const [rank, finishers, top, sum] = await Promise.all([
+    redis.zRank(scoreKey(date), user),
+    redis.zCard(scoreKey(date)),
+    redis.zRange(scoreKey(date), 0, 9, { by: 'rank' }),
+    redis.get(sumKey(date)),
+  ]);
+  const runs = await Promise.all(top.map((t) => redis.get(resultKey(date, t.member))));
+  return {
+    ...saved,
+    rank: (rank ?? 0) + 1,
+    finishers,
+    streak,
+    top: top.map((t, i) => {
+      const r = JSON.parse(runs[i] ?? '{"pct":0,"water":0}') as { pct: number; water: number };
+      return { user: t.member, pct: r.pct, water: r.water };
+    }),
+    cars: Number(sum ?? 0) / 1000,
+  };
+}
 const userKey = (user: string) => `user:${user}`; // hash: last, streak, coins, pressure, nozzle
 
 const gardenKey = (user: string) => `garden:${user}`;
@@ -37,17 +60,13 @@ api.get('/init', async (c) => {
   const [date, username] = await Promise.all([postDate(postId), reddit.getCurrentUsername()]);
   const today = dayKey();
   const [finishers, saved, me, garden] = await Promise.all([
-    redis.zCard(timesKey(date)),
+    redis.zCard(scoreKey(date)),
     username ? redis.get(resultKey(date, username)) : Promise.resolve(undefined),
     username ? profile(username, today) : Promise.resolve(null),
     username ? redis.get(gardenKey(username)) : Promise.resolve(undefined),
   ]);
   let result: Result | null = null;
-  if (saved && username) {
-    const rank = await redis.zRank(timesKey(date), username);
-    const s = JSON.parse(saved) as { seconds: number; earned: number };
-    result = { ...s, rank: (rank ?? 0) + 1, finishers, streak: me?.streak ?? 0 };
-  }
+  if (saved && username) result = await standing(date, username, JSON.parse(saved), me?.streak ?? 0);
   return c.json<InitResponse>({
     type: 'init',
     date,
@@ -67,12 +86,12 @@ api.post('/finish', async (c) => {
   if (!username) return c.json<ErrorResponse>({ status: 'error', message: 'log in to save your shift' }, 401);
   const body = await c.req.json<FinishRequest>();
   const today = dayKey();
-  const seconds = Number(body.seconds);
-  // Untrusted client numbers: reject impossible shifts.
-  if (body.date !== today || !(seconds >= 15 && seconds < 7200)) {
-    return c.json<ErrorResponse>({ status: 'error', message: 'invalid shift' }, 400);
+  const pct = Math.round(Number(body.pct) * 10) / 10;
+  const water = pct >= 100 ? Math.round(Number(body.water)) : 0;
+  // Untrusted client numbers: a percent, and leftover water only for a full clean.
+  if (body.date !== today || !(pct >= 0 && pct <= 100) || !(water >= 0 && water < TANK)) {
+    return c.json<ErrorResponse>({ status: 'error', message: 'invalid run' }, 400);
   }
-  const key = timesKey(today);
   const existing = await redis.get(resultKey(today, username));
   const me = await profile(username, today);
   let earned = 0;
@@ -81,22 +100,18 @@ api.post('/finish', async (c) => {
   if (!existing) {
     seed = await giveSeed(username); // every finished shift brings a seed for the garden
     // First finish of the day counts and pays; replays don't.
-    const pay = shiftFor(today).rounds.reduce((s, r) => s + r.coins, 0);
+    const pay = Math.round((shiftFor(today).rounds[0]!.coins * pct) / 100);
     const streak = me.last === yesterday(today) ? me.streak + 1 : me.last === today ? me.streak : 1;
     earned = pay + Math.min(streak, 7) * 5; // streak bonus, capped at a week
     coins += earned;
-    await redis.zAdd(key, { member: username, score: seconds });
-    await redis.set(resultKey(today, username), JSON.stringify({ seconds, earned }));
+    await redis.set(resultKey(today, username), JSON.stringify({ pct, water, earned }));
+    await redis.zAdd(scoreKey(today), { member: username, score: -runScore(pct, water) });
+    await redis.incrBy(sumKey(today), Math.round(pct * 10));
     await redis.hSet(userKey(username), { last: today, streak: String(streak), coins: String(coins) });
   }
-  const saved = JSON.parse(existing ?? JSON.stringify({ seconds, earned })) as { seconds: number; earned: number };
-  const [rank, finishers, after] = await Promise.all([redis.zRank(key, username), redis.zCard(key), profile(username, today)]);
-  return c.json<FinishResponse>({
-    type: 'finish',
-    coins,
-    seed,
-    result: { ...saved, rank: (rank ?? 0) + 1, finishers, streak: after.streak },
-  });
+  const saved = JSON.parse(existing ?? JSON.stringify({ pct, water, earned })) as { pct: number; water: number; earned: number };
+  const after = await profile(username, today);
+  return c.json<FinishResponse>({ type: 'finish', coins, seed, result: await standing(today, username, saved, after.streak) });
 });
 
 api.post('/overtime', async (c) => {

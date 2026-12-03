@@ -1,5 +1,5 @@
-// Everyone gets the same shift each day: the UTC date picks a dish, then the teddy
-// bear, then a vehicle, plus their colors and dirt. Rounds run smallest to biggest.
+// Everyone gets the same job each day: the UTC date picks a vehicle, its paint and its
+// dirt. You get one tank of water (TANK seconds of spraying) to clean as much as you can.
 
 export type Round = {
   kind: 'dish' | 'car';
@@ -14,6 +14,10 @@ export type Round = {
 export type Shift = { day: number; date: string; rounds: Round[] };
 
 const LAUNCH = Date.UTC(2026, 10, 23);
+export const TANK = 60; // seconds of spraying per daily run
+
+// Leaderboard score: percent clean first; a full clean ranks by the water left over.
+export const runScore = (pct: number, water: number) => Math.round(pct * 10) * 100 + (pct >= 100 ? Math.round(water) : 0);
 
 const DISHES = [
   { model: 'dish_plate.glb', title: 'Dinner Plate' },
@@ -53,14 +57,12 @@ export const shiftFor = (date: string): Shift => {
   const n = t / 86400000;
   const r = rng(Math.imul(n, 0x9e3779b1) ^ 0x5bd1e995); // hashed: neighbouring days share nothing
   const pick = <T>(xs: T[]) => xs[Math.floor(r() * xs.length)]!;
-  const dishes = [DISHES[Math.floor(r() * DISHES.length)]!, BEAR];
   const car = CARS[n % CARS.length]!; // vehicles take turns, so tomorrow is always a different one
   const grime = (): [number, number, number] => [0.8 + r() * 0.2, 0.4 + r() * 0.5, 0.2 + r() * 0.6];
   return {
     day: Math.floor((t - LAUNCH) / 86400000) + 1,
     date,
     rounds: [
-      ...dishes.map((d) => ({ kind: 'dish' as const, ...d, paint: rgb(pick(GLAZES)), seed: Math.floor(r() * 1000), grime: grime(), coins: 15 })),
       { kind: 'car' as const, ...car, paint: rgb(pick(PAINTS)), seed: Math.floor(r() * 1000), grime: grime(), coins: 60 },
     ],
   };

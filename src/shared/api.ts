@@ -3,10 +3,15 @@ import type { Garden, GardenAction, SeedKind } from './garden';
 
 export type Levels = Record<UpgradeKind, number>;
 
+export type Top = { user: string; pct: number; water: number };
+
 export type Result = {
-  seconds: number; // whole shift
-  rank: number; // 1-based, by time, among today's finishers
+  pct: number; // 0..100, one decimal
+  water: number; // seconds of water left (only counts at 100%)
+  rank: number; // 1-based among today's players
   finishers: number;
+  top: Top[]; // today's best ten
+  cars: number; // cars' worth cleaned by everyone today (sum of pct / 100)
   streak: number;
   earned: number; // coins this shift
 };
@@ -24,7 +29,7 @@ export type InitResponse = {
   garden: Garden;
 };
 
-export type FinishRequest = { date: string; seconds: number };
+export type FinishRequest = { date: string; pct: number; water: number };
 export type FinishResponse = { type: 'finish'; result: Result; coins: number; seed: SeedKind | null };
 
 // Overtime: extra jobs after the daily shift, paid per job up to a daily cap.

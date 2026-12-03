@@ -51,8 +51,10 @@ export const ui = {
     }
   },
 
-  timer(s: number) {
-    $('timer').textContent = fmt(s);
+  // Water left in the tank; it glows red for the last seconds.
+  timer(s: number, low = false) {
+    $('timer').textContent = fmt(Math.ceil(s));
+    $('timer').classList.toggle('is-low', low);
   },
 
   round(ix: number, total: number, title: string) {
@@ -145,7 +147,7 @@ export const ui = {
 
   // Shift preview shown during the opening fly-through.
   intro(day: number, jobs: { title: string; coins: number }[]) {
-    $('intro-day').textContent = `Shift #${day}`;
+    $('intro-day').textContent = `Day #${day}`;
     $('intro-jobs').innerHTML = jobs
       .map((j, i) => `<li data-job="${i}"><span class="job-num">${i + 1}</span><span class="job-title">${j.title}</span><span class="job-pay"><i class="coin"></i>${j.coins}</span></li>`)
       .join('');
@@ -192,11 +194,18 @@ export const ui = {
 
   result(r: Result, today: boolean, shop: () => ShopRow[], buy: (k: UpgradeKind) => Promise<void>) {
     show($('hud'), false);
-    $('res-time').textContent = fmt(r.seconds);
+    $('res-time').textContent = `${r.pct}%`;
+    $('res-water').textContent = r.pct >= 100 ? `${r.water}s left` : '—';
     $('res-rank').textContent = r.rank ? `#${r.rank} of ${r.finishers}` : '—';
     $('res-streak').textContent = r.streak ? `${r.streak} day${r.streak === 1 ? '' : 's'}` : '—';
     $('res-earned').textContent = `+${r.earned}`;
-    $('res-note').textContent = today ? 'New shift at midnight UTC. Spend your coins on better gear.' : 'This was an older shift. Today’s is on the newest post.';
+    $('res-note').textContent = today ? 'New car at midnight UTC. One tank a day.' : 'This was an older day. Today’s car is on the newest post.';
+    $('res-cars').textContent = r.cars ? `Everyone today: ${r.cars.toFixed(1)} cars' worth cleaned` : '';
+    const esc = (t: string) => t.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
+    $('res-top').innerHTML = r.top
+      .map((t, i) => `<li><span class="job-num">${i + 1}</span><span class="job-title">u/${esc(t.user)}</span><span class="job-pay">${t.pct}%${t.pct >= 100 ? ` · ${t.water}s` : ''}</span></li>`)
+      .join('');
+    show($('res-board'), r.top.length > 0);
     const draw = () => {
       $('shop').innerHTML = shop()
         .map(
