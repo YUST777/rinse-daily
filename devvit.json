@@ -1,6 +1,6 @@
 {
   "$schema": "https://developers.reddit.com/schema/config-file.v1.json",
-  "name": "rinse-daily",
+  "name": "rinse-test",
   "post": {
     "dir": "dist/client",
     "entrypoints": {
@@ -42,5 +42,8 @@
         "cron": "0 0 * * *"
       }
     }
+  },
+  "dev": {
+    "subreddit": "rinse_test_dev"
   }
 }
