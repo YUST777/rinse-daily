@@ -298,6 +298,7 @@ export class Washable {
   readonly uniforms = {
     mask: { value: this.shown.texture },
     foamMap: { value: this.foamShown.texture },
+    foamFill: { value: 0 }, // overall foam cover: drives foam on HIDDEN faces, which have no foam texels
     wetMap: { value: this.wet.texture },
     mudTex: { value: null as THREE.Texture | null },
     scale: { value: 1 },
@@ -617,6 +618,7 @@ export class Washable {
   fillFoam(v: number) {
     this.record({ k: 'fill', v });
     this.clear(this.foam, v);
+    this.uniforms.foamFill.value = v;
   }
 
   snap(part: number) {
@@ -719,6 +721,7 @@ export class Washable {
       if (this.pixels[i * 4]! > level) on++;
     }
     this.foamCover = all ? on / all : 0;
+    this.uniforms.foamFill.value = this.foamCover;
     return this.foamCover;
   }
 
@@ -877,6 +880,7 @@ vWashPart = floor(partCol.r * 16.0);`
           `#include <common>
 uniform sampler2D mask;
 uniform sampler2D foamMap;
+uniform float foamFill;
 uniform sampler2D wetMap;
 uniform sampler2D mudTex;
 uniform float scale;
@@ -914,6 +918,9 @@ vec3 amt = maskPx.rgb;
 // the same way: divide it out.
 float islandCov = clamp(maskPx.a * 255.0 / (16.0 * (vWashPart + 1.0)), 0.25, 1.0);
 float foamAmt = replay > 0.5 ? maskPx.a : texture2D(foamMap, vMaskUv).r; // foam map is dilated across seams
+// Faces the pipeline culled as unreachable (undersides, the bear's neck) still show from low angles:
+// they foam up with the rest of the job and rinse off with it.
+if (vWashPart > ${HIDDEN - 0.5} && replay < 0.5) foamAmt = smoothstep(0.3, 0.7, foamFill);
 float wetAge = max(time - texture2D(wetMap, vMaskUv).r, 0.0);
 float wet = 1.0 - smoothstep(1.5, 6.0, wetAge);
 float fresh = exp(-wetAge * 5.0); // ~0.3 s flash right behind the jet

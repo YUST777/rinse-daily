@@ -1826,7 +1826,8 @@ if (location.search.includes('debug')) {
     // Splash thumbnails (tools/thumbs.py): one model, dirty then spotless, 3/4 view on the
     // card colour. Rendered through the real wash shader on the main canvas (the masks live
     // in this GL context), cropped from its corner.
-    rinseThumb: async (model: string, paint: number, size = 480) => {
+    // foam >= 0: QA shot with the job soaped to that level, seen from level height (undersides show).
+    rinseThumb: async (model: string, paint: number, size = 480, foam = -1) => {
       const c = new THREE.Color(paint);
       const job = await loadJob({ kind: model.startsWith('car_') ? 'car' : 'dish', model, title: '', paint: [c.r, c.g, c.b], seed: 11, grime: [0.95, 0.75, 0.55], coins: 0 }, new THREE.Vector3(), mudTexture);
       const m = job.wash.mesh;
@@ -1840,7 +1841,7 @@ if (location.search.includes('debug')) {
       const cam = new THREE.PerspectiveCamera(30, 1, 0.01, 100);
       const car = model.startsWith('car_');
       // Cars (length along X, nose at -X): front three-quarter, framed on the body (the bounding sphere wastes the frame on a long car).
-      cam.position.copy(sphere.center).addScaledVector(new THREE.Vector3(car ? -1 : 0.8, car ? 0.45 : 0.55, car ? 0.75 : 1).normalize(), (sphere.radius / Math.sin((15 * Math.PI) / 180)) * (car ? 0.8 : 1.05));
+      cam.position.copy(sphere.center).addScaledVector(new THREE.Vector3(car ? -1 : 0.8, car ? 0.45 : foam >= 0 ? 0.02 : 0.55, car ? 0.75 : 1).normalize(), (sphere.radius / Math.sin((15 * Math.PI) / 180)) * (car ? 0.8 : 1.05));
       cam.lookAt(sphere.center);
       const shot = () => {
         job.wash.present();
@@ -1858,6 +1859,7 @@ if (location.search.includes('debug')) {
         resize();
         return out.toDataURL('image/png');
       };
+      if (foam >= 0) job.wash.fillFoam(foam);
       const dirty = shot();
       job.wash.parts.forEach((_, i) => job.wash.snap(i));
       const clean = shot();
