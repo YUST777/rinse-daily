@@ -867,3 +867,36 @@ body.car-round #ctl-mode { display: inline-flex; }
 .timecard p + p {
   margin-top: 4px;
 }
+
+/* ---- Minimal pass ---- */
+/* Results: one strip of four numbers instead of four tiles. */
+.stats {
+  grid-template-columns: repeat(4, 1fr);
+  gap: 0;
+  background: rgba(255, 255, 255, 0.04);
+  border-radius: 12px;
+  padding: 8px 4px;
+}
+.stats div {
+  background: none;
+  padding: 0 6px;
+  text-align: center;
+}
+.stats dt {
+  font-size: 10px;
+  letter-spacing: 0.04em;
+}
+.stats dd {
+  font-size: 16px;
+}
+#res-note {
+  display: none;
+}
+/* Walk / Fixed toggle: a small quiet pill, not a slab. */
+#ctl-mode {
+  min-height: 32px;
+  padding: 0 12px;
+  font-size: 12px;
+  font-weight: 800;
+  opacity: 0.85;
+}
