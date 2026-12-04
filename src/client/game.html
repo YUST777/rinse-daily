@@ -136,8 +136,25 @@
     </section>
 
     <div class="loading" id="loading">
-      <div class="drop"></div>
-      <p id="loading-text">Filling the buckets…</p>
+      <!-- The pool fills with the load (--p 0..1); the duck rides the waterline. -->
+      <div class="pool" id="pool" aria-hidden="true">
+        <div class="water">
+          <div class="waves back"><svg class="wave" viewBox="0 0 240 20" preserveAspectRatio="none"><path d="M0 10 Q30 0 60 10 T120 10 T180 10 T240 10 V20 H0z"/></svg><svg class="wave" viewBox="0 0 240 20" preserveAspectRatio="none"><path d="M0 10 Q30 0 60 10 T120 10 T180 10 T240 10 V20 H0z"/></svg></div>
+          <div class="waves front"><svg class="wave" viewBox="0 0 240 20" preserveAspectRatio="none"><path d="M0 10 Q30 0 60 10 T120 10 T180 10 T240 10 V20 H0z"/></svg><svg class="wave" viewBox="0 0 240 20" preserveAspectRatio="none"><path d="M0 10 Q30 0 60 10 T120 10 T180 10 T240 10 V20 H0z"/></svg></div>
+          <div class="foamline"></div>
+          <i class="bub"></i><i class="bub"></i><i class="bub"></i><i class="bub"></i><i class="bub"></i>
+        </div>
+        <div class="duck">
+          <svg viewBox="0 0 64 52">
+            <path class="duck-body" d="M6 30c0-8 8-12 18-11 4-9 2-17 12-18 9-1 14 6 13 13l-3 4c7 1 11 5 11 11 0 12-12 20-27 20S6 43 6 30z"/>
+            <path class="duck-wing" d="M20 30c6-4 14-3 18 2-4 6-13 7-18-2z"/>
+            <path class="duck-beak" d="M48 12l12 3-11 5z"/>
+            <circle class="duck-eye" cx="40" cy="10" r="2.6"/>
+          </svg>
+        </div>
+      </div>
+      <b class="load-pct" id="load-pct" aria-hidden="true"></b>
+      <p id="loading-text">Filling the pool…</p>
     </div>
 
     <script type="module" src="game.ts"></script>

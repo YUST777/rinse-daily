@@ -1826,7 +1826,7 @@ async function boot() {
   const tick = <T,>(p: Promise<T>) =>
     p.then((v) => {
       loaded++;
-      ui.loading(`Filling the buckets… ${Math.round((loaded / TOTAL) * 100)}%`);
+      ui.loading('Filling the pool…', (loaded / TOTAL) * 100);
       return v;
     });
   // Downloads that don't depend on the day start before the server round-trip.
@@ -1836,7 +1836,7 @@ async function boot() {
   shift = shiftFor((DEBUG && new URLSearchParams(location.search).get('date')) || init.date); // ?debug&date= previews another day
   wallet = { coins: init.coins, levels: init.levels };
   ui.coins(wallet.coins, 0);
-  ui.loading(`Filling the buckets… ${Math.round((loaded / TOTAL) * 100)}%`);
+  ui.loading('Filling the pool…', (loaded / TOTAL) * 100);
 
   // Everything loads at once, the day's three jobs included.
   const mudP = tick(new THREE.TextureLoader().loadAsync('/tex/mud_diffuse.jpg')).then((t) => {

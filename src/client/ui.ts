@@ -35,9 +35,15 @@ $('parts').addEventListener('click', (e) => {
 });
 
 export const ui = {
-  loading(text: string | null) {
+  // pct (0..100) fills the duck pool; without one it's a plain message (errors, next job).
+  loading(text: string | null, pct?: number) {
     const el = $('loading');
     if (text) $('loading-text').textContent = text;
+    el.classList.toggle('is-msg', pct === undefined);
+    if (pct !== undefined) {
+      el.style.setProperty('--p', String(pct / 100));
+      el.style.setProperty('--pct', String(Math.round(pct)));
+    }
     show(el, text !== null);
   },
 
