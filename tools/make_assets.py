@@ -1673,18 +1673,19 @@ def build_gun():
     print("gun.glb written", tris, "faces")
 
 
-what = sys.argv[sys.argv.index("--") + 2:] or ["cars", "dishes", "bay", "gun", "world"]
-for k in PACK_CARS:
-    if "cars" in what or f"car_{k}" in what:
-        build_pack_car(k)
-if "dishes" in what:
-    for k in ("plate", "bowl", "mug"):
-        build_dish(k)
-if "dishes" in what or "bear" in what:
-    build_bear()
-if "bay" in what:
-    build_bay()
-if "gun" in what:
-    build_gun()
-if "world" in what:
-    build_world()
+if __name__ == "__main__":  # tools/make_items.py imports the helpers above
+    what = sys.argv[sys.argv.index("--") + 2:] or ["cars", "dishes", "bay", "gun", "world"]
+    for k in PACK_CARS:
+        if "cars" in what or f"car_{k}" in what:
+            build_pack_car(k)
+    if "dishes" in what:
+        for k in ("plate", "bowl", "mug"):
+            build_dish(k)
+    if "dishes" in what or "bear" in what:
+        build_bear()
+    if "bay" in what:
+        build_bay()
+    if "gun" in what:
+        build_gun()
+    if "world" in what:
+        build_world()

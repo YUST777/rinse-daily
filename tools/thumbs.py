@@ -11,6 +11,7 @@ OUT = os.path.join(ROOT, "public", "thumbs")
 # One representative colour each (the splash can't recolour a bitmap to today's paint).
 MODELS = {
     "dish_plate.glb": 0x2F6FD6, "dish_bowl.glb": 0xD94F3D, "dish_mug.glb": 0x2E9E6A, "toy_bear.glb": 0xFFFFFF,
+    "item_frying_pan.glb": 0xFFFFFF, "item_pot.glb": 0xFFFFFF, "item_tajine.glb": 0xFFFFFF, "item_barrel.glb": 0xFFFFFF, "item_cutting_board.glb": 0xFFFFFF, "item_knife_block.glb": 0xFFFFFF, "item_mortar.glb": 0xFFFFFF, "item_steamer.glb": 0xFFFFFF, "item_pepper_mill.glb": 0xFFFFFF, "item_cup_saucer.glb": 0xFFFFFF, "item_deep_plate.glb": 0xFFFFFF, "item_pizza_box.glb": 0xFFFFFF, "veg_watermelon.glb": 0xFFFFFF, "veg_pumpkin.glb": 0xFFFFFF, "veg_pineapple.glb": 0xFFFFFF,
     "car_sedan.glb": 0xC8302B, "car_suv.glb": 0x1F6FB2, "car_coupe.glb": 0xF2B705, "car_compact.glb": 0x20B2AA, "car_gt.glb": 0xE46A1F,
 }
 SIZE = 240  # shown at 120 CSS px, so 2x for phones
@@ -26,6 +27,8 @@ with sync_playwright() as p:
     pg.wait_for_timeout(1500)  # the resize handler and a few frames must run before the first shot
     pg.evaluate("document.querySelectorAll('.sheet, .hud, .vol-btn').forEach((e) => (e.style.display = 'none'))")
     for model, paint in MODELS.items():
+        if os.environ.get("ONLY") == "items":  # new small items: thumbnails only
+            break
         if not model.startswith("car_"):
             continue
         shots = pg.evaluate("([m, c]) => window.rinseBackdrop(m, c)", [model, paint])
@@ -38,6 +41,8 @@ with sync_playwright() as p:
         raise SystemExit
     pg.set_viewport_size({"width": 1280, "height": 720})
     for model, paint in MODELS.items():
+        if os.environ.get("ONLY") == "items" and not model.startswith(("item_", "veg_")):
+            continue
         shots = pg.evaluate("([m, c]) => window.rinseThumb(m, c)", [model, paint])
         for name, url in zip(("dirty", "clean"), shots):
             img = Image.open(io.BytesIO(base64.b64decode(url.split(",", 1)[1]))).convert("RGB").resize((SIZE, SIZE), Image.LANCZOS)

@@ -21,6 +21,26 @@ const DISHES = [
   { model: 'dish_mug.glb', title: 'Coffee Mug' },
 ];
 const BEAR = { model: 'toy_bear.glb', title: 'Teddy Bear' }; // muddy toy: plays like a dish (table, close-up)
+// The second job takes turns through these (Kenney Food Kit, CC0; tools/make_items.py).
+// item_* get food grime, veg_* and toy_* get mud.
+const ITEMS = [
+  BEAR,
+  { model: 'item_frying_pan.glb', title: 'Frying Pan' },
+  { model: 'item_pot.glb', title: 'Cooking Pot' },
+  { model: 'item_tajine.glb', title: 'Tajine' },
+  { model: 'item_barrel.glb', title: 'Little Barrel' },
+  { model: 'item_cutting_board.glb', title: 'Cutting Board' },
+  { model: 'item_knife_block.glb', title: 'Knife Block' },
+  { model: 'item_mortar.glb', title: 'Mortar' },
+  { model: 'item_steamer.glb', title: 'Steamer Basket' },
+  { model: 'item_pepper_mill.glb', title: 'Pepper Mill' },
+  { model: 'item_cup_saucer.glb', title: 'Cup and Saucer' },
+  { model: 'item_deep_plate.glb', title: 'Deep Plate' },
+  { model: 'item_pizza_box.glb', title: 'Pizza Box' },
+  { model: 'veg_watermelon.glb', title: 'Watermelon' },
+  { model: 'veg_pumpkin.glb', title: 'Pumpkin' },
+  { model: 'veg_pineapple.glb', title: 'Pineapple' },
+];
 const CARS = [
   { model: 'car_sedan.glb', title: 'Family Sedan' },
   { model: 'car_suv.glb', title: 'Weekend SUV' },
@@ -53,7 +73,7 @@ export const shiftFor = (date: string): Shift => {
   const n = t / 86400000;
   const r = rng(Math.imul(n, 0x9e3779b1) ^ 0x5bd1e995); // hashed: neighbouring days share nothing
   const pick = <T>(xs: T[]) => xs[Math.floor(r() * xs.length)]!;
-  const dishes = [DISHES[Math.floor(r() * DISHES.length)]!, BEAR];
+  const dishes = [DISHES[Math.floor(r() * DISHES.length)]!, ITEMS[n % ITEMS.length]!]; // takes turns, like the cars
   const car = CARS[n % CARS.length]!; // vehicles take turns, so tomorrow is always a different one
   const grime = (): [number, number, number] => [0.8 + r() * 0.2, 0.4 + r() * 0.5, 0.2 + r() * 0.6];
   return {
@@ -70,10 +90,10 @@ export const shiftFor = (date: string): Shift => {
 // so no ranking). Cars come up one time in three; pay is per job, capped per day.
 export const OVERTIME_CAP = 15;
 export const overtimePay = (model: string) => (model.startsWith('car_') ? 20 : 8);
-export const OVERTIME_MODELS = [...DISHES, BEAR, ...CARS].map((j) => j.model);
+export const OVERTIME_MODELS = [...DISHES, ...ITEMS, ...CARS].map((j) => j.model);
 export const overtimeRound = (seed: number): Round => {
   const r = rng(seed);
-  const job = r() < 1 / 3 ? CARS[Math.floor(r() * CARS.length)]! : [...DISHES, BEAR][Math.floor(r() * (DISHES.length + 1))]!;
+  const job = r() < 1 / 3 ? CARS[Math.floor(r() * CARS.length)]! : [...DISHES, ...ITEMS][Math.floor(r() * (DISHES.length + ITEMS.length))]!;
   const car = job.model.startsWith('car_');
   return {
     kind: car ? 'car' : 'dish',
