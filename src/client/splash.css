@@ -12,6 +12,7 @@ body {
 }
 
 body {
+  --sweep: 7s; /* one wash loop: every timed effect shares it */
   position: relative;
   overflow: hidden;
   font-family: ui-rounded, 'SF Pro Rounded', 'Nunito', 'Segoe UI', system-ui, sans-serif;
@@ -26,7 +27,6 @@ body {
   position: absolute;
   inset: 0;
   overflow: hidden;
-  --sweep: 7s;
 }
 .scene img {
   position: absolute;
@@ -56,7 +56,8 @@ body {
 
 /* The fan jet: a bright blade of water at the clean edge, mist trailing behind it. */
 .jet,
-.mist {
+.mist,
+.spray {
   position: absolute;
   top: -5%;
   bottom: -5%;
@@ -253,18 +254,196 @@ h1 {
     flex-direction: row;
     align-items: flex-end;
     justify-content: space-between;
+    gap: 20px;
     padding: 20px 28px 24px;
   }
+  .info { min-width: 0; }
+  .jobs { flex-wrap: nowrap; }
+  .jobs li { white-space: nowrap; }
   .start {
     width: auto;
-    min-width: 240px;
+    min-width: 220px;
+    flex-shrink: 0;
     padding: 0 36px;
     min-height: 60px;
     font-size: 21px;
   }
 }
 
+
+/* ---- Spray off the blade: water flies back, blasted dirt flies ahead ---- */
+.spray {
+  width: 0;
+  animation: jet var(--sweep) linear infinite;
+}
+.spray i {
+  position: absolute;
+  left: 0;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: rgba(235, 250, 255, 1);
+  box-shadow: 0 0 6px rgba(160, 230, 255, 0.9);
+  animation: drop 0.55s ease-out infinite;
+}
+.spray i:nth-child(1) { top: 22%; --dx: -60px; --dy: -30px; animation-delay: 0s; }
+.spray i:nth-child(2) { top: 34%; --dx: -80px; --dy: -10px; animation-delay: -0.2s; }
+.spray i:nth-child(3) { top: 46%; --dx: -50px; --dy: -40px; animation-delay: -0.35s; }
+.spray i:nth-child(4) { top: 55%; --dx: -90px; --dy: 10px; animation-delay: -0.1s; }
+.spray i:nth-child(5) { top: 63%; --dx: -70px; --dy: -20px; animation-delay: -0.45s; }
+.spray i:nth-child(6) { top: 40%; --dx: -40px; --dy: 30px; animation-delay: -0.3s; width: 3px; height: 3px; }
+.spray i:nth-child(7) { top: 58%; --dx: -100px; --dy: -50px; animation-delay: -0.15s; width: 3px; height: 3px; }
+.spray i:nth-child(8) { top: 30%; --dx: -110px; --dy: 20px; animation-delay: -0.4s; width: 4px; height: 4px; }
+.spray .fleck {
+  width: 9px;
+  height: 6px;
+  border-radius: 2px;
+  background: #4a3020;
+  box-shadow: none;
+  animation: drop 0.7s cubic-bezier(0.2, 0.6, 0.4, 1) infinite;
+}
+.spray .fleck:nth-child(9) { top: 40%; --dx: 60px; --dy: 40px; animation-delay: 0s; }
+.spray .fleck:nth-child(10) { top: 50%; --dx: 80px; --dy: 70px; animation-delay: -0.25s; }
+.spray .fleck:nth-child(11) { top: 58%; --dx: 50px; --dy: 90px; animation-delay: -0.5s; }
+.spray .fleck:nth-child(12) { top: 45%; --dx: 100px; --dy: 30px; animation-delay: -0.15s; background: #2a1d14; }
+.spray .fleck:nth-child(13) { top: 62%; --dx: 70px; --dy: 60px; animation-delay: -0.4s; background: #2a1d14; }
+.spray .fleck:nth-child(14) { top: 35%; --dx: 90px; --dy: 80px; animation-delay: -0.6s; }
+@keyframes drop {
+  from { transform: translate(0, 0) scale(1) rotate(0deg); opacity: 1; }
+  to { transform: translate(var(--dx), var(--dy)) scale(0.4) rotate(160deg); opacity: 0; }
+}
+
+/* ---- Soap bubbles drifting up: the cozy idle ---- */
+.bubbles i {
+  position: absolute;
+  bottom: -40px;
+  width: var(--s, 18px);
+  height: var(--s, 18px);
+  border-radius: 50%;
+  background: radial-gradient(circle at 32% 30%, rgba(255, 255, 255, 0.9) 0 12%, rgba(255, 255, 255, 0.08) 30%, rgba(160, 220, 255, 0.18) 70%, rgba(255, 255, 255, 0.55) 100%);
+  animation: rise var(--t, 9s) linear infinite;
+  animation-delay: var(--d, 0s);
+  opacity: 0.85;
+}
+.bubbles i:nth-child(1) { left: 6%; --s: 22px; --t: 11s; --d: -2s; }
+.bubbles i:nth-child(2) { left: 18%; --s: 12px; --t: 8s; --d: -6s; }
+.bubbles i:nth-child(3) { left: 31%; --s: 28px; --t: 13s; --d: -9s; }
+.bubbles i:nth-child(4) { left: 47%; --s: 14px; --t: 9s; --d: -1s; }
+.bubbles i:nth-child(5) { left: 62%; --s: 20px; --t: 12s; --d: -5s; }
+.bubbles i:nth-child(6) { left: 74%; --s: 10px; --t: 7s; --d: -3s; }
+.bubbles i:nth-child(7) { left: 86%; --s: 26px; --t: 14s; --d: -11s; }
+.bubbles i:nth-child(8) { left: 94%; --s: 15px; --t: 10s; --d: -7s; }
+@keyframes rise {
+  0% { transform: translate(0, 0); }
+  25% { transform: translate(12px, -28vh); }
+  50% { transform: translate(-8px, -56vh); }
+  75% { transform: translate(10px, -84vh); }
+  100% { transform: translate(0, -115vh); }
+}
+
+/* ---- Clean meter: counts up with the sweep, like the in-game HUD ---- */
+@property --pct {
+  syntax: '<integer>';
+  inherits: true;
+  initial-value: 0;
+}
+.meter {
+  position: absolute;
+  top: 18px;
+  right: 18px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 5px;
+  padding: 8px 12px;
+  border-radius: 14px;
+  background: rgba(10, 21, 32, 0.7);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  animation: count var(--sweep) linear infinite;
+  counter-reset: pct var(--pct);
+}
+.meter-num {
+  font-weight: 900;
+  font-size: 22px;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+.meter-num::before {
+  content: 'Clean ' counter(pct) '%';
+}
+.meter-bar {
+  width: 96px;
+  height: 6px;
+  border-radius: 3px;
+  background: rgba(255, 255, 255, 0.15);
+  overflow: hidden;
+}
+.meter-bar i {
+  display: block;
+  height: 100%;
+  width: calc(var(--pct) * 1%);
+  background: linear-gradient(90deg, #39d5ff, #7dffb0);
+  border-radius: 3px;
+}
+@keyframes count {
+  0%, 10% { --pct: 0; }
+  53% { --pct: 100; }
+  88% { --pct: 100; }
+  100% { --pct: 0; }
+}
+
+/* ---- SPOTLESS! stamp when the jet finishes ---- */
+.stamp {
+  position: absolute;
+  left: 50%;
+  top: 38%;
+  font-weight: 900;
+  font-size: clamp(30px, 8vw, 64px);
+  letter-spacing: 0.04em;
+  color: #fff;
+  -webkit-text-stroke: 2px #0a6f94;
+  text-shadow: 0 4px 0 #0a6f94, 0 10px 30px rgba(0, 0, 0, 0.45);
+  transform: translate(-50%, -50%) rotate(-6deg) scale(0);
+  opacity: 0;
+  pointer-events: none;
+  animation: stamp var(--sweep) cubic-bezier(0.3, 1.6, 0.5, 1) infinite;
+}
+@keyframes stamp {
+  0%, 54% { opacity: 0; transform: translate(-50%, -50%) rotate(-6deg) scale(2.2); }
+  58% { opacity: 1; transform: translate(-50%, -50%) rotate(-6deg) scale(1); }
+  80% { opacity: 1; transform: translate(-50%, -50%) rotate(-6deg) scale(1); }
+  86%, 100% { opacity: 0; transform: translate(-50%, -50%) rotate(-6deg) scale(0.9); }
+}
+
+/* Title slides in once on load. */
+.top { animation: slide-in 0.6s cubic-bezier(0.2, 1.2, 0.4, 1) both; }
+@keyframes slide-in {
+  from { opacity: 0; transform: translateX(-24px); }
+}
+
+/* Start: a shine glides across now and then. */
+.start {
+  position: relative;
+  overflow: hidden;
+}
+.start::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: -40%;
+  width: 30%;
+  background: linear-gradient(100deg, transparent, rgba(255, 255, 255, 0.65), transparent);
+  animation: shine-btn 3.5s ease-in-out 1s infinite;
+}
+@keyframes shine-btn {
+  0% { left: -40%; }
+  35%, 100% { left: 130%; }
+}
+
+/* Reduced motion: keep the wash itself (it is the content), drop the drifting and floating. */
 @media (prefers-reduced-motion: reduce) {
-  .scene img, .frame, .jet, .mist, .glint, .jobs li, .start { animation: none !important; }
-  .scene .clean { clip-path: inset(0 0 0 50%); }
+  .scene img:not(.clean), .frame, .bubbles, .jobs li, .start, .start::after, .top { animation: none !important; }
+  .scene .clean { animation: wash var(--sweep) linear infinite !important; }
+  .bubbles { display: none; }
 }
