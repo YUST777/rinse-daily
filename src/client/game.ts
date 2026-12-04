@@ -219,6 +219,7 @@ const aim = new THREE.Group(); // turns toward the spray point; +Z is forward
 const aimM = new THREE.Matrix4();
 const GUN_UP = new THREE.Vector3(0, 1, 0);
 let gunX = 0.17;
+let gunScale = 1;
 camera.add(aim);
 const TIP = new THREE.Vector3(0, 0.01, 0.72); // nozzle mouth in gun space
 let nozzleMat: THREE.MeshStandardMaterial | null = null;
@@ -256,9 +257,13 @@ function resize() {
   composer.setSize(w, h);
   ao?.setSize(w, h);
   camera.aspect = w / h;
-  camera.fov = w < h ? 62 : 48; // portrait phones need a wider view
+  // Portrait: size the view by its width. A fixed 62 degree vertical view left a tall phone
+  // ~33 degrees across, a tunnel that made the whole game feel cramped.
+  const PORTRAIT_HFOV = THREE.MathUtils.degToRad(58);
+  camera.fov = w < h ? THREE.MathUtils.clamp(THREE.MathUtils.radToDeg(2 * Math.atan(Math.tan(PORTRAIT_HFOV / 2) / camera.aspect)), 62, 90) : 48;
   camera.updateProjectionMatrix();
-  gunX = w < h ? 0.11 : 0.17;
+  gunX = w < h ? 0.12 : 0.17;
+  gunScale = w < h ? 0.85 : 1; // a slimmer washer on a narrow screen leaves room to see
 }
 window.addEventListener('resize', resize);
 resize();
@@ -1645,22 +1650,24 @@ function frame() {
   // Aim the washer at the finger, with a little sway and kick.
   ray.setFromCamera(pointer, camera);
   aimAt.copy(spraying ? hitPos : ray.ray.at(6, aimAt));
-  // Turn toward it, but only so far: a washer pointing straight down fills the screen.
-  // The water still flies from the nozzle to the exact spot under the cursor.
+  // Turn toward it, nearly all the way: a gun that stops short of the finger feels stuck.
+  // Only the extremes are capped (straight down fills the screen; tipped up shows the
+  // washer's underside). The water still flies to the exact spot under the finger.
   const local = camera.worldToLocal(aimAt.clone()).sub(aim.position).normalize();
   const fwd = Math.max(0.2, -local.z);
-  // Pitch is capped just above level: tipped up any more, you'd see the washer's underside.
-  local.set(THREE.MathUtils.clamp(local.x / fwd, -0.45, 0.35), THREE.MathUtils.clamp(local.y / fwd, -0.3, 0.04), -1);
+  local.set(THREE.MathUtils.clamp(local.x / fwd, -0.75, 0.6), THREE.MathUtils.clamp(local.y / fwd, -0.55, 0.06), -1);
   const q = aim.quaternion.clone();
   // Look in camera space with the camera's up: the gun never rolls, however the view turns.
   aimM.lookAt(local.add(aim.position), aim.position, GUN_UP);
-  aim.quaternion.setFromRotationMatrix(aimM).slerp(q, 0.7);
+  // Follow by time, not frames: a fixed 0.7 per frame dragged badly on 30 fps phones.
+  aim.quaternion.setFromRotationMatrix(aimM).slerp(q, Math.exp(-dt * 30));
   // The washer is a view model: shrinking it toward the camera looks identical on
   // screen but keeps the nozzle in front of small, close jobs like a plate.
   const gs = THREE.MathUtils.clamp(camera.position.distanceTo(walking() ? job().center : controls.target) / 2.4, 0.12, 1);
-  aim.scale.setScalar(gs);
-  // Pressure kick: the gun buzzes hard while the jet is on (harder on grime).
-  const kick = spraying ? (stage === 'blast' ? (hitDirty ? 0.014 : 0.009) : 0.004) : 0;
+  aim.scale.setScalar(gs * gunScale);
+  // Pressure kick: the gun buzzes hard while the jet is on (harder on grime). Half on
+  // touch screens: the phone already vibrates, and a shaking gun up close feels jittery.
+  const kick = (spraying ? (stage === 'blast' ? (hitDirty ? 0.014 : 0.009) : 0.004) : 0) * (COARSE ? 0.5 : 1);
   aim.position.set((gunX + (Math.random() - 0.5) * kick * 0.5) * gs, (-0.175 + Math.sin(t * 1.6) * 0.004 + (Math.random() - 0.5) * kick) * gs, (-0.26 + Math.random() * kick * 0.6) * gs);
   aim.visible = playing || gardenMode;
 
