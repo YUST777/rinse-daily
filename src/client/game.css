@@ -740,7 +740,7 @@ button {
 }
 
 /* Aim reticle: two thin brackets and a dot, like a nozzle sight. Replaces the cursor over the scene. */
-#scene { cursor: none; }
+#scene { cursor: none !important; } /* OrbitControls writes an inline cursor */
 #reticle {
   position: fixed; left: 0; top: 0; width: 34px; height: 34px; margin: -17px 0 0 -17px;
   pointer-events: none; z-index: 5; opacity: 0.85;
@@ -830,3 +830,4 @@ body.car-round #ctl-mode { display: inline-flex; }
 .board h3 { margin: 10px 0 6px; }
 .board .jobs { max-height: 34vh; overflow-y: auto; }
 #share { margin-top: 10px; }
+

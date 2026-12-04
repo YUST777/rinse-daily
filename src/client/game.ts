@@ -932,6 +932,7 @@ async function walkHelp() {
       'click',
       () => {
         sheet.classList.add('is-hidden');
+        if (!COARSE) canvas.requestPointerLock?.()?.catch?.(lockFailed); // inside this click: finds out at once if the frame refuses
         done();
       },
       { once: true }
@@ -1328,14 +1329,20 @@ function startSpray() {
   isHitting = false;
   lastHit = null;
 }
-// Embedded frames (Reddit's post webview) can refuse pointer lock: then the mouse looks by
-// dragging (right button looks only, left button sprays and steers).
+// Embedded frames (Reddit's post webview) can refuse pointer lock. Then the cursor hides,
+// the crosshair stays centred, moving the mouse turns the view, and resting it near an
+// edge keeps turning that way (the cursor itself can't leave the frame).
 let noLock = false;
+let mouseInside = false;
+const mouseAt = new THREE.Vector2();
+const EDGE = 0.12; // share of the frame at each side where the view keeps turning
+const edgePush = (u: number) => (u < EDGE ? (u - EDGE) / EDGE : u > 1 - EDGE ? (u - 1 + EDGE) / EDGE : 0);
 function lockFailed() {
   if (noLock) return;
   noLock = true;
-  ui.toast('Drag with the mouse to look around');
+  ui.toast('Move the mouse to look · rest it at an edge to keep turning');
 }
+canvas.addEventListener('pointerleave', () => (mouseInside = false));
 document.addEventListener('pointerlockerror', lockFailed);
 // Walk-mode look and joystick.
 let lookId = -1;
@@ -1359,9 +1366,9 @@ function joyEnd() {
 canvas.addEventListener('pointermove', (e) => {
   if (!walking()) return;
   if (e.pointerType === 'mouse') {
-    if (document.pointerLockElement === canvas) walker.look(e.movementX * 0.0022, e.movementY * 0.0022);
-    else if (e.buttons) walker.look((e.clientX - lookLast.x) * 0.004, (e.clientY - lookLast.y) * 0.004);
-    lookLast.set(e.clientX, e.clientY);
+    if (document.pointerLockElement === canvas || noLock) walker.look(e.movementX * 0.0022, e.movementY * 0.0022);
+    mouseAt.set(e.clientX, e.clientY);
+    mouseInside = true;
   } else if (e.pointerId === joyId) {
     const d = new THREE.Vector2(e.clientX - joyO.x, e.clientY - joyO.y);
     if (d.length() > 56) d.setLength(56);
@@ -1527,6 +1534,11 @@ function frame() {
     carBox.setFromObject(job().wash.mesh);
     const p = walker.pos;
     walker.ceiling = p.x > CANOPY.min.x && p.x < CANOPY.max.x && p.z > CANOPY.min.z && p.z < CANOPY.max.z ? CANOPY.max.y - 0.1 : Infinity;
+    if (noLock && mouseInside) {
+      const ex = edgePush(mouseAt.x / innerWidth);
+      const ey = edgePush(mouseAt.y / innerHeight);
+      if (ex || ey) walker.look(ex * 2.4 * dt, ey * 1.2 * dt);
+    }
     walker.update(dt, heightAt, BOUNDS, camera);
     // Body sounds: a step every stride (shorter when crouched), push-off and landing.
     const onCar = walker.pos.y > 0.25;
