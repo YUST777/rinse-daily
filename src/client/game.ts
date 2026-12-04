@@ -924,7 +924,7 @@ async function walkHelp() {
     ? 'Turn your phone sideways to walk around the car and jump on it.<br>Or stay upright: tap a part, hold to spray.'
     : COARSE
       ? 'Left thumb: walk &middot; Drag right side: look<br>Hold <b>Spray</b> &middot; <b>Jump</b> onto the car &middot; <b>Crouch</b> for wheels'
-      : '<b>WASD</b> walk &middot; <b>Mouse</b> look &middot; <b>Hold click</b> spray<br><b>Space</b> jump onto the car &middot; <b>Shift</b> crouch for wheels';
+      : '<b>WASD</b> walk &middot; <b>Mouse</b> (or drag) look &middot; <b>Hold click</b> spray<br><b>Space</b> jump onto the car &middot; <b>Shift</b> crouch for wheels';
   sheet.classList.remove('is-hidden');
   sfx.ui('popup');
   await new Promise<void>((done) =>
@@ -1271,7 +1271,7 @@ canvas.addEventListener(
     if (walkMode()) {
       e.stopImmediatePropagation(); // no orbiting
       if (e.pointerType === 'mouse') {
-        if (!document.pointerLockElement) canvas.requestPointerLock?.()?.catch?.(() => {});
+        if (!document.pointerLockElement && !noLock) canvas.requestPointerLock?.()?.catch?.(lockFailed);
         if (e.button === 0) tryFire();
       } else if (e.clientX < innerWidth * 0.45) joyStart(e);
       else lookId = e.pointerId;
@@ -1328,6 +1328,15 @@ function startSpray() {
   isHitting = false;
   lastHit = null;
 }
+// Embedded frames (Reddit's post webview) can refuse pointer lock: then the mouse looks by
+// dragging (right button looks only, left button sprays and steers).
+let noLock = false;
+function lockFailed() {
+  if (noLock) return;
+  noLock = true;
+  ui.toast('Drag with the mouse to look around');
+}
+document.addEventListener('pointerlockerror', lockFailed);
 // Walk-mode look and joystick.
 let lookId = -1;
 const lookLast = new THREE.Vector2();
@@ -1351,6 +1360,8 @@ canvas.addEventListener('pointermove', (e) => {
   if (!walking()) return;
   if (e.pointerType === 'mouse') {
     if (document.pointerLockElement === canvas) walker.look(e.movementX * 0.0022, e.movementY * 0.0022);
+    else if (e.buttons) walker.look((e.clientX - lookLast.x) * 0.004, (e.clientY - lookLast.y) * 0.004);
+    lookLast.set(e.clientX, e.clientY);
   } else if (e.pointerId === joyId) {
     const d = new THREE.Vector2(e.clientX - joyO.x, e.clientY - joyO.y);
     if (d.length() > 56) d.setLength(56);
@@ -1917,6 +1928,6 @@ if (location.search.includes('debug')) {
     },
     rinseSfx: () => sfx,
     rinseLook: (dx: number, dy: number) => walker.look(dx, dy),
-    rinseState: () => ({ roundIx, stage, focus, playing, flying, total: jobs.map((j) => Array.from(j.wash.total)), cover: jobs[roundIx]?.wash.foamCover, feet: walker.pos.toArray().map((v) => +v.toFixed(2)) }),
+    rinseState: () => ({ roundIx, stage, focus, playing, flying, total: jobs.map((j) => Array.from(j.wash.total)), cover: jobs[roundIx]?.wash.foamCover, feet: walker.pos.toArray().map((v) => +v.toFixed(2)), yaw: +walker.yaw.toFixed(3), lock: !!document.pointerLockElement }),
   });
 }
