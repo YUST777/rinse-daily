@@ -34,7 +34,8 @@ export type FinishRequest = { date: string; seconds: number };
 export type FinishResponse = { type: 'finish'; result: Result; coins: number; seed: SeedKind | null; top: Top[] };
 
 // Time card: the player's result posted as their own comment on the post (once a day).
-export type ShareResponse = { type: 'share'; ok: boolean };
+// coins/bonus: set when this tap actually posted the card (the posting bonus was paid).
+export type ShareResponse = { type: 'share'; ok: boolean; coins?: number; bonus?: number };
 export type RecapResponse = { type: 'recap'; url: string };
 
 // Overtime: extra jobs after the daily shift, paid per job up to a daily cap.

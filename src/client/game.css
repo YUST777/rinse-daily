@@ -1020,22 +1020,44 @@ body.car-round #ctl-mode { display: inline-flex; }
 
 /* Garden */
 #garden-go { width: 100%; margin-top: 8px; justify-content: center; }
-.garden-hud {
-  position: fixed; left: 14px; right: 14px; bottom: max(16px, env(safe-area-inset-bottom)); z-index: 5;
-  display: flex; flex-direction: column; align-items: center; gap: 10px; pointer-events: none;
-}
+.garden-hud { position: fixed; inset: 0; z-index: 5; pointer-events: none; }
 .garden-hud > * { pointer-events: auto; }
-.garden-hud .hint { margin: 0; }
-.garden-seeds { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; }
-.seed-chip { background: var(--panel); border: 1px solid var(--line); border-radius: 999px; padding: 6px 12px; font-size: 14px; display: inline-flex; align-items: center; gap: 6px; backdrop-filter: blur(8px); }
-.seed-chip i, .seed-btn i { width: 12px; height: 12px; border-radius: 50%; display: inline-block; }
-.seed-sunflower i { background: #ffc93c; }
-.seed-tulip i { background: #e0453a; }
-.seed-tomato i { background: #ff6b3d; box-shadow: inset 0 -3px 0 #c43a1e; }
+.garden-back {
+  position: absolute; left: 14px; top: max(14px, env(safe-area-inset-top));
+  display: inline-flex; align-items: center; gap: 4px; height: 40px; padding: 0 14px 0 8px;
+  border-radius: 999px; background: var(--panel); border: 1px solid var(--line);
+  backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); font-weight: 800;
+}
+.garden-back svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
+/* The tip says its piece, then gets out of the way. */
+.garden-tip {
+  position: absolute; left: 50%; bottom: calc(max(16px, env(safe-area-inset-bottom)) + 86px); transform: translateX(-50%);
+  width: max-content; max-width: calc(100% - 28px); padding: 8px 14px; border-radius: 999px;
+  background: var(--panel); border: 1px solid var(--line); font-size: 13px; font-weight: 700; text-align: center;
+  pointer-events: none; animation: tip-out 0.6s 6s ease-in forwards;
+}
+.garden-hud.is-hidden .garden-tip { animation: none; }
+@keyframes tip-out { to { opacity: 0; translate: 0 8px; } }
+.garden-seeds {
+  position: absolute; left: 50%; bottom: max(16px, env(safe-area-inset-bottom)); transform: translateX(-50%);
+  display: flex; gap: 4px; padding: 6px; border-radius: 22px;
+  background: var(--panel); border: 1px solid var(--line); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+}
+.seed-chip {
+  position: relative; display: flex; flex-direction: column; align-items: center; gap: 2px;
+  width: 72px; padding: 6px 4px 5px; border-radius: 16px; font-size: 11px; font-weight: 800; color: var(--mute);
+}
+.seed-chip svg { width: 34px; height: 34px; }
+.seed-chip b {
+  position: absolute; top: 2px; right: 12px; min-width: 20px; height: 20px; padding: 0 5px; border-radius: 10px;
+  display: grid; place-items: center; background: var(--hivis); color: var(--ink); font-size: 12px; font-weight: 900;
+}
+.seed-chip.is-out { opacity: 0.4; }
+.seed-chip.is-out b { background: rgba(255, 255, 255, 0.2); color: var(--foam); }
 .seed-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin: 12px 0; }
 .seed-btn { flex-direction: column; gap: 4px; min-height: 84px; justify-content: center; }
 .seed-btn small { opacity: 0.7; font-size: 12px; }
-.seed-btn i { width: 22px; height: 22px; }
+.seed-btn svg { width: 40px; height: 40px; }
 #seed-cancel { width: 100%; justify-content: center; }
 #seed-pick { z-index: 20; }
 

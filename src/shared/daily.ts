@@ -94,6 +94,8 @@ export const shiftFor = (date: string): Shift => {
 // Overtime: more random shifts after the daily one (not shared by everyone, so no
 // ranking). Pay is per job, capped per day.
 export const OVERTIME_CAP = 15;
+// Coins for posting your time card: once per shift (daily or overtime), so it can't be farmed.
+export const SHARE_BONUS = 10;
 export const overtimePay = (model: string) => (model.startsWith('car_') ? 20 : 8);
 export const OVERTIME_MODELS = [...DISHES, ...ITEMS, ...CARS].map((j) => j.model);
 // Overtime shift: a full day's set (a dish, an object, then a car), rolled at random.

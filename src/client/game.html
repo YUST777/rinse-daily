@@ -97,9 +97,9 @@
 
     <!-- Garden: seed bag, hint, back -->
     <div class="garden-hud is-hidden" id="garden-hud">
-      <div class="garden-seeds" id="garden-seeds"></div>
-      <p class="hint">Tap an empty plot to plant &middot; hold on a plant to water it &middot; tap a ripe one to harvest</p>
-      <button class="btn btn-ghost" id="garden-back">Back</button>
+      <button class="garden-back" id="garden-back" aria-label="Back to results"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7" /></svg>Back</button>
+      <p class="garden-tip">Tap a plot to plant &middot; hold to water &middot; tap a ripe one to harvest</p>
+      <div class="garden-seeds" id="garden-seeds" aria-label="Your seeds"></div>
     </div>
     <section class="sheet is-hidden" id="seed-pick">
       <h2>Plant a seed</h2>
@@ -122,7 +122,7 @@
         <img class="timecard-gif is-hidden" id="timecard-gif" alt="Recap: your car from filthy to spotless" />
         <figcaption><span id="timecard-text"></span><small id="timecard-note"></small></figcaption>
       </figure>
-      <button class="btn btn-main is-hidden" id="share">Post it in the comments</button>
+      <button class="btn btn-main is-hidden" id="share">Post it in the comments · +10</button>
       <button class="btn btn-ghost is-hidden" id="go-today">Play today’s Rinse</button>
       <!-- Everything else is one tap away: each tile opens its own panel. -->
       <nav class="tiles" aria-label="More">

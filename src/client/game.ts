@@ -14,7 +14,7 @@ import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { acceleratedRaycast, computeBoundsTree } from 'three-mesh-bvh';
 import { navigateTo } from '@devvit/web/client';
-import { UPGRADES, dayKey, overtimeShift, shiftFor, type Round, type Shift, type UpgradeKind } from '../shared/daily';
+import { SHARE_BONUS, UPGRADES, dayKey, overtimeShift, shiftFor, type Round, type Shift, type UpgradeKind } from '../shared/daily';
 import { applyGarden, newGarden, readGarden, RIPE, seedDrop, SEEDS, type Garden, type SeedKind } from '../shared/garden';
 import type { GardenRequest, GardenResponse } from '../shared/api';
 import type { RecapResponse, ShareResponse } from '../shared/api';
@@ -28,6 +28,7 @@ import { buildEnv, buildSky, buildNature, natureTime, skyEnvironment } from './s
 import { BED_CENTER, GardenBed } from './gardenbed';
 import { Walker } from './walk';
 import { ui } from './ui';
+import { SEED_ICON } from './seedIcons';
 import { Props } from './props';
 
 type Stage = 'soap' | 'blast' | 'rinse';
@@ -1060,7 +1061,7 @@ function showResult(r: Result) {
   ui.board(init.top, init.username, canShare);
   const shareBtn = document.getElementById('share') as HTMLButtonElement;
   shareBtn.disabled = false;
-  shareBtn.textContent = 'Post it in the comments';
+  shareBtn.textContent = `Post it in the comments · +${SHARE_BONUS}`;
   // Same line the server posts (routes/api.ts /share) under the recap GIF.
   const clock = (x: number) => `${Math.floor(x / 60)}:${String(Math.floor(x % 60)).padStart(2, '0')}`;
   document.getElementById('timecard-text')!.textContent = (
@@ -1116,7 +1117,7 @@ function gotSeed(seed: SeedKind) {
 
 function drawGardenHud() {
   document.getElementById('garden-seeds')!.innerHTML = (Object.keys(SEEDS) as SeedKind[])
-    .map((k) => `<span class="seed-chip seed-${k}"><i></i>${SEEDS[k].label} <b>${garden.seeds[k] ?? 0}</b></span>`)
+    .map((k) => `<span class="seed-chip${(garden.seeds[k] ?? 0) < 1 ? ' is-out' : ''}" title="${SEEDS[k].label}">${SEED_ICON[k]}<b>${garden.seeds[k] ?? 0}</b><small>${SEEDS[k].label}</small></span>`)
     .join('');
 }
 
@@ -1153,6 +1154,7 @@ async function doGarden(a: GardenRequest, popPlot = -1) {
 
 async function enterGarden() {
   document.getElementById('result')!.classList.add('is-hidden');
+  for (const id of ['hud', 'edge-knob']) document.getElementById(id)!.classList.add('is-hidden'); // the garden has its own HUD
   gardenMode = true;
   controls.autoRotate = false;
   controls.minDistance = 1.6;
@@ -1174,7 +1176,7 @@ function leaveGarden() {
 function pickSeed(plot: number) {
   const sheet = document.getElementById('seed-pick')!;
   document.getElementById('seed-row')!.innerHTML = (Object.keys(SEEDS) as SeedKind[])
-    .map((k) => `<button class="btn seed-btn seed-${k}" data-seed="${k}" ${(garden.seeds[k] ?? 0) < 1 ? 'disabled' : ''}><i></i>${SEEDS[k].label}<small>${garden.seeds[k] ?? 0} left</small></button>`)
+    .map((k) => `<button class="btn seed-btn seed-${k}" data-seed="${k}" ${(garden.seeds[k] ?? 0) < 1 ? 'disabled' : ''}>${SEED_ICON[k]}${SEEDS[k].label}<small>${garden.seeds[k] ?? 0} left</small></button>`)
     .join('');
   sheet.classList.remove('is-hidden');
   document.getElementById('seed-row')!.onclick = (e) => {
@@ -1255,6 +1257,12 @@ document.getElementById('share')!.addEventListener('click', async (e) => {
   if (res?.ok) {
     if (ot) otShared = true;
     else init.shared = true;
+    if (res.coins !== undefined && res.bonus) {
+      wallet.coins = res.coins + (wallet.coins - banked);
+      banked = res.coins;
+      ui.coins(wallet.coins, res.bonus);
+      ui.toast(`+${res.bonus} coins for sharing!`);
+    }
     b.classList.add('is-hidden');
     document.getElementById('timecard-note')!.textContent = 'Posted ✓ Scroll down to the comments';
     sfx.coin();

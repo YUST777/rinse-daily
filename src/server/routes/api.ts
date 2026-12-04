@@ -2,7 +2,7 @@ import { Hono } from 'hono';
 import { context, media, redis, reddit, settings } from '@devvit/web/server';
 import type { FinishRequest, FinishResponse, RecapResponse, ShareResponse, Top, GardenRequest, GardenResponse, InitResponse, Levels, OvertimeRequest, OvertimeResponse, Result, UpgradeRequest, UpgradeResponse } from '../../shared/api';
 import { applyGarden, readGarden, seedDrop, type SeedKind } from '../../shared/garden';
-import { OVERTIME_CAP, OVERTIME_MODELS, UPGRADES, dayKey, overtimePay, shiftFor } from '../../shared/daily';
+import { OVERTIME_CAP, OVERTIME_MODELS, SHARE_BONUS, UPGRADES, dayKey, overtimePay, shiftFor } from '../../shared/daily';
 import { postDate } from '../core/post';
 
 type ErrorResponse = { status: 'error'; message: string };
@@ -302,7 +302,8 @@ api.post('/share', async (c) => {
     await redis.del(lockKey); // let them try again
     return c.json<ErrorResponse>({ status: 'error', message: 'could not post' }, 502);
   }
-  return c.json<ShareResponse>({ type: 'share', ok: true });
+  const coins = await redis.hIncrBy(userKey(username), 'coins', SHARE_BONUS); // the lock above makes this once per shift
+  return c.json<ShareResponse>({ type: 'share', ok: true, coins, bonus: SHARE_BONUS });
 });
 
 api.post('/overtime', async (c) => {
