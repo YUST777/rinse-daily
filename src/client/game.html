@@ -136,21 +136,21 @@
     </section>
 
     <div class="loading" id="loading">
-      <!-- The pool fills with the load (--p 0..1); the duck rides the waterline. -->
-      <div class="pool" id="pool" aria-hidden="true">
-        <div class="water">
-          <div class="waves back"><svg class="wave" viewBox="0 0 240 20" preserveAspectRatio="none"><path d="M0 10 Q30 0 60 10 T120 10 T180 10 T240 10 V20 H0z"/></svg><svg class="wave" viewBox="0 0 240 20" preserveAspectRatio="none"><path d="M0 10 Q30 0 60 10 T120 10 T180 10 T240 10 V20 H0z"/></svg></div>
-          <div class="waves front"><svg class="wave" viewBox="0 0 240 20" preserveAspectRatio="none"><path d="M0 10 Q30 0 60 10 T120 10 T180 10 T240 10 V20 H0z"/></svg><svg class="wave" viewBox="0 0 240 20" preserveAspectRatio="none"><path d="M0 10 Q30 0 60 10 T120 10 T180 10 T240 10 V20 H0z"/></svg></div>
-          <div class="foamline"></div>
-          <i class="bub"></i><i class="bub"></i><i class="bub"></i><i class="bub"></i><i class="bub"></i>
-        </div>
+      <!-- The whole screen fills with water as the game loads (--p 0..1); a duck peeks over the top. -->
+      <div class="water" aria-hidden="true">
+        <div class="wave back"><svg viewBox="0 0 400 40" preserveAspectRatio="none"><path d="M0 20 C50 6 100 6 150 20 S250 34 300 20 S350 6 400 20 V40 H0z"/><path class="crest" d="M0 20 C50 6 100 6 150 20 S250 34 300 20 S350 6 400 20"/></svg><svg viewBox="0 0 400 40" preserveAspectRatio="none"><path d="M0 20 C50 6 100 6 150 20 S250 34 300 20 S350 6 400 20 V40 H0z"/><path class="crest" d="M0 20 C50 6 100 6 150 20 S250 34 300 20 S350 6 400 20"/></svg></div>
         <div class="duck">
-          <svg viewBox="0 0 64 52">
-            <path class="duck-body" d="M6 30c0-8 8-12 18-11 4-9 2-17 12-18 9-1 14 6 13 13l-3 4c7 1 11 5 11 11 0 12-12 20-27 20S6 43 6 30z"/>
-            <path class="duck-wing" d="M20 30c6-4 14-3 18 2-4 6-13 7-18-2z"/>
-            <path class="duck-beak" d="M48 12l12 3-11 5z"/>
-            <circle class="duck-eye" cx="40" cy="10" r="2.6"/>
+          <svg viewBox="0 0 100 92">
+            <path class="duck-tuft" d="M52 10c4-8 14-9 18-4-6 0-9 3-11 7z"/>
+            <circle class="duck-head" cx="50" cy="52" r="38"/>
+            <circle class="duck-eye" cx="37" cy="54" r="5.5"/><circle class="duck-eye" cx="63" cy="54" r="5.5"/>
+            <circle class="duck-shine" cx="39" cy="52" r="1.8"/><circle class="duck-shine" cx="65" cy="52" r="1.8"/>
+            <path class="duck-beak" d="M33 70c6-6 28-6 34 0-4 7-30 7-34 0z"/>
           </svg>
+        </div>
+        <div class="wave front"><svg viewBox="0 0 400 40" preserveAspectRatio="none"><path d="M0 20 C50 6 100 6 150 20 S250 34 300 20 S350 6 400 20 V40 H0z"/><path class="crest" d="M0 20 C50 6 100 6 150 20 S250 34 300 20 S350 6 400 20"/></svg><svg viewBox="0 0 400 40" preserveAspectRatio="none"><path d="M0 20 C50 6 100 6 150 20 S250 34 300 20 S350 6 400 20 V40 H0z"/><path class="crest" d="M0 20 C50 6 100 6 150 20 S250 34 300 20 S350 6 400 20"/></svg></div>
+        <div class="deep">
+          <i class="bub"></i><i class="bub"></i><i class="bub"></i><i class="bub"></i>
         </div>
       </div>
       <b class="load-pct" id="load-pct" aria-hidden="true"></b>

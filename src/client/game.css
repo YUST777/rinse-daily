@@ -730,7 +730,7 @@ button {
   z-index: 60; /* above the HUD, the sound button and the reticle */
 }
 
-/* Duck pool loader: the water level is the load (--p), the number counts up with it. */
+/* Duck loader: the whole screen is a pool filling with the load (--p); the duck rides the top. */
 @property --pct {
   syntax: '<integer>';
   inherits: true;
@@ -739,135 +739,143 @@ button {
 .loading {
   --p: 0;
   --pct: 0;
+  --lvl: calc(var(--p) * 58% + 20%); /* water height: a shallow pool at 0%, most of the screen at 100% */
+  overflow: hidden;
+  background: linear-gradient(#e9f8ff, #bfe9fb 70%);
   transition: --pct 0.9s ease-out;
 }
-.pool {
-  position: relative;
-  width: 210px;
-  height: 140px;
-  border-radius: 30px;
-  overflow: hidden;
-  background: linear-gradient(#13283a, #0d1d2b);
-  border: 3px solid rgba(242, 249, 255, 0.14);
-  box-shadow: inset 0 6px 18px rgba(0, 0, 0, 0.45);
-}
-.water {
+.loading .water {
   position: absolute;
   left: 0;
   right: 0;
   bottom: 0;
-  height: calc(var(--p) * 62% + 8%); /* a puddle at 0%, room for the duck at 100% */
-  background: linear-gradient(#39d5ff, #1683b8);
-  transition: height 0.9s cubic-bezier(0.3, 1.3, 0.5, 1);
+  height: var(--lvl);
+  transition: height 1s cubic-bezier(0.3, 1.25, 0.5, 1);
 }
-.waves {
+.loading .deep {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(#39d5ff, #1478b0);
+  overflow: hidden;
+}
+.loading .wave {
   position: absolute;
   left: 0;
-  top: -9px;
+  bottom: calc(100% - 2px);
   width: 200%;
-  height: 10px;
+  height: 34px;
   display: flex;
-  animation: slosh 2.4s linear infinite;
+  animation: slosh 5s linear infinite;
 }
-.waves svg {
+.loading .wave svg {
   width: 50%;
   height: 100%;
 }
-.waves.back {
-  top: -12px;
-  opacity: 0.55;
-  animation-duration: 3.6s;
+.loading .wave.front path {
+  fill: #39d5ff;
+}
+.loading .wave .crest {
+  fill: none;
+  stroke: #f2f9ff; /* the foam crest: the top curve only, so the tiles join seamlessly */
+  stroke-width: 3;
+  vector-effect: non-scaling-stroke;
+}
+.loading .wave.back .crest {
+  stroke: none;
+}
+.loading .wave.back {
+  bottom: calc(100% - 2px);
+  height: 46px; /* taller than the front swell, so its crests show behind it with no gap */
+  animation-duration: 8s;
   animation-direction: reverse;
 }
-.wave path {
-  fill: #39d5ff;
+.loading .wave.back path {
+  fill: #9fe2fb;
 }
 @keyframes slosh {
   to {
     transform: translateX(-50%);
   }
 }
-/* Suds riding the surface. */
-.foamline {
-  position: absolute;
-  left: -20px;
-  right: -20px;
-  top: -7px;
-  height: 14px;
-  background:
-    radial-gradient(circle at 9px 8px, #f2f9ff 6px, transparent 6.5px) 0 0 / 22px 14px repeat-x,
-    radial-gradient(circle at 6px 9px, rgba(242, 249, 255, 0.8) 4.5px, transparent 5px) 11px 1px / 17px 14px repeat-x;
-  animation: suds 3s ease-in-out infinite alternate;
-}
-@keyframes suds {
-  to {
-    background-position: 14px 1px, -6px 0;
-  }
-}
-.bub {
-  position: absolute;
-  bottom: 0;
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  border: 1.5px solid rgba(242, 249, 255, 0.75);
-  animation: rise 2.6s ease-in infinite;
-}
-.bub:nth-child(4) { left: 18%; animation-delay: 0.2s; }
-.bub:nth-child(5) { left: 37%; width: 5px; height: 5px; animation-delay: 1.3s; }
-.bub:nth-child(6) { left: 58%; animation-delay: 0.7s; }
-.bub:nth-child(7) { left: 74%; width: 9px; height: 9px; animation-delay: 1.9s; }
-.bub:nth-child(8) { left: 88%; width: 5px; height: 5px; animation-delay: 1s; }
-@keyframes rise {
-  from { transform: translateY(0); opacity: 0; }
-  20% { opacity: 1; }
-  to { transform: translateY(-95px); opacity: 0; }
-}
-/* The duck sits in the water: its bottom a little under the surface, and it paddles side to side. */
-.duck {
+/* Head out of the water, chin under the crest, bobbing and tilting with the swell. */
+.loading .duck {
   position: absolute;
   left: 50%;
-  width: 58px;
-  margin-left: -29px;
-  bottom: calc(var(--p) * 62% + 8% - 14px);
-  transition: bottom 0.9s cubic-bezier(0.3, 1.3, 0.5, 1);
-  animation: paddle 5s ease-in-out infinite;
+  bottom: calc(100% + 4px); /* eyes and beak above the crest, chin in the water */
+  width: 92px;
+  margin-left: -46px;
+  animation: bob 2.2s ease-in-out infinite;
+  transform-origin: 50% 90%;
 }
-.duck svg {
+.loading .duck svg {
   display: block;
   width: 100%;
-  animation: bob 1.3s ease-in-out infinite;
-  transform-origin: 50% 80%;
-}
-@keyframes paddle {
-  0% { translate: -46px 0; scale: 1 1; }
-  45% { translate: 46px 0; scale: 1 1; }
-  50% { translate: 46px 0; scale: -1 1; } /* turn round at each end */
-  95% { translate: -46px 0; scale: -1 1; }
-  100% { translate: -46px 0; scale: 1 1; }
 }
 @keyframes bob {
-  0%, 100% { transform: translateY(0) rotate(-4deg); }
-  50% { transform: translateY(3px) rotate(4deg); }
+  0%, 100% { transform: translateY(0) rotate(-5deg); }
+  50% { transform: translateY(7px) rotate(5deg); }
 }
-.duck-body { fill: #ffcf33; }
-.duck-wing { fill: #f0b400; }
-.duck-beak { fill: #ff8a2b; }
+.duck-head { fill: #ffd23f; }
+.duck-tuft { fill: #f2b705; }
 .duck-eye { fill: #0a1520; }
+.duck-shine { fill: #fff; }
+.duck-beak { fill: #ff8a2b; }
+.loading .bub {
+  position: absolute;
+  bottom: -10px;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  border: 2px solid rgba(242, 249, 255, 0.6);
+  animation: rise 4s ease-in infinite;
+}
+.loading .bub:nth-child(1) { left: 16%; }
+.loading .bub:nth-child(2) { left: 38%; width: 6px; height: 6px; animation-delay: 1.4s; }
+.loading .bub:nth-child(3) { left: 67%; width: 12px; height: 12px; animation-delay: 2.5s; }
+.loading .bub:nth-child(4) { left: 85%; animation-delay: 0.8s; }
+@keyframes rise {
+  from { transform: translateY(0); opacity: 0; }
+  15% { opacity: 1; }
+  to { transform: translateY(-60vh); opacity: 0; }
+}
 .load-pct {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: calc(max(28px, env(safe-area-inset-bottom)) + 30px);
+  line-height: 1;
+  text-align: center;
   counter-reset: pct var(--pct);
-  color: var(--foam);
-  font-size: 30px;
+  color: rgba(242, 249, 255, 0.92);
+  font-size: 44px;
   font-weight: 900;
   font-variant-numeric: tabular-nums;
 }
 .load-pct::after {
   content: counter(pct) '%';
 }
-.loading.is-msg .pool,
-.loading.is-msg .load-pct {
+#loading-text {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: max(28px, env(safe-area-inset-bottom));
+  text-align: center;
+  color: rgba(242, 249, 255, 0.85);
+  font-size: 15px;
+}
+/* Plain messages (errors, next job): the old dark card, no pool. */
+.loading.is-msg {
+  background: var(--ink);
+}
+.loading.is-msg .load-pct,
+.loading.is-msg .water {
   display: none;
 }
+.loading.is-msg #loading-text {
+  position: static;
+  color: var(--mute);
+}
+
 @media (max-width: 520px) {
   .parts {
     width: 148px;
