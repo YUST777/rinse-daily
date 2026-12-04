@@ -730,7 +730,8 @@ button {
   z-index: 60; /* above the HUD, the sound button and the reticle */
 }
 
-/* Duck loader: the whole screen is a pool filling with the load (--p); the duck rides the top. */
+/* Loader = filling the wash tank. The nozzle's jet fills it with the load (--p) over a
+   muddy wash-bay wall; soapy water with a suds crest rises, the bay's bath duck floats on it. */
 @property --pct {
   syntax: '<integer>';
   inherits: true;
@@ -739,10 +740,66 @@ button {
 .loading {
   --p: 0;
   --pct: 0;
-  --lvl: calc(var(--p) * 58% + 20%); /* water height: a shallow pool at 0%, most of the screen at 100% */
+  --lvl: calc(var(--p) * 58% + 20%); /* water height */
   overflow: hidden;
-  background: linear-gradient(#e9f8ff, #bfe9fb 70%);
+  background: #dfe6ea;
   transition: --pct 0.9s ease-out;
+}
+/* The bay wall: pale tiles with grout, mud splats on them. */
+.loading .bay {
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(rgba(10, 21, 32, 0.07) 2px, transparent 2px) 0 0 / 56px 56px,
+    linear-gradient(90deg, rgba(10, 21, 32, 0.07) 2px, transparent 2px) 0 0 / 56px 56px,
+    linear-gradient(#eef3f6, #cfd9df);
+}
+.loading .splat {
+  position: absolute;
+  left: var(--x);
+  top: var(--y);
+  width: var(--s);
+  rotate: var(--r);
+  fill: #6b4a2b;
+  opacity: 0.7;
+}
+/* The pressure-washer wand comes down from the top, rings in the game's gun blue. */
+.loading .nozzle {
+  position: absolute;
+  top: -8px;
+  right: 18%;
+  width: 34px;
+  margin-right: -17px;
+  animation: aim 3s ease-in-out infinite;
+  transform-origin: 50% 0;
+}
+.loading .nozzle svg { display: block; width: 100%; }
+.loading .wand { fill: #d9e2e8; }
+.loading .ring { fill: #2fb4e8; }
+.loading .tip { fill: #9aa8b2; }
+@keyframes aim {
+  0%, 100% { rotate: -2deg; }
+  50% { rotate: 2deg; }
+}
+/* The jet: from the tip down to the water, shortening as the tank fills. */
+.loading .jet {
+  position: absolute;
+  top: 92px;
+  bottom: calc(var(--lvl) + 6px);
+  right: 18%;
+  width: 8px;
+  margin-right: -4px;
+  border-radius: 4px;
+  /* a glossy stream: bright core, faint ripples running down it */
+  background:
+    repeating-linear-gradient(180deg, rgba(255, 255, 255, 0) 0 18px, rgba(255, 255, 255, 0.45) 18px 24px) 0 0 / 100% 42px,
+    linear-gradient(90deg, rgba(57, 213, 255, 0.75), #f2f9ff 50%, rgba(57, 213, 255, 0.75));
+  box-shadow: 0 0 12px rgba(57, 213, 255, 0.6);
+  animation: pour 0.35s linear infinite;
+  transition: bottom 1s cubic-bezier(0.3, 1.25, 0.5, 1);
+}
+@keyframes pour {
+  to { background-position: 0 42px, 0 0; }
 }
 .loading .water {
   position: absolute;
@@ -763,60 +820,80 @@ button {
   left: 0;
   bottom: calc(100% - 2px);
   width: 200%;
-  height: 34px;
+  height: 30px;
   display: flex;
   animation: slosh 5s linear infinite;
 }
-.loading .wave svg {
-  width: 50%;
-  height: 100%;
-}
-.loading .wave.front path {
-  fill: #39d5ff;
-}
-.loading .wave .crest {
-  fill: none;
-  stroke: #f2f9ff; /* the foam crest: the top curve only, so the tiles join seamlessly */
-  stroke-width: 3;
-  vector-effect: non-scaling-stroke;
-}
-.loading .wave.back .crest {
-  stroke: none;
-}
+.loading .wave svg { width: 50%; height: 100%; }
+.loading .wave.front path { fill: #39d5ff; }
 .loading .wave.back {
-  bottom: calc(100% - 2px);
-  height: 46px; /* taller than the front swell, so its crests show behind it with no gap */
+  height: 42px;
   animation-duration: 8s;
   animation-direction: reverse;
 }
-.loading .wave.back path {
-  fill: #9fe2fb;
-}
+.loading .wave.back path { fill: #9fe2fb; }
 @keyframes slosh {
-  to {
-    transform: translateX(-50%);
-  }
+  to { transform: translateX(-50%); }
 }
-/* Head out of the water, chin under the crest, bobbing and tilting with the swell. */
+/* Soap suds riding the crest: two rows of bubbles drifting against each other. */
+.loading .suds {
+  position: absolute;
+  left: -30px;
+  right: -30px;
+  bottom: calc(100% + 2px);
+  height: 22px;
+  z-index: 1;
+  background:
+    radial-gradient(circle at 12px 14px, #fff 9px, rgba(255, 255, 255, 0) 9.5px) 0 0 / 30px 22px repeat-x,
+    radial-gradient(circle at 8px 15px, rgba(242, 249, 255, 0.92) 6.5px, rgba(255, 255, 255, 0) 7px) 15px 2px / 21px 22px repeat-x;
+  animation: suds 4s ease-in-out infinite alternate;
+}
+@keyframes suds {
+  to { background-position: 20px 0, -10px 2px; }
+}
+/* Where the jet hits: droplets kicked up and falling back. */
+.loading .splash {
+  position: absolute;
+  right: 18%;
+  bottom: calc(100% + 8px);
+  z-index: 2;
+}
+.loading .splash i {
+  position: absolute;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #f2f9ff;
+  animation: drop 0.8s ease-out infinite;
+}
+.loading .splash i:nth-child(1) { --dx: -26px; --dy: -30px; }
+.loading .splash i:nth-child(2) { --dx: -12px; --dy: -42px; animation-delay: 0.15s; }
+.loading .splash i:nth-child(3) { --dx: 6px; --dy: -38px; animation-delay: 0.3s; }
+.loading .splash i:nth-child(4) { --dx: 20px; --dy: -26px; animation-delay: 0.45s; }
+.loading .splash i:nth-child(5) { --dx: -4px; --dy: -22px; animation-delay: 0.6s; }
+@keyframes drop {
+  from { transform: translate(-3px, 0); opacity: 1; }
+  50% { transform: translate(calc(var(--dx) * 0.7 - 3px), var(--dy)); }
+  to { transform: translate(calc(var(--dx) - 3px), 4px); opacity: 0; }
+}
+/* The bath duck from the bay, bobbing on the suds. */
 .loading .duck {
   position: absolute;
-  left: 50%;
-  bottom: calc(100% + 4px); /* eyes and beak above the crest, chin in the water */
-  width: 92px;
-  margin-left: -46px;
+  left: 34%;
+  bottom: calc(100% - 16px); /* floats: the body rides on the suds, not under them */
+  width: 112px;
+  margin-left: -56px;
+  z-index: 1;
   animation: bob 2.2s ease-in-out infinite;
-  transform-origin: 50% 90%;
+  transform-origin: 50% 80%;
 }
-.loading .duck svg {
-  display: block;
-  width: 100%;
-}
+.loading .duck svg { display: block; width: 100%; }
 @keyframes bob {
-  0%, 100% { transform: translateY(0) rotate(-5deg); }
-  50% { transform: translateY(7px) rotate(5deg); }
+  0%, 100% { transform: translateY(0) rotate(-4deg); }
+  50% { transform: translateY(6px) rotate(4deg); }
 }
-.duck-head { fill: #ffd23f; }
-.duck-tuft { fill: #f2b705; }
+.duck-body { fill: #ffd21f; }
+.duck-wing { fill: #ffc400; }
 .duck-eye { fill: #0a1520; }
 .duck-shine { fill: #fff; }
 .duck-beak { fill: #ff8a2b; }
@@ -846,7 +923,7 @@ button {
   line-height: 1;
   text-align: center;
   counter-reset: pct var(--pct);
-  color: rgba(242, 249, 255, 0.92);
+  color: rgba(242, 249, 255, 0.95);
   font-size: 44px;
   font-weight: 900;
   font-variant-numeric: tabular-nums;
@@ -863,12 +940,11 @@ button {
   color: rgba(242, 249, 255, 0.85);
   font-size: 15px;
 }
-/* Plain messages (errors, next job): the old dark card, no pool. */
+/* Plain messages (errors, next job): the old dark card, no tank. */
 .loading.is-msg {
   background: var(--ink);
 }
-.loading.is-msg .load-pct,
-.loading.is-msg .water {
+.loading.is-msg > :not(#loading-text) {
   display: none;
 }
 .loading.is-msg #loading-text {
