@@ -14,7 +14,7 @@ const WET_RES = 256;
 // stripe detail people share; 256 px x 24 on LOW.
 // Tuning from the cleaning-system reference (FOAM_AND_CLEANING_SYSTEM.md).
 const DIRTY = Math.round(0.25 * 255); // PixelDirtyThreshold: texel counts as dirty above 0.25
-export const TAU = 0.05; // SurfaceCleanThreshold: part snaps to 100% with 5% dirt left
+export const TAU = 0.08; // SurfaceCleanThreshold: part snaps to 100% with 8% dirt left (no pixel hunting)
 export const SOAP_STICK = 0.1; // SoapStickThreshold: foam starts to show
 export const SOAP_COUNT = 0.4; // SoapCountThreshold: foam counts as coverage
 const SOAP_CLEAN = 0.05; // SoapCleanThreshold: soap boosts cleaning above this
@@ -23,10 +23,10 @@ const SOAP_CLEAN = 0.05; // SoapCleanThreshold: soap boosts cleaning above this
 const SOAP_LAYER = [32, 16, 8]; // P_soap: replaces water strength where foamed (bottom/mid/top)
 const WATER_LAYER = [2, 1, 0.5]; // bare-water strength per layer, far weaker
 const FADE_EDGE = 0.35; // brush rim width: m = smoothstep(1, 1 - eps, r)
-// Auto dirt removal: islands under 9 texels melt at speed 3 for 5 s after spraying.
+// Auto dirt removal: islands under 16 texels melt at speed 5 for 5 s after spraying.
 export const ADR_SECONDS = 5;
-const ADR_SPEED = 3;
-const ADR_ISLAND = 9;
+const ADR_SPEED = 5;
+const ADR_ISLAND = 16;
 const HIDDEN = 15; // part id the asset pipeline gives faces no camera can see
 
 export type DirtStyle = 'mud' | 'food';

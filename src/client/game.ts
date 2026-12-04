@@ -18,6 +18,7 @@ import { applyGarden, newGarden, readGarden, RIPE, seedDrop, SEEDS, type Garden,
 import type { GardenRequest, GardenResponse } from '../shared/api';
 import type { ShareResponse } from '../shared/api';
 import type { FinishRequest, FinishResponse, InitResponse, Levels, OvertimeRequest, OvertimeResponse, Result, UpgradeResponse } from '../shared/api';
+import { Fan } from './fan';
 import { ADR_SECONDS, SOAP_COUNT, SOAP_STICK, TAU, Washable, type Tool } from './wash';
 import { Spray } from './spray';
 import { Sfx, type Material } from './sfx';
@@ -245,7 +246,7 @@ volBtn.addEventListener('click', (e) => {
   sfx.click();
 });
 // Every sheet / HUD button gets a soft press (the walk pad has its own body sounds).
-document.addEventListener('click', (e) => (e.target as HTMLElement).closest('.btn:not(.walk-btn):not(#rotate)') && sfx.ui('button'), { capture: true });
+document.addEventListener('click', (e) => (e.target as HTMLElement).closest('.btn:not(.walk-btn)') && sfx.ui('button'), { capture: true });
 
 function resize() {
   const w = window.innerWidth;
@@ -536,45 +537,31 @@ const DIRT_COLORS = {
 let flashT = 0;
 let highlightT = 0;
 let lastHit: THREE.Vector3 | null = null;
-// Fan nozzle: the stripe lies along the screen's horizontal, or vertical once rotated.
-const FAN_ASPECT = 0.18; // stripe thickness / width
-let fanVertical = false;
-const fanAxis = new THREE.Vector3(1, 0, 0);
+const FAN_ASPECT = 0.24; // stripe thickness / width
+const fan = new Fan(); // turns itself across your sweep (fan.ts)
+const fanAxis = fan.axis;
 const fanHalf = new THREE.Vector3();
-function rotateFan() {
-  fanVertical = !fanVertical;
-  const b = document.getElementById('rotate');
-  if (b) b.textContent = fanVertical ? 'Fan ↕' : 'Fan ↔';
-  sfx.click();
-}
-document.getElementById('rotate')?.addEventListener('click', (e) => {
-  e.stopPropagation();
-  rotateFan();
-});
-window.addEventListener('keydown', (e) => {
-  if (e.key === 'r' || e.key === 'R') rotateFan();
-});
+const screenUp = new THREE.Vector3();
 const job = () => jobs[roundIx]!;
 
 // The water's footprint comes from the nozzle, not the object: a fan tip spreads with
 // distance (width = distance * tan(half-angle)), so close in you cut a thin stripe and
 // stepping back widens it. A car door takes several passes, like the real thing.
-const FAN_TAN = { soap: 0.16, rinse: 0.12, blast: 0.11 }; // blast: ~40 cm blade from 2 m, about half a door
+const FAN_TAN = { soap: 0.16, rinse: 0.12, blast: 0.14 }; // blast: ~55 cm blade from 2 m, over half a door
 function tool(dist: number): Tool {
   const p = UPGRADES.pressure.effect(wallet.levels.pressure);
   const w = UPGRADES.nozzle.effect(wallet.levels.nozzle);
-  const r = THREE.MathUtils.clamp(dist * FAN_TAN[stage], 0.03, 0.32);
+  const r = THREE.MathUtils.clamp(dist * FAN_TAN[stage], 0.03, 0.36);
   if (stage === 'soap') return { radius: r, rate: 5 }; // generous: foaming should feel easy
   if (stage === 'rinse') return { radius: r, rate: 2.6 };
   // Blast: a flat stripe, wide along fanAxis and thin across it, so sweeping leaves crisp lines.
   const car = job().round.kind === 'car';
-  return { radius: r * w, rate: (car ? 0.7 : 0.8) * p, fan: fanAxis, aspect: car ? FAN_ASPECT : 0.3 }; // shader multiplies by 32/16/8 soaped, 2/1/0.5 bare (wash.ts)
+  return { radius: r * w, rate: 1.25 * p, fan: fanAxis, aspect: car ? FAN_ASPECT : 0.34 }; // shader multiplies by 32/16/8 soaped, 2/1/0.5 bare (wash.ts)
 }
 
 function setStage(s: Stage) {
   stage = s;
   ui.stage(s);
-  document.getElementById('rotate')?.classList.toggle('is-hidden', s !== 'blast'); // fan turns only matter for the pressure jet
   if (job().round.kind === 'car' && s !== 'soap') job().wash.capture(); // timelapse key frame at each step
   // Blue contour: where foam is missing (Soap) / still on (Rinse), or the work left on the part (Blast).
   job().wash.uniforms.contourMode.value = s === 'blast' ? 2 : 1;
@@ -1583,7 +1570,6 @@ function frame() {
     let hitting = false;
     hitDirty = false;
     if (spraying) {
-      fanAxis.setFromMatrixColumn(camera.matrixWorld, fanVertical ? 1 : 0); // screen right (or up)
       tip.copy(TIP);
       aim.localToWorld(tip);
       const { rate, hit } = sprayRays(0.012);
@@ -1606,6 +1592,7 @@ function frame() {
         hitPos.copy(hit.point);
         hitNrm.copy(hit.face!.normal).transformDirection(j.wash.mesh.matrixWorld);
         dir.copy(hitPos).sub(tip).normalize();
+        fan.steer(hitPos, dir, dt, screenUp.setFromMatrixColumn(camera.matrixWorld, 1));
         const from = lastHit ?? hitPos;
         tl.rate *= distanceFade(tip.distanceTo(hitPos) / (j.dist * 2.5));
         if (stage === 'blast') lastBlastT = t;
@@ -1637,6 +1624,7 @@ function frame() {
         hitPos.copy(lastHit); // trigger still says "hitting": beam holds its length
       } else {
         lastHit = null;
+        fan.steer(null, dir, dt, screenUp);
         hitPos.copy(ray.ray.at(j.dist * 1.5, hitPos));
       }
       camera.getWorldDirection(view);
