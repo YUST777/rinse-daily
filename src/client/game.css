@@ -1241,18 +1241,15 @@ body.car-round .hud-top {
   flex-shrink: 0;
 }
 .toast {
-  top: auto;
-  bottom: calc(max(12px, env(safe-area-inset-bottom)) + 150px); /* above the hint and action button, off the work area */
-  translate: -50% 14px;
+  /* level with the progress ring, in the free strip to its left, above the object */
+  top: calc(max(12px, env(safe-area-inset-top)) + 57px);
+  left: calc(50% - 35px);
+  max-width: calc(100% - 100px);
 }
-
 /* ---- Toasts sit above every sheet; with a sheet open they move to the very top. */
 .toast { z-index: 40; }
-body:has(.sheet:not(.is-hidden)) .toast { top: max(8px, env(safe-area-inset-top)); bottom: auto; translate: -50% -14px; }
-body:has(.sheet:not(.is-hidden)) .toast.is-on { translate: -50% 0; }
-body.garden-mode .toast { top: calc(max(14px, env(safe-area-inset-top)) + 52px); bottom: auto; translate: -50% -14px; }
-body.garden-mode .toast.is-on { translate: -50% 0; } /* no clean meter to clear */
-
+body:has(.sheet:not(.is-hidden)) .toast { top: max(8px, env(safe-area-inset-top)); left: 50%; max-width: min(340px, calc(100% - 28px)); }
+body.garden-mode .toast { top: calc(max(14px, env(safe-area-inset-top)) + 52px); left: 50%; max-width: min(340px, calc(100% - 28px)); } /* no clean meter to clear */
 /* ---- Result tiles: four square buttons, each opens one panel. */
 .tiles {
   display: grid;
