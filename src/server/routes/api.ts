@@ -186,14 +186,17 @@ async function takeUpload(user: string, id: unknown, n: unknown): Promise<string
   return url && url.startsWith('data:image/gif;base64,R0lGOD') ? url : null; // "GIF8" magic
 }
 // Keeps the GIF and returns its public URL: Supabase Storage when configured, else Reddit media.
-async function storeGif(dataUrl: string, path: string): Promise<string> {
+// The key is the project's anon key; a storage policy lets it only add new .gif files to the
+// bucket (no overwrite, read or delete), so each upload gets its own name.
+async function storeGif(dataUrl: string, name: string): Promise<string> {
+  const path = name.replace(/\.gif$/, `-${Date.now().toString(36)}.gif`);
   const [base, key, bucket] = await Promise.all([settings.get<string>('supabaseUrl'), settings.get<string>('supabaseKey'), settings.get<string>('supabaseBucket')]);
   if (!base || !key) return (await media.upload({ url: dataUrl, type: 'gif' })).mediaUrl;
   const root = base.replace(/\/+$/, '');
   const b = bucket || 'recaps';
   const res = await fetch(`${root}/storage/v1/object/${b}/${path}`, {
     method: 'POST',
-    headers: { authorization: `Bearer ${key}`, apikey: key, 'content-type': 'image/gif', 'x-upsert': 'true', 'cache-control': 'max-age=31536000' },
+    headers: { authorization: `Bearer ${key}`, apikey: key, 'content-type': 'image/gif', 'cache-control': 'max-age=31536000' },
     body: Buffer.from(dataUrl.slice(dataUrl.indexOf(',') + 1), 'base64'),
   });
   if (!res.ok) throw new Error(`supabase upload ${res.status}: ${await res.text()}`);

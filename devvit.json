@@ -60,6 +60,12 @@
       "asUser": [
         "SUBMIT_COMMENT"
       ]
+    },
+    "http": {
+      "enable": true,
+      "domains": [
+        "vbjmxnvguiapxfceqcpq.supabase.co"
+      ]
     }
   },
   "settings": {
@@ -68,12 +74,13 @@
         "type": "string",
         "label": "Supabase project URL",
         "helpText": "https://<project>.supabase.co \u2014 recap GIFs are stored in its Storage",
-        "placeholder": "https://abcd.supabase.co"
+        "placeholder": "https://abcd.supabase.co",
+        "defaultValue": "https://vbjmxnvguiapxfceqcpq.supabase.co"
       },
       "supabaseKey": {
         "type": "string",
-        "label": "Supabase service role key",
-        "helpText": "Server-only key used to upload recap GIFs",
+        "label": "Supabase anon (public) key",
+        "helpText": "Project anon key; a storage policy only lets it add GIFs to the recaps bucket",
         "isSecret": true
       },
       "supabaseBucket": {
