@@ -1,24 +1,27 @@
-# Converts Kenney Food Kit models (CC0, kenney-assets.itch.io/food-kit) into washable jobs.
-# Kenney colours come from one palette texture; each face takes the swatch under its UV
+# Converts small Kenney objects (Furniture Kit + Survival Kit, CC0) into washable jobs.
+# Survival Kit colours come from one palette texture; each face takes the swatch under its UV
 # centre as a flat material, then the shared make_assets.py pipeline culls hidden faces,
 # writes the part id and dirt unwrap, and exports.
-# Run: blender -b --python tools/make_items.py -- models_raw "<Kenney>/Models/GLB format"
+# Run: blender -b --python tools/make_items.py -- models_raw <folder with furn/x and surv/x>
 import bpy, bmesh, math, os, sys
 sys.path.insert(0, os.path.dirname(__file__))
 import make_assets as M
 from mathutils import Vector
 
 OUT = sys.argv[sys.argv.index("--") + 1]
-SRC = sys.argv[sys.argv.index("--") + 2]
-# file stem -> (output name, part name). One part each: the whole item.
+SRC = sys.argv[sys.argv.index("--") + 2]  # folder holding the unzipped kits: furn/x, surv/x
+FURN = "furn/x/Models/GLTF format/"  # Kenney Furniture Kit 2.0 (CC0): flat materials
+SURV = "surv/x/Models/GLB format/"  # Kenney Survival Kit (CC0): one palette texture
+# source file -> (output name, part name). One part each: the whole object.
 ITEMS = {
-    "frying-pan": ("item_frying_pan", "Frying Pan"), "pot": ("item_pot", "Pot"), "tajine": ("item_tajine", "Tajine"),
-    "barrel": ("item_barrel", "Barrel"), "cutting-board": ("item_cutting_board", "Cutting Board"),
-    "knife-block": ("item_knife_block", "Knife Block"), "mortar": ("item_mortar", "Mortar"),
-    "steamer": ("item_steamer", "Steamer"), "pepper-mill": ("item_pepper_mill", "Pepper Mill"),
-    "cup-saucer": ("item_cup_saucer", "Cup and Saucer"), "plate-deep": ("item_deep_plate", "Deep Plate"),
-    "pizza-box": ("item_pizza_box", "Pizza Box"), "watermelon": ("veg_watermelon", "Watermelon"),
-    "pumpkin": ("veg_pumpkin", "Pumpkin"), "pineapple": ("veg_pineapple", "Pineapple"),
+    FURN + "toaster": ("obj_toaster", "Toaster"), FURN + "radio": ("obj_radio", "Radio"),
+    FURN + "kitchenBlender": ("obj_blender", "Blender"), FURN + "kitchenCoffeeMachine": ("obj_coffee_machine", "Coffee Machine"),
+    FURN + "kitchenMicrowave": ("obj_microwave", "Microwave"), FURN + "lampRoundTable": ("obj_lamp", "Lamp"),
+    FURN + "trashcan": ("obj_trash_can", "Trash Can"), FURN + "pottedPlant": ("obj_plant_pot", "Plant Pot"),
+    FURN + "televisionVintage": ("obj_tv", "Old TV"), FURN + "laptop": ("obj_laptop", "Laptop"),
+    FURN + "speakerSmall": ("obj_speaker", "Speaker"), SURV + "chest": ("obj_chest", "Chest"),
+    SURV + "box": ("obj_crate", "Crate"), SURV + "workbench-anvil": ("obj_anvil", "Anvil"),
+    SURV + "barrel": ("obj_barrel", "Barrel"),
 }
 SPAN = 0.28  # longest side in metres: plate-sized, fits the dish close-up
 
@@ -35,7 +38,9 @@ def bake_palette(o):
     """Per face: the palette colour under the UV centre -> one flat material per colour.
     cull_hidden packs material + 16 * part, so the 12 commonest colours are kept and
     rarer ones snap to the nearest of those."""
-    img = next(n.image for m in o.data.materials for n in m.node_tree.nodes if n.type == "TEX_IMAGE")
+    img = next((n.image for m in o.data.materials for n in m.node_tree.nodes if n.type == "TEX_IMAGE"), None)
+    if img is None:  # flat-coloured kit: materials are already one colour each
+        return len(o.data.materials)
     w, h = img.size
     px = img.pixels[:]
     face = [tuple(round(px[k + i], 3) for i in range(3)) for k in face_px(o, w, h)]  # sRGB-encoded

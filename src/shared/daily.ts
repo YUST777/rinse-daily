@@ -21,25 +21,25 @@ const DISHES = [
   { model: 'dish_mug.glb', title: 'Coffee Mug' },
 ];
 const BEAR = { model: 'toy_bear.glb', title: 'Teddy Bear' }; // muddy toy: plays like a dish (table, close-up)
-// The second job takes turns through these (Kenney Food Kit, CC0; tools/make_items.py).
-// item_* get food grime, veg_* and toy_* get mud.
+// The second job takes turns through these small objects (Kenney Furniture Kit and
+// Survival Kit, CC0; tools/make_items.py). toy_* and obj_* get mud.
 const ITEMS = [
   BEAR,
-  { model: 'item_frying_pan.glb', title: 'Frying Pan' },
-  { model: 'item_pot.glb', title: 'Cooking Pot' },
-  { model: 'item_tajine.glb', title: 'Tajine' },
-  { model: 'item_barrel.glb', title: 'Little Barrel' },
-  { model: 'item_cutting_board.glb', title: 'Cutting Board' },
-  { model: 'item_knife_block.glb', title: 'Knife Block' },
-  { model: 'item_mortar.glb', title: 'Mortar' },
-  { model: 'item_steamer.glb', title: 'Steamer Basket' },
-  { model: 'item_pepper_mill.glb', title: 'Pepper Mill' },
-  { model: 'item_cup_saucer.glb', title: 'Cup and Saucer' },
-  { model: 'item_deep_plate.glb', title: 'Deep Plate' },
-  { model: 'item_pizza_box.glb', title: 'Pizza Box' },
-  { model: 'veg_watermelon.glb', title: 'Watermelon' },
-  { model: 'veg_pumpkin.glb', title: 'Pumpkin' },
-  { model: 'veg_pineapple.glb', title: 'Pineapple' },
+  { model: 'obj_toaster.glb', title: 'Toaster' },
+  { model: 'obj_radio.glb', title: 'Old Radio' },
+  { model: 'obj_blender.glb', title: 'Blender' },
+  { model: 'obj_coffee_machine.glb', title: 'Coffee Machine' },
+  { model: 'obj_microwave.glb', title: 'Microwave' },
+  { model: 'obj_lamp.glb', title: 'Table Lamp' },
+  { model: 'obj_trash_can.glb', title: 'Trash Can' },
+  { model: 'obj_plant_pot.glb', title: 'Plant Pot' },
+  { model: 'obj_tv.glb', title: 'Old TV' },
+  { model: 'obj_laptop.glb', title: 'Laptop' },
+  { model: 'obj_speaker.glb', title: 'Speaker' },
+  { model: 'obj_chest.glb', title: 'Treasure Chest' },
+  { model: 'obj_crate.glb', title: 'Wooden Crate' },
+  { model: 'obj_anvil.glb', title: 'Anvil' },
+  { model: 'obj_barrel.glb', title: 'Barrel' },
 ];
 const CARS = [
   { model: 'car_sedan.glb', title: 'Family Sedan' },

@@ -314,7 +314,7 @@ async function loadJob(round: Round, at: THREE.Vector3, mudTex: THREE.Texture): 
   mesh.position.copy(at);
   scene.add(mesh);
   Washable.nextRes = LOW ? 512 : 1024; // crisp dirt and foam edges, even on a close-up mug
-  const wash = new Washable(renderer, mesh, partNames, round.seed, round.grime, /^(dish|item)_/.test(round.model) ? 'food' : 'mud', mudTex);
+  const wash = new Washable(renderer, mesh, partNames, round.seed, round.grime, round.model.startsWith('dish_') ? 'food' : 'mud', mudTex);
   wash.recordStrokes = round.kind === 'car'; // the car's whole wash is replayed at the end
   wash.tau = (reach[round.model] ?? []).map((r) => Math.min(0.4, TAU + 1.1 * (1 - r)));
   wash.init();
