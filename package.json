@@ -24,6 +24,7 @@
     "@devvit/web": "0.15.4",
     "@hono/node-server": "2.1.6",
     "devvit": "0.15.4",
+    "driver.js": "^1.14.0",
     "gifenc": "^1.0.3",
     "hono": "4.13.17",
     "n8ao": "^2.1.0",

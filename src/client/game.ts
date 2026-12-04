@@ -1115,7 +1115,47 @@ function gotSeed(seed: SeedKind) {
   }, 1400);
 }
 
+// Garden status: your coins and what the bed needs today.
+function drawGardenStatus() {
+  const today = gardenToday();
+  const thirsty = garden.plots.filter((p) => p.seed && p.stage < RIPE && p.watered !== today).length;
+  const ripe = garden.plots.filter((p) => p.seed && p.stage >= RIPE).length;
+  const empty = garden.plots.filter((p) => !p.seed).length;
+  document.getElementById('garden-coins')!.textContent = String(wallet.coins);
+  const bits = [ripe ? `${ripe} ripe` : '', thirsty ? `${thirsty} to water` : '', empty ? `${empty} empty` : ''].filter(Boolean);
+  document.getElementById('garden-todo')!.textContent = bits.join(' · ') || 'All watered today';
+}
+
+// One-time tour of the garden the first time you walk over (driver.js, loaded only then).
+async function gardenTour() {
+  try {
+    if (localStorage.getItem('rinse.gardenTour')) return;
+    localStorage.setItem('rinse.gardenTour', '1');
+  } catch {
+    return; // no storage: skip rather than show it every visit
+  }
+  const [{ driver }] = await Promise.all([import('driver.js'), import('driver.js/dist/driver.css')]);
+  driver({
+    popoverClass: 'rinse-tour',
+    showProgress: true,
+    allowClose: true,
+    overlayOpacity: 0.55,
+    stagePadding: 6,
+    stageRadius: 18,
+    nextBtnText: 'Next',
+    prevBtnText: 'Back',
+    doneBtnText: 'Got it',
+    steps: [
+      { element: '#garden-seeds', popover: { title: 'Your seeds', description: 'Shifts and overtime drop seeds now and then.', side: 'top', align: 'center' } },
+      { popover: { title: 'Plant', description: 'Tap an empty plot in the bed and pick a seed.' } },
+      { element: '#garden-status', popover: { title: 'Water and harvest', description: 'Hold the washer on a plant to water it, once a day. After 3 days it’s ripe: tap to harvest. Tomatoes sell for coins.', side: 'bottom', align: 'end' } },
+      { element: '#garden-back', popover: { title: 'Back to work', description: 'Returns to your results.', side: 'bottom', align: 'start' } },
+    ],
+  }).drive();
+}
+
 function drawGardenHud() {
+  drawGardenStatus();
   document.getElementById('garden-seeds')!.innerHTML = (Object.keys(SEEDS) as SeedKind[])
     .map((k) => `<span class="seed-chip${(garden.seeds[k] ?? 0) < 1 ? ' is-out' : ''}" title="${SEEDS[k].label}">${SEED_ICON[k]}<b>${garden.seeds[k] ?? 0}</b><small>${SEEDS[k].label}</small></span>`)
     .join('');
@@ -1154,7 +1194,7 @@ async function doGarden(a: GardenRequest, popPlot = -1) {
 
 async function enterGarden() {
   document.getElementById('result')!.classList.add('is-hidden');
-  for (const id of ['hud', 'edge-knob']) document.getElementById(id)!.classList.add('is-hidden'); // the garden has its own HUD
+  document.body.classList.add('garden-mode'); // the washing HUD hides; the garden has its own
   gardenMode = true;
   controls.autoRotate = false;
   controls.minDistance = 1.6;
@@ -1163,10 +1203,12 @@ async function enterGarden() {
   document.getElementById('garden-hud')!.classList.remove('is-hidden');
   await fly(GARDEN_VIEW.pos, GARDEN_VIEW.target, 1100);
   controls.enabled = true;
+  void gardenTour();
 }
 
 function leaveGarden() {
   gardenMode = false;
+  document.body.classList.remove('garden-mode');
   wateringPlot = -1;
   document.getElementById('garden-hud')!.classList.add('is-hidden');
   if (lastResult) showResult({ ...lastResult });
