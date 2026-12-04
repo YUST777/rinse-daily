@@ -1231,14 +1231,15 @@ body:has(.sheet:not(.is-hidden)) .toast { top: max(8px, env(safe-area-inset-top)
 /* ---- Panel: one sheet, one thing, a back arrow and your coins. */
 .panel { z-index: 20; }
 .panel-head {
-  display: grid;
-  grid-template-columns: 40px 1fr auto;
+  display: flex;
   align-items: center;
   gap: 8px;
   margin-bottom: 10px;
 }
-.panel-head h2 { margin: 0; font-size: 20px; }
-.panel-back {
+.panel-head h2 { margin: 0; font-size: 20px; flex: 1; min-width: 0; }
+.panel-back,
+.panel-x {
+  flex: none;
   width: 40px;
   height: 40px;
   border-radius: 12px;
@@ -1249,7 +1250,8 @@ body:has(.sheet:not(.is-hidden)) .toast { top: max(8px, env(safe-area-inset-top)
   color: var(--foam);
   cursor: pointer;
 }
-.panel-back svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
+.panel-x { width: 36px; height: 36px; }
+.panel-back svg, .panel-x svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
 .panel-coins {
   display: inline-flex;
   align-items: center;
@@ -1258,7 +1260,8 @@ body:has(.sheet:not(.is-hidden)) .toast { top: max(8px, env(safe-area-inset-top)
   color: var(--coin);
   font-variant-numeric: tabular-nums;
 }
-.panel .jobs { margin-top: 0; max-height: 50vh; overflow-y: auto; }
+.panel .jobs { margin-top: 0; max-height: 50vh; overflow: hidden auto; padding: 2px; }
+.panel .jobs li.is-now { transform: none; } /* the nudge pushed the row wider than the list: sideways scroll */
 .panel-text { font-weight: 700; line-height: 1.45; color: var(--foam); opacity: 0.85; }
 
 
@@ -1319,3 +1322,60 @@ body:has(.sheet:not(.is-hidden)) .toast { top: max(8px, env(safe-area-inset-top)
   transition: transform 0.28s cubic-bezier(0.2, 1.2, 0.4, 1);
 }
 .edge-drawer .tile { aspect-ratio: auto; padding: 10px 4px; }
+
+/* ---- Parts panel: each part with its own progress bar; tap to fly to it. */
+.part-rows { display: flex; flex-direction: column; gap: 6px; margin-top: 8px; max-height: 50vh; overflow: hidden auto; }
+.part-row {
+  position: relative;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  padding: 8px 12px 12px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid var(--line);
+  font-weight: 800;
+  text-align: left;
+  overflow: hidden;
+}
+.part-row:not(:disabled):hover { border-color: var(--aqua); }
+.part-row:disabled { cursor: default; }
+.part-row.is-active { border-color: var(--aqua); background: rgba(57, 213, 255, 0.12); }
+.part-row.is-done { color: var(--leaf); }
+.part-row .part-pct { font-variant-numeric: tabular-nums; color: var(--mute); }
+.part-row.is-done .part-pct { color: var(--leaf); }
+.part-bar {
+  position: absolute;
+  left: 12px;
+  right: 12px;
+  bottom: 6px;
+  height: 3px;
+  border-radius: 2px;
+  background: rgba(255, 255, 255, 0.1);
+}
+.part-bar::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  width: calc(var(--f) * 100%);
+  border-radius: inherit;
+  background: linear-gradient(90deg, var(--aqua), var(--leaf));
+}
+
+/* ---- Desktop: in-game panels slide in from the left edge beside the knob, not up from the bottom. */
+@media (min-width: 760px) {
+  .panel.is-side {
+    left: 30px; /* clear of the knob */
+    top: 50%;
+    bottom: auto;
+    transform: translateY(-50%);
+    width: 320px;
+    max-height: calc(100% - 140px);
+    animation: side-in 0.32s cubic-bezier(0.2, 1.2, 0.4, 1);
+  }
+}
+@keyframes side-in {
+  from { opacity: 0; transform: translate(-40px, -50%); }
+}

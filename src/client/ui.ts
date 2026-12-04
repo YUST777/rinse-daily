@@ -31,8 +31,8 @@ let lastParts = '';
 
 // ---- Panels: one thing at a time (fastest, gear, overtime, garden), opened from a result
 // tile or the in-game side drawer. Back returns to wherever it was opened from.
-type PanelName = 'board' | 'shop' | 'ot' | 'garden';
-const TITLES: Record<PanelName, string> = { board: 'Today’s fastest', shop: 'Gear shop', ot: 'Overtime', garden: 'Garden' };
+type PanelName = 'board' | 'shop' | 'ot' | 'garden' | 'parts';
+const TITLES: Record<PanelName, string> = { board: 'Today’s fastest', shop: 'Gear shop', ot: 'Overtime', garden: 'Garden', parts: 'Parts' };
 let panelFrom: HTMLElement | null = null;
 let drawShop = () => {};
 const drawer = (open: boolean) => {
@@ -40,17 +40,43 @@ const drawer = (open: boolean) => {
   $('edge-knob').classList.toggle('is-open', open);
   $('edge-knob').setAttribute('aria-expanded', String(open));
 };
+let panelNow: PanelName | null = null;
+let partRows: PartRow[] = [];
+let partsLive = false; // parts can be picked only in the Blast step
+// Every part of the job with its cleaning progress; tap one to fly to it.
+function drawParts() {
+  $('parts-note').textContent = partsLive ? 'Tap a part to go to it.' : 'Soap it first; parts open up at Blast.';
+  $('panel-parts').innerHTML = partRows
+    .map(
+      (r, i) => `<button class="part-row${r.done ? ' is-done' : ''}${r.active ? ' is-active' : ''}" data-part="${i}" ${partsLive && !r.done ? '' : 'disabled'} style="--f:${r.pct.toFixed(3)}">
+  <span class="part-name">${r.name}</span><span class="part-pct">${r.done ? '✓' : `${Math.floor(r.pct * 100)}%`}</span><i class="part-bar"></i>
+</button>`
+    )
+    .join('');
+}
+$('panel-parts').addEventListener('click', (e) => {
+  const row = (e.target as HTMLElement).closest<HTMLButtonElement>('[data-part]');
+  if (!row || row.disabled) return;
+  partCb(Number(row.dataset.part));
+  if (!matchMedia('(min-width: 760px)').matches) closePanel(false); // phones: get the panel out of the view
+});
 function openPanel(name: PanelName, from: HTMLElement | null) {
   panelFrom = from;
+  panelNow = name;
+  // From the in-game drawer it's a side sheet on wide screens; from the results it replaces the card.
+  $('panel').classList.toggle('is-side', !from);
+  show($('panel-back'), !!from);
   if (from) show(from, false);
   drawer(false);
   $('panel-title').textContent = TITLES[name];
   document.querySelectorAll<HTMLElement>('#panel [data-panel]').forEach((el) => show(el, el.dataset.panel === name));
   if (name === 'shop') drawShop();
+  if (name === 'parts') drawParts();
   show($('panel'), true);
 }
 function closePanel(back: boolean) {
   show($('panel'), false);
+  panelNow = null;
   if (back && panelFrom) show(panelFrom, true);
   panelFrom = null;
 }
@@ -59,6 +85,7 @@ document.addEventListener('click', (e) => {
   if (t) openPanel(t.dataset.open as PanelName, t.closest<HTMLElement>('.sheet'));
 });
 $('panel-back').addEventListener('click', () => closePanel(true));
+$('panel-x').addEventListener('click', () => closePanel(true));
 for (const id of ['ot-go', 'garden-go']) $(id).addEventListener('click', () => closePanel(false)); // they leave the results
 $('edge-knob').addEventListener('click', () => drawer(!$('edge-drawer').classList.contains('is-open')));
 window.addEventListener('keydown', (e) => {
@@ -148,9 +175,12 @@ export const ui = {
   parts(rows: PartRow[], visible: boolean) {
     const el = $('parts');
     show(el, visible && rows.length > 1);
-    const key = rows.map((r) => `${r.name}${Math.round(r.pct * 50)}${+r.done}${+r.active}`).join('|');
+    const key = `${+visible}` + rows.map((r) => `${r.name}${Math.round(r.pct * 50)}${+r.done}${+r.active}`).join('|');
     if (key === lastParts) return;
     lastParts = key;
+    partRows = rows;
+    partsLive = visible;
+    if (panelNow === 'parts') drawParts();
     el.innerHTML = rows
       .map(
         (r, i) => `<button class="part${r.done ? ' is-done' : ''}${r.active ? ' is-active' : ''}" data-part="${i}" style="--f:${r.pct.toFixed(3)}">

@@ -141,7 +141,12 @@
         <button class="panel-back" id="panel-back" aria-label="Back"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7" /></svg></button>
         <h2 id="panel-title"></h2>
         <span class="panel-coins"><i class="coin"></i><b id="panel-coins"></b></span>
+        <button class="panel-x" id="panel-x" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18" /></svg></button>
       </header>
+      <div class="panel-body" data-panel="parts">
+        <p class="sheet-sub" id="parts-note"></p>
+        <div class="part-rows" id="panel-parts"></div>
+      </div>
       <div class="panel-body" data-panel="board">
         <ol class="jobs" id="res-top"></ol>
         <p class="sheet-sub" id="board-empty">Nobody has clocked out yet. Be the first.</p>
@@ -165,6 +170,7 @@
     <nav class="edge-drawer" id="edge-drawer" aria-label="Quick menu">
       <button class="tile" data-open="shop"><svg viewBox="0 0 24 24"><path d="M4 9l2-5h12l2 5M4 9h16v11H4zM9 13h6" /></svg><b>Gear</b></button>
       <button class="tile" data-open="board"><svg viewBox="0 0 24 24"><path d="M5 20V11M12 20V5M19 20v-6" /></svg><b>Fastest</b></button>
+      <button class="tile" data-open="parts"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="7" height="7" rx="1.5" /><rect x="13" y="4" width="7" height="7" rx="1.5" /><rect x="4" y="13" width="7" height="7" rx="1.5" /><path d="M14 16.5l2 2 4-4" /></svg><b>Parts</b></button>
     </nav>
 
     <div class="loading" id="loading">
