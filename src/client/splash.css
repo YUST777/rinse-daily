@@ -23,10 +23,24 @@ body {
 }
 
 /* ---- The scene ---- */
+/* --x: where the jet is. One value drives the clean edge, the jet, the mist and the spray,
+   and the whole scene drifts together, so the blade always sits exactly on the wipe line. */
+@property --x {
+  syntax: '<percentage>';
+  inherits: true;
+  initial-value: 0%;
+}
 .scene {
   position: absolute;
   inset: 0;
   overflow: hidden;
+  animation:
+    drift 26s ease-in-out infinite alternate,
+    sweepx var(--sweep) linear infinite;
+}
+@keyframes sweepx {
+  0%, 10% { --x: -2%; }
+  53%, 100% { --x: 102%; }
 }
 .scene img {
   position: absolute;
@@ -35,13 +49,10 @@ body {
   height: 100%;
   object-fit: cover;
   object-position: 52% 30%; /* the car sits upper-middle in every bay shot */
-  animation: drift 26s ease-in-out infinite alternate;
 }
 .scene .clean {
-  clip-path: inset(0 100% 0 0);
-  animation:
-    drift 26s ease-in-out infinite alternate,
-    wash var(--sweep) linear infinite;
+  clip-path: inset(0 calc(100% - var(--x)) 0 0);
+  animation: wash var(--sweep) linear infinite;
 }
 /* Readability: dark at the top for the title, darker at the bottom for the dock. */
 .scene::after {
@@ -61,7 +72,7 @@ body {
   position: absolute;
   top: -5%;
   bottom: -5%;
-  left: 0;
+  left: var(--x);
   opacity: 0;
   pointer-events: none;
 }
@@ -72,7 +83,6 @@ body {
   box-shadow:
     0 0 18px 6px rgba(140, 225, 255, 0.75),
     0 0 60px 18px rgba(80, 200, 255, 0.35);
-  transform: skewX(-8deg);
   animation: jet var(--sweep) linear infinite;
 }
 .mist {
@@ -90,7 +100,6 @@ body {
   height: calc(var(--w) / 1.6);
   left: calc((100vw - var(--w)) * 0.52);
   top: calc((100vh - var(--w) / 1.6) * 0.3);
-  animation: drift 26s ease-in-out infinite alternate;
 }
 .glint {
   position: absolute;
@@ -108,16 +117,13 @@ body {
 .g3 { left: 66%; top: 49%; animation-delay: 0.5s; }
 
 @keyframes wash {
-  0%, 10% { clip-path: inset(0 100% 0 0); opacity: 1; }
-  55% { clip-path: inset(0 0 0 0); opacity: 1; }
-  88% { clip-path: inset(0 0 0 0); opacity: 1; }
-  100% { clip-path: inset(0 0 0 0); opacity: 0; }
+  0%, 88% { opacity: 1; }
+  100% { opacity: 0; }
 }
 @keyframes jet {
-  0%, 9% { left: 0; opacity: 0; }
-  12% { opacity: 1; }
-  53% { left: 100%; opacity: 1; }
-  56%, 100% { left: 100%; opacity: 0; }
+  0%, 9% { opacity: 0; }
+  12%, 51% { opacity: 1; }
+  54%, 100% { opacity: 0; }
 }
 @keyframes glint {
   0%, 56% { opacity: 0; transform: scale(0.2) rotate(-15deg); }
@@ -443,7 +449,7 @@ h1 {
 
 /* Reduced motion: keep the wash itself (it is the content), drop the drifting and floating. */
 @media (prefers-reduced-motion: reduce) {
-  .scene img:not(.clean), .frame, .bubbles, .jobs li, .start, .start::after, .top { animation: none !important; }
-  .scene .clean { animation: wash var(--sweep) linear infinite !important; }
+  .scene { animation: sweepx var(--sweep) linear infinite !important; }
+  .bubbles, .jobs li, .start, .start::after, .top { animation: none !important; }
   .bubbles { display: none; }
 }
