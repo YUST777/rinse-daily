@@ -42,8 +42,10 @@ try {
 } catch {
   // outside Reddit (static preview): today
 }
-render(postDay ?? dayKey(), null);
-fetch('/api/init')
+// Posts made before postData carried the date wait for the server's day instead of
+// flashing today's car first.
+if (postDay) render(postDay, null);
+void fetch('/api/init')
   .then((r) => (r.ok ? (r.json() as Promise<InitResponse>) : null))
-  .then((d) => d && render(d.date, d))
-  .catch(() => {});
+  .catch(() => null)
+  .then((d) => (d ? render(d.date, d) : !postDay && render(dayKey(), null)));
