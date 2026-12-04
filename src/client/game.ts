@@ -633,6 +633,15 @@ function localRecap() {
     return null;
   }
 }
+// The GIF goes up in pieces (one ~2 MB request never arrives); the server joins them.
+async function sendGif(url: string): Promise<{ upload: string; parts: number } | null> {
+  const b64 = url.slice(url.indexOf(',') + 1);
+  const id = crypto.randomUUID().replace(/-/g, '').slice(0, 20);
+  const PART = 512 * 1024; // = routes/api.ts PART
+  const parts = Math.ceil(b64.length / PART);
+  for (let i = 0; i < parts; i++) if (!(await post('/api/recap-part', { id, i, data: b64.slice(i * PART, (i + 1) * PART) }))) return null;
+  return { upload: id, parts };
+}
 async function saveRecap(blob: Blob | null) {
   if (!blob) return;
   const url = await dataUrl(blob);
@@ -643,7 +652,8 @@ async function saveRecap(blob: Blob | null) {
     // storage full or blocked: the in-memory copy still works this session
   }
   if (!online || !init.username || init.recap) return;
-  const res = await post<RecapResponse>('/api/recap', { gif: url });
+  const up = await sendGif(url);
+  const res = up && (await post<RecapResponse>('/api/recap', up));
   if (res) init.recap = res.url;
 }
 function recapAt(j: Job, u: number) {
@@ -1062,7 +1072,7 @@ function showResult(r: Result) {
   img.classList.add('is-hidden');
   void recapGif.then((blob) => {
     // Just made, or the one saved earlier today (Reddit-hosted) when coming back later.
-    const src = blob ? URL.createObjectURL(blob) : ot ? null : (init.recap ?? localRecap());
+    const src = blob ? URL.createObjectURL(blob) : ot ? null : (localRecap() ?? init.recap);
     if (!src) return;
     img.src = src;
     img.classList.remove('is-hidden');
@@ -1240,7 +1250,8 @@ document.getElementById('share')!.addEventListener('click', async (e) => {
   const ot = resultIsOt;
   const blob = !ot && init.recap ? null : await recapGif;
   const gif = !ot && init.recap ? null : blob ? await dataUrl(blob) : ot ? null : localRecap(); // after a reopen: this device's copy
-  const res = await post<ShareResponse>('/api/share', { ...(gif ? { gif } : {}), ...(ot ? { overtime: true, seconds: Math.round(lastResult?.seconds ?? 0) } : {}) });
+  const up = gif ? await sendGif(gif) : null; // a failed GIF still posts the line
+  const res = await post<ShareResponse>('/api/share', { ...(up ?? {}), ...(ot ? { overtime: true, seconds: Math.round(lastResult?.seconds ?? 0) } : {}) });
   if (res?.ok) {
     if (ot) otShared = true;
     else init.shared = true;
