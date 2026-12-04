@@ -5,16 +5,19 @@ import { GIFEncoder, applyPalette, quantize } from 'gifenc';
 // camera circles it, with one line of quiet text. Frames are rendered straight to a corner
 // of the main canvas and copied out in the same task (the next composer.render() paints over
 // it before the browser shows anything), so the player never sees it being made.
-// 16:9 like a video. 480x270 keeps 30 frames well under 1 MB, which Reddit's media upload takes
+// 16:9 like a video. 480x270 keeps 40 frames around 1 MB, which Reddit's media upload takes
 // more reliably; 1080p would pass the 20 MB cap and take a phone tens of seconds to encode.
 export const RECAP_W = 480;
 export const RECAP_H = 270;
-const HOLD = 6; // extra frames on the spotless car at the end
+const STEP = 120; // ms per frame: a calm timelapse, not a blur
+const FIRST = 700; // the filthy start, so you see what it was
+const LAST = 2400; // the spotless finish
 
 export type RecapText = { day: number; time: string; rank: string };
 
 export class Recap {
   private frames: ImageData[] = [];
+  private delays: number[] = []; // ms each frame shows (pauses are long delays, not repeated frames)
   private cam = new THREE.PerspectiveCamera(34, RECAP_W / RECAP_H, 0.1, 200);
   private ctx: CanvasRenderingContext2D;
 
@@ -51,14 +54,19 @@ export class Recap {
     r.setScissorTest(false);
     r.setViewport(vp);
     this.frames.push(this.ctx.getImageData(0, 0, RECAP_W, RECAP_H));
+    this.delays.push(this.frames.length === 1 ? FIRST : STEP);
+  }
+
+  // Linger on the latest frame (a job just finished spotless).
+  hold(ms: number) {
+    if (this.delays.length) this.delays[this.delays.length - 1] = ms;
   }
 
   // Text and a thin progress line on every frame, then a shared palette and LZW. Yields to
   // the page between frames so the results screen stays responsive on a phone.
   async encode(text: RecapText): Promise<Blob | null> {
     if (this.frames.length < 2) return null;
-    const last = this.frames[this.frames.length - 1]!;
-    for (let i = 0; i < HOLD; i++) this.frames.push(last);
+    this.hold(LAST);
     const n = this.frames.length;
     const W = RECAP_W;
     const H = RECAP_H;
@@ -88,8 +96,8 @@ export class Recap {
       g.fillStyle = 'rgba(255,255,255,0.8)';
       g.font = font(700, 13);
       g.fillText(text.rank, 18, H - 14);
-      // Wash progress: fills as the dirt comes off, full on the hold frames.
-      const p = Math.min(1, i / (n - HOLD - 1));
+      // Wash progress: fills as the dirt comes off, full on the last frame.
+      const p = i / (n - 1);
       g.fillStyle = 'rgba(255,255,255,0.18)';
       g.fillRect(0, H - 4, W, 4);
       g.fillStyle = '#39d5ff';
@@ -101,15 +109,16 @@ export class Recap {
     const sample = new Uint8ClampedArray(decorated[0]!.length * 2);
     sample.set(decorated[0]!, 0);
     sample.set(decorated[n - 1]!, decorated[0]!.length);
-    const palette = quantize(sample, 256);
+    const palette = quantize(sample, 128); // 128 colours: ~20% smaller than 256, same look at this size
     const gif = GIFEncoder();
     for (let i = 0; i < n; i++) {
       const index = applyPalette(decorated[i]!, palette);
-      gif.writeFrame(index, W, H, { palette: i === 0 ? palette : undefined, delay: i === n - 1 ? 1600 : 90 });
+      gif.writeFrame(index, W, H, { palette: i === 0 ? palette : undefined, delay: this.delays[i]! });
       if (i % 4 === 3) await new Promise((r) => setTimeout(r, 0));
     }
     gif.finish();
     this.frames = [];
+    this.delays = [];
     return new Blob([gif.bytes()], { type: 'image/gif' });
   }
 }

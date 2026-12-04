@@ -631,7 +631,7 @@ const partPay = (j: Job) => Math.max(1, Math.floor((j.round.coins * 0.5) / j.was
 // Skippable.
 // Recap GIF (recap.ts): RECAP_FRAMES evenly spaced moments of the end-of-shift timelapse.
 // Skipping the timelapse fast-forwards through the moments left, so the GIF is always whole.
-const RECAP_FRAMES = 24;
+const RECAP_FRAMES = 40;
 let recap: Recap | null = null; // set by finishShift for the shift's own timelapse only
 let recapGif: Promise<Blob | null> = Promise.resolve(null);
 const dataUrl = (blob: Blob) =>
@@ -699,7 +699,7 @@ async function replayShift() {
   for (const [ix, j] of jobs.entries()) {
     const car = j.round.kind === 'car';
     const T = car ? 7000 : 3200; // the car is the finale
-    const F = car ? RECAP_FRAMES - 6 * small : 6; // recap frames: 6 per small job, the rest the car's
+    const F = car ? RECAP_FRAMES - 10 * small : 10; // recap frames: 10 per small job, the rest the car's
     if (!skipped) {
       const v = overview(j);
       await fly(v.pos.clone().sub(v.target).multiplyScalar(1.15).add(v.target), v.target, 700);
@@ -726,6 +726,7 @@ async function replayShift() {
       j.wash.replayTo(Math.round((f / (F - 1)) * n), performance.now() / 1000);
       recapAt(j, f / (F - 1));
     }
+    if (!car) recap?.hold(650); // a beat on each clean job before the next
     j.wash.replayEnd(performance.now() / 1000);
   }
   controls.autoRotateSpeed = 1.2;
