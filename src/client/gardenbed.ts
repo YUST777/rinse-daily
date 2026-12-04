@@ -28,7 +28,28 @@ const M = {
   red: mat(0xe0453a, 0.5),
   green: mat(0x7cc24a),
   pot: mat(0xc8673f, 0.9),
+  husk: mat(0x2e2a26, 0.6), // sunflower seed
+  stripe: mat(0xe9e2d0, 0.6),
+  bulb: mat(0xc99a62, 0.7), // tulip bulb
+  pale: mat(0xead9a2, 0.5), // tomato seed
 };
+
+// A seed you can hold over the bed while dragging it to a plot (oversized so it reads).
+function seedMesh(seed: SeedKind): THREE.Group {
+  const g = new THREE.Group();
+  g.scale.setScalar(2.2); // big enough to read from the garden camera
+  if (seed === 'sunflower') {
+    g.add(part(sphere, M.husk, [0, 0, 0], [0.05, 0.1, 0.03]));
+    g.add(part(sphere, M.stripe, [0, 0, 0.012], [0.012, 0.085, 0.022]));
+  } else if (seed === 'tulip') {
+    g.add(part(sphere, M.bulb, [0, 0, 0], [0.075, 0.07, 0.075]));
+    g.add(part(cylinder, M.bulb, [0, 0.08, 0], [0.02, 0.06, 0.02]));
+    g.add(part(cylinder, M.leaf, [0, 0.13, 0], [0.012, 0.05, 0.012]));
+  } else {
+    g.add(part(sphere, M.pale, [0, 0, 0], [0.07, 0.025, 0.055]));
+  }
+  return g;
+}
 
 const sphere = new THREE.SphereGeometry(1, 14, 10);
 const cylinder = new THREE.CylinderGeometry(1, 1, 1, 10);
@@ -93,6 +114,14 @@ export class GardenBed {
   private pots = new THREE.Group();
   private potCount = -1;
   private pops: { o: THREE.Object3D; t: number }[] = [];
+  private held: THREE.Group | null = null; // the 3D seed while dragging over the bed
+  private heldKind: SeedKind | null = null;
+  private dropT = -1; // >= 0 while the held seed falls into the soil
+  // Drop target while dragging a seed: a glowing square on the plot (green = free, red = taken).
+  private marker = new THREE.Mesh(
+    new THREE.PlaneGeometry(1.12, 1.12).rotateX(-Math.PI / 2),
+    new THREE.MeshBasicMaterial({ color: 0x7dffb0, transparent: true, opacity: 0.45, depthWrite: false })
+  );
 
   constructor(scene: THREE.Scene) {
     this.group.position.copy(BED_CENTER);
@@ -118,7 +147,40 @@ export class GardenBed {
       this.soils.push(s);
       this.group.add(s);
     });
+    this.marker.visible = false;
+    this.group.add(this.marker);
     scene.add(this.group, this.pots);
+  }
+
+  // While dragging: the 3D seed floats over plot i (-1 hides it, back to the 2D icon).
+  carry(seed: SeedKind | null, i: number) {
+    if (this.dropT >= 0) return;
+    if (seed !== this.heldKind) {
+      if (this.held) this.group.remove(this.held);
+      this.held = seed ? seedMesh(seed) : null;
+      this.heldKind = seed;
+      if (this.held) this.group.add(this.held);
+    }
+    if (!this.held) return;
+    this.held.visible = i >= 0;
+    if (i < 0) return;
+    const [x, z] = PLOT_OFFSETS[i]!;
+    this.held.position.x = x;
+    this.held.position.z = z;
+  }
+  // Let go: the seed drops into the soil, then disappears (the plant pops up in its place).
+  drop() {
+    if (this.held?.visible) this.dropT = 0;
+    else this.carry(null, -1);
+  }
+
+  // Show the drop square on plot i (-1 hides it).
+  hover(i: number, free: boolean) {
+    this.marker.visible = i >= 0;
+    if (i < 0) return;
+    const [x, z] = PLOT_OFFSETS[i]!;
+    this.marker.position.set(x, SOIL_TOP + 0.012, z);
+    (this.marker.material as THREE.MeshBasicMaterial).color.set(free ? 0x7dffb0 : 0xff5a4e);
   }
 
   // Top of a plot's soil in world space (where the watering jet lands).
@@ -186,5 +248,17 @@ export class GardenBed {
       return k < 1;
     });
     this.plants.forEach((p, i) => p && (p.rotation.z = Math.sin(t * 1.3 + i) * 0.04));
+    if (this.held && this.dropT < 0) {
+      this.held.position.y = SOIL_TOP + 0.5 + Math.sin(t * 5) * 0.03; // hover and bob
+      this.held.rotation.y += dt * 2.5;
+    } else if (this.held) {
+      this.dropT += dt;
+      const k = Math.min(1, this.dropT / 0.22);
+      this.held.position.y = SOIL_TOP + 0.5 * (1 - k * k) + 0.05; // falls, speeding up
+      if (k >= 1) {
+        this.dropT = -1;
+        this.carry(null, -1);
+      }
+    }
   }
 }

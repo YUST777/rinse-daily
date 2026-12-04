@@ -12,12 +12,22 @@ const fmt = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).p
 const show = (el: HTMLElement, on: boolean) => el.classList.toggle('is-hidden', !on);
 
 let partCb: (i: number) => void = () => {};
-const toastQueue: string[] = [];
+// Toast kinds pick the icon and accent: coin pay, done, info, problem.
+export type ToastKind = 'coin' | 'good' | 'info' | 'bad';
+const TOAST_ICON: Record<ToastKind, string> = {
+  coin: '<i class="coin"></i>',
+  good: '<svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>',
+  info: '<svg viewBox="0 0 24 24"><path d="M12 3.5c3 4.2 5.6 7.4 5.6 10.4a5.6 5.6 0 0 1-11.2 0c0-3 2.6-6.2 5.6-10.4z"/></svg>',
+  bad: '<svg viewBox="0 0 24 24"><path d="M12 6.5v7M12 17.5v.01"/></svg>',
+};
+const esc = (t: string) => t.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
+const toastQueue: { text: string; kind: ToastKind }[] = [];
 function playToast() {
-  const text = toastQueue[0];
-  if (text === undefined) return;
+  const next = toastQueue[0];
+  if (next === undefined) return;
   const el = $('toast');
-  el.textContent = text;
+  el.dataset.kind = next.kind;
+  el.innerHTML = `<span class="toast-ic">${TOAST_ICON[next.kind]}</span><span class="toast-text">${esc(next.text)}</span>`;
   el.classList.remove('is-on');
   void el.offsetWidth; // restart the spring-in
   el.classList.add('is-on');
@@ -25,7 +35,7 @@ function playToast() {
     toastQueue.shift();
     if (toastQueue.length) playToast();
     else el.classList.remove('is-on');
-  }, toastQueue.length > 1 ? 350 : 1600);
+  }, toastQueue.length > 1 ? 900 : 2200);
 }
 let lastParts = '';
 
@@ -160,8 +170,9 @@ export const ui = {
 
   // Toasts queue up and play one after another (350 ms apart) so several
   // completions read as a cascade instead of overwriting each other.
-  toast(text: string) {
-    toastQueue.push(text);
+  toast(text: string, kind: ToastKind = 'info') {
+    if (toastQueue.some((q) => q.text === text)) return; // the same message twice in a row says nothing new
+    toastQueue.push({ text, kind });
     if (toastQueue.length === 1) playToast();
   },
 

@@ -416,25 +416,47 @@ button {
 .toast {
   position: fixed;
   left: 50%;
-  top: calc(max(12px, env(safe-area-inset-top)) + 54px);
-  transform: translate(-50%, -14px) scale(0.9);
-  padding: 8px 16px;
-  border-radius: 999px;
-  font-weight: 900;
-  font-size: 15px;
-  color: var(--leaf);
+  top: calc(max(12px, env(safe-area-inset-top)) + 56px);
+  translate: -50% -14px;
+  scale: 0.94;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: max-content;
+  max-width: min(340px, calc(100% - 28px));
+  padding: 7px 16px 7px 7px;
+  border-radius: 16px;
+  background: rgba(10, 21, 32, 0.94);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
+  color: var(--foam);
+  font-size: 14px;
+  font-weight: 800;
+  line-height: 1.3;
   opacity: 0;
-  /* ease-out-back (c1 = 1.70158): overshoot, then settle */
-  transition:
-    opacity 0.18s,
-    transform 0.42s cubic-bezier(0.34, 1.56, 0.64, 1);
   pointer-events: none;
+  transition: opacity 0.18s, translate 0.5s var(--spring), scale 0.5s var(--spring);
 }
-
 .toast.is-on {
   opacity: 1;
-  transform: translate(-50%, 0) scale(1);
+  translate: -50% 0;
+  scale: 1;
 }
+.toast-ic {
+  flex: none;
+  width: 30px;
+  height: 30px;
+  border-radius: 10px;
+  display: grid;
+  place-items: center;
+  background: rgba(57, 213, 255, 0.16);
+}
+.toast-ic svg { width: 18px; height: 18px; fill: none; stroke: var(--aqua); stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
+.toast-ic .coin { width: 20px; height: 20px; margin: 0; vertical-align: 0; }
+.toast[data-kind='coin'] .toast-ic { background: rgba(255, 201, 60, 0.16); }
+.toast[data-kind='good'] .toast-ic { background: rgba(79, 214, 122, 0.16); }
+.toast[data-kind='good'] .toast-ic svg { stroke: var(--leaf); }
+.toast[data-kind='bad'] .toast-ic { background: rgba(255, 90, 78, 0.18); }
+.toast[data-kind='bad'] .toast-ic svg { stroke: var(--coral); stroke-width: 3; }
 
 .meter.is-pop {
   animation: meter-pop 0.5s cubic-bezier(0.34, 1.56, 0.64, 1);
@@ -1071,7 +1093,16 @@ body.garden-mode .hud, body.garden-mode .edge-knob, body.garden-mode .edge-drawe
   position: absolute; top: 2px; right: 12px; min-width: 20px; height: 20px; padding: 0 5px; border-radius: 10px;
   display: grid; place-items: center; background: var(--hivis); color: var(--ink); font-size: 12px; font-weight: 900;
 }
+.seed-chip { touch-action: none; cursor: grab; user-select: none; -webkit-user-select: none; }
+.seed-chip:active { cursor: grabbing; }
 .seed-chip.is-out { opacity: 0.4; }
+/* The seed under your finger while dragging it to a plot. */
+.seed-ghost {
+  position: fixed; left: 0; top: 0; z-index: 50; width: 52px; height: 52px; margin: -26px 0 0 -26px;
+  pointer-events: none; filter: drop-shadow(0 8px 10px rgba(0, 0, 0, 0.4)); transition: scale 0.2s var(--spring), opacity 0.12s;
+}
+.seed-ghost svg { width: 100%; height: 100%; }
+.seed-ghost.is-over { opacity: 0; scale: 0.4; } /* over the bed the 3D seed takes over */
 .seed-chip.is-out b { background: rgba(255, 255, 255, 0.2); color: var(--foam); }
 .seed-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin: 12px 0; }
 .seed-btn { flex-direction: column; gap: 4px; min-height: 84px; justify-content: center; }
@@ -1221,6 +1252,7 @@ body.car-round .hud-top {
 /* ---- Toasts sit above every sheet; with a sheet open they move to the very top. */
 .toast { z-index: 40; }
 body:has(.sheet:not(.is-hidden)) .toast { top: max(8px, env(safe-area-inset-top)); }
+body.garden-mode .toast { top: calc(max(14px, env(safe-area-inset-top)) + 52px); } /* no clean meter to clear */
 
 /* ---- Result tiles: four square buttons, each opens one panel. */
 .tiles {

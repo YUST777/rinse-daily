@@ -737,7 +737,7 @@ async function selectPart(p: number) {
     return;
   }
   if (j.wash.done[p]) {
-    ui.toast(`${j.wash.parts[p]!.name} is already spotless`);
+    ui.toast(`${j.wash.parts[p]!.name} is already spotless`, 'good');
     return;
   }
   focus = p;
@@ -894,7 +894,7 @@ function check() {
       wallet.coins += pay;
       ui.coins(wallet.coins, pay);
       sfx.coin();
-      ui.toast(`${w.parts[i]!.name} spotless!  +${pay}`);
+      ui.toast(`${w.parts[i]!.name} spotless!  +${pay}`, 'coin');
       if (i === focus) focusDone = true;
       autoNext = !walkMode();
     });
@@ -910,7 +910,7 @@ function check() {
       milestone = q;
       sfx.play('milestone', 0.35, 1, false);
       ui.meterPop();
-      ui.toast(['', 'A quarter clean!', 'Halfway there!', 'Almost spotless!'][q]!);
+      ui.toast(['', 'A quarter clean!', 'Halfway there!', 'Almost spotless!'][q]!, 'good');
     }
     const all = w.done.every(Boolean);
     if (all) {
@@ -1110,7 +1110,7 @@ function gotSeed(seed: SeedKind) {
   garden.seeds[seed] = (garden.seeds[seed] ?? 0) + 1;
   if (!online) saveGarden(garden);
   setTimeout(() => {
-    ui.toast(`You found a ${SEEDS[seed].label.toLowerCase()} seed!`);
+    ui.toast(`You found a ${SEEDS[seed].label.toLowerCase()} seed!`, 'good');
     sfx.play('sparkle', 0.3);
   }, 1400);
 }
@@ -1157,14 +1157,14 @@ async function gardenTour() {
 function drawGardenHud() {
   drawGardenStatus();
   document.getElementById('garden-seeds')!.innerHTML = (Object.keys(SEEDS) as SeedKind[])
-    .map((k) => `<span class="seed-chip${(garden.seeds[k] ?? 0) < 1 ? ' is-out' : ''}" title="${SEEDS[k].label}">${SEED_ICON[k]}<b>${garden.seeds[k] ?? 0}</b><small>${SEEDS[k].label}</small></span>`)
+    .map((k) => `<span class="seed-chip${(garden.seeds[k] ?? 0) < 1 ? ' is-out' : ''}" data-seed="${k}" title="Drag onto a plot to plant">${SEED_ICON[k]}<b>${garden.seeds[k] ?? 0}</b><small>${SEEDS[k].label}</small></span>`)
     .join('');
 }
 
 async function doGarden(a: GardenRequest, popPlot = -1) {
   const local = applyGarden(garden, a, gardenToday());
   if (!local.ok) {
-    ui.toast(local.error[0]!.toUpperCase() + local.error.slice(1));
+    ui.toast(local.error[0]!.toUpperCase() + local.error.slice(1), 'bad');
     sfx.ui('invalid');
     bed.sync(garden, gardenToday());
     return false;
@@ -1172,7 +1172,7 @@ async function doGarden(a: GardenRequest, popPlot = -1) {
   if (online) {
     const res = await post<GardenResponse>('/api/garden', a);
     if (!res) {
-      ui.toast('Couldn’t reach your garden. Try again.');
+      ui.toast('Couldn’t reach your garden. Try again.', 'bad');
       bed.sync(garden, gardenToday());
       return false;
     }
@@ -1186,7 +1186,7 @@ async function doGarden(a: GardenRequest, popPlot = -1) {
     banked = wallet.coins;
   }
   ui.coins(wallet.coins, local.coins);
-  ui.toast(local.note);
+  ui.toast(local.note, local.coins > 0 ? 'coin' : 'good');
   bed.sync(garden, gardenToday(), popPlot);
   drawGardenHud();
   return true;
@@ -1233,6 +1233,66 @@ document.getElementById('seed-cancel')!.addEventListener('click', () => document
 document.getElementById('garden-go')!.addEventListener('click', () => void enterGarden());
 document.getElementById('garden-back')!.addEventListener('click', leaveGarden);
 
+// Drag a seed from the bar onto a free plot to plant it. The seed's icon follows your finger; over
+// the bed it turns into a 3D seed hovering above the plot, which lights up green (free) or red (taken).
+const seedBar = document.getElementById('garden-seeds')!;
+seedBar.addEventListener('pointerdown', (e) => {
+  const chip = (e.target as HTMLElement).closest<HTMLElement>('[data-seed]');
+  if (!chip || !gardenMode) return;
+  const seed = chip.dataset.seed as SeedKind;
+  if ((garden.seeds[seed] ?? 0) < 1) {
+    ui.toast(`No ${SEEDS[seed].label.toLowerCase()} seeds yet. Shifts drop them.`);
+    return;
+  }
+  e.preventDefault();
+  chip.setPointerCapture(e.pointerId);
+  const ghost = document.createElement('div');
+  ghost.className = 'seed-ghost';
+  ghost.innerHTML = SEED_ICON[seed];
+  document.body.appendChild(ghost);
+  const start = { x: e.clientX, y: e.clientY };
+  let plot = -1;
+  let moved = false;
+  const move = (ev: PointerEvent) => {
+    moved ||= Math.hypot(ev.clientX - start.x, ev.clientY - start.y) > 8;
+    ghost.style.translate = `${ev.clientX}px ${ev.clientY}px`; // not transform: the is-over scale would scale it
+    const r = canvas.getBoundingClientRect();
+    pointer.set(((ev.clientX - r.left) / r.width) * 2 - 1, -((ev.clientY - r.top) / r.height) * 2 + 1);
+    ray.setFromCamera(pointer, camera);
+    plot = bed.plotAt(ray.ray);
+    bed.hover(plot, plot >= 0 && !garden.plots[plot]!.seed);
+    ghost.classList.toggle('is-over', plot >= 0);
+    bed.carry(seed, plot);
+  };
+  const stop = new AbortController(); // one drag, one set of listeners
+  const end = () => {
+    stop.abort();
+    bed.hover(-1, false);
+    ghost.remove();
+    const ok = moved && plot >= 0 && !garden.plots[plot]!.seed;
+    if (ok) bed.drop();
+    else bed.carry(null, -1);
+    if (!moved) ui.toast('Drag the seed onto an empty plot');
+    else if (plot >= 0 && !garden.plots[plot]!.seed) {
+      sfx.crouch(); // a soft rustle as it goes in
+      void doGarden({ act: 'plant', plot, seed }, plot);
+    } else if (plot >= 0) ui.toast('That plot is taken', 'bad');
+  };
+  move(e);
+  const opts = { signal: stop.signal };
+  chip.addEventListener('pointermove', move, opts);
+  chip.addEventListener('pointerup', end, opts);
+  chip.addEventListener(
+    'pointercancel',
+    () => {
+      plot = -1;
+      moved = true;
+      end();
+    },
+    opts
+  );
+});
+
 function gardenPress(e: PointerEvent) {
   setPointer(e);
   ray.setFromCamera(pointer, camera);
@@ -1243,7 +1303,7 @@ function gardenPress(e: PointerEvent) {
   else if (p.stage >= RIPE) {
     sfx.play('sparkle', 0.6);
     void doGarden({ act: 'harvest', plot: i });
-  } else if (p.watered === gardenToday()) ui.toast('Watered today. Water it again tomorrow and it grows.');
+  } else if (p.watered === gardenToday()) ui.toast('Watered today. Come back tomorrow to water it again.');
   else {
     wateringPlot = i;
     waterT = 0;
@@ -1303,7 +1363,7 @@ document.getElementById('share')!.addEventListener('click', async (e) => {
       wallet.coins = res.coins + (wallet.coins - banked);
       banked = res.coins;
       ui.coins(wallet.coins, res.bonus);
-      ui.toast(`+${res.bonus} coins for sharing!`);
+      ui.toast(`+${res.bonus} coins for sharing!`, 'coin');
     }
     b.classList.add('is-hidden');
     document.getElementById('timecard-note')!.textContent = 'Posted ✓ Scroll down to the comments';
@@ -1390,7 +1450,7 @@ async function buy(kind: UpgradeKind) {
     wallet = { coins: banked + pending, levels: { ...wallet.levels, [kind]: lvl + 1 } };
     saveLocal({ ...wallet, coins: banked });
   } else {
-    ui.toast('Couldn’t reach the shop. Try again.');
+    ui.toast('Couldn’t reach the shop. Try again.', 'bad');
     sfx.ui('invalid');
     return;
   }
@@ -2160,6 +2220,7 @@ if (DEBUG) {
     },
     rinseNext: () => goNextPart(),
     rinseFinishOt: () => finishOvertime(),
+    rinsePlotXY: (i: number) => { const v = bed.plotTop(i).project(camera); const r = canvas.getBoundingClientRect(); return [r.left + ((v.x + 1) / 2) * r.width, r.top + ((1 - v.y) / 2) * r.height]; },
     rinseResult: () => showResult({ seconds: 180, rank: 1, finishers: 3, streak: 2, earned: 120 }),
     // Ending replay over every job, as finishShift runs it; returns strokes per job and recap frames.
     rinseReplay: async () => {
