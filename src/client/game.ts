@@ -445,20 +445,20 @@ let stage: Stage = 'soap';
 let focus = -1;
 let aimPart = -1; // walk mode: the part the jet last hit (shown on the meter)
 // ---- walk mode (walk.ts): WASD / joystick + look, aim at screen centre, clean whatever
-// the jet hits. Fixed mode is the tap-a-part orbit camera. Phones held upright default to
-// fixed; the toggle is remembered.
+// the jet hits. Fixed mode (the default everywhere) is a still camera that flies itself to
+// the next dirty part; walking is opt-in via the toggle, which is remembered.
 const walker = new Walker();
 let strideLeft = 0.7;
 const COARSE = matchMedia('(pointer: coarse)').matches;
 let walkPref: string | null = null;
 try {
-  walkPref = localStorage.getItem('rinse.controls');
+  walkPref = localStorage.getItem('rinse.controls2'); // new key: old saved 'walk' choices reset to fixed
 } catch {
   // private mode: use the default
 }
 // Dishes are always the fixed close-up (learn soap / blast / rinse first); the car is where you walk.
 const carRound = () => jobs.length > 0 && job().round.kind === 'car';
-const walkMode = () => carRound() && (walkPref === 'walk' || walkPref === 'fixed' ? walkPref === 'walk' : !(COARSE && innerHeight > innerWidth));
+const walkMode = () => carRound() && walkPref === 'walk';
 const walking = () => playing && !flying && walkMode();
 const BOUNDS = new THREE.Box3(new THREE.Vector3(-12, 0, -8.5), new THREE.Vector3(12, 0, 4.7)); // inside the fence, off the road, before the back wall
 // Ground under a point: the pad, the top of any solid (table, walls, posts read as
@@ -737,6 +737,24 @@ async function selectPart(p: number) {
   controls.enabled = true;
 }
 
+// Fixed camera: once a part is spotless and the trigger is let go, fly to the undone part
+// that needs the smallest swing from here, so the player never has to turn the view.
+let autoNext = false;
+function goNextPart() {
+  autoNext = false;
+  if (!playing || flying || stage !== 'blast' || walkMode()) return;
+  const w = job().wash;
+  const here = camera.position.clone().sub(controls.target).normalize();
+  let best = -1;
+  let bestDot = -Infinity;
+  w.parts.forEach((info, i) => {
+    if (w.done[i] || i === focus) return;
+    const d = info.normal.dot(here);
+    if (d > bestDot) [best, bestDot] = [i, d];
+  });
+  if (best >= 0) void selectPart(best);
+}
+
 async function unfocus() {
   focus = -1;
   job().wash.focus(-1);
@@ -864,6 +882,7 @@ function check() {
       sfx.coin();
       ui.toast(`${w.parts[i]!.name} spotless!  +${pay}`);
       if (i === focus) focusDone = true;
+      autoNext = !walkMode();
     });
     // Every 10% of a part: a soft tick, a step higher each time, like a counter filling.
     w.parts.forEach((_, i) => {
@@ -949,7 +968,7 @@ async function startRound() {
     walker.placeAt(eye, v.target);
   } else await fly(v.pos, v.target, 1300);
   setStage('soap');
-  if (j.round.kind === 'car') await walkHelp();
+  if (walkMode()) await walkHelp(); // walking is opt-in now
   if (j.round.kind === 'car') j.wash.capture(); // the filthy first frame
   controls.enabled = true;
   playing = true;
@@ -1516,7 +1535,7 @@ modeBtn.addEventListener('click', (e) => {
   e.stopPropagation();
   walkPref = walkMode() ? 'fixed' : 'walk';
   try {
-    localStorage.setItem('rinse.controls', walkPref);
+    localStorage.setItem('rinse.controls2', walkPref);
   } catch {
     // not remembered, still switched
   }
@@ -1566,6 +1585,7 @@ const release = (e: PointerEvent) => {
     spraying = false;
     check();
   }
+  if (autoNext && touches.size === 0) goNextPart();
   if (!flying && playing) controls.enabled = !walkMode();
 };
 canvas.addEventListener('pointerup', release);
@@ -2036,6 +2056,13 @@ if (location.search.includes('debug')) {
       return w.reached().map((r) => Math.round(r * 1000) / 1000);
     },
     rinseSfx: () => sfx,
+    // Jump straight to a round's blast stage, and run the fixed camera's next-part move.
+    rinseRound: async (ix: number) => {
+      roundIx = ix;
+      await startRound();
+      setStage('blast');
+    },
+    rinseNext: () => goNextPart(),
     rinseLook: (dx: number, dy: number) => walker.look(dx, dy),
     rinseState: () => ({ roundIx, stage, focus, playing, flying, total: jobs.map((j) => Array.from(j.wash.total)), cover: jobs[roundIx]?.wash.foamCover, feet: walker.pos.toArray().map((v) => +v.toFixed(2)), yaw: +walker.yaw.toFixed(3), lock: !!document.pointerLockElement }),
   });
