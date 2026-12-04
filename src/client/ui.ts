@@ -29,6 +29,42 @@ function playToast() {
 }
 let lastParts = '';
 
+// ---- Panels: one thing at a time (fastest, gear, overtime, garden), opened from a result
+// tile or the in-game side drawer. Back returns to wherever it was opened from.
+type PanelName = 'board' | 'shop' | 'ot' | 'garden';
+const TITLES: Record<PanelName, string> = { board: 'Today’s fastest', shop: 'Gear shop', ot: 'Overtime', garden: 'Garden' };
+let panelFrom: HTMLElement | null = null;
+let drawShop = () => {};
+const drawer = (open: boolean) => {
+  $('edge-drawer').classList.toggle('is-open', open);
+  $('edge-knob').classList.toggle('is-open', open);
+  $('edge-knob').setAttribute('aria-expanded', String(open));
+};
+function openPanel(name: PanelName, from: HTMLElement | null) {
+  panelFrom = from;
+  if (from) show(from, false);
+  drawer(false);
+  $('panel-title').textContent = TITLES[name];
+  document.querySelectorAll<HTMLElement>('#panel [data-panel]').forEach((el) => show(el, el.dataset.panel === name));
+  if (name === 'shop') drawShop();
+  show($('panel'), true);
+}
+function closePanel(back: boolean) {
+  show($('panel'), false);
+  if (back && panelFrom) show(panelFrom, true);
+  panelFrom = null;
+}
+document.addEventListener('click', (e) => {
+  const t = (e.target as HTMLElement).closest<HTMLElement>('[data-open]');
+  if (t) openPanel(t.dataset.open as PanelName, t.closest<HTMLElement>('.sheet'));
+});
+$('panel-back').addEventListener('click', () => closePanel(true));
+for (const id of ['ot-go', 'garden-go']) $(id).addEventListener('click', () => closePanel(false)); // they leave the results
+$('edge-knob').addEventListener('click', () => drawer(!$('edge-drawer').classList.contains('is-open')));
+window.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape' && !$('panel').classList.contains('is-hidden')) closePanel(true);
+});
+
 $('parts').addEventListener('click', (e) => {
   const row = (e.target as HTMLElement).closest<HTMLElement>('[data-part]');
   if (row) partCb(Number(row.dataset.part));
@@ -49,6 +85,7 @@ export const ui = {
 
   coins(total: number, delta: number) {
     $('coins').textContent = String(total);
+    $('panel-coins').textContent = String(total);
     if (delta > 0) {
       const pop = $('coin-pop');
       pop.textContent = `+${delta}`;
@@ -66,6 +103,7 @@ export const ui = {
     $('round-num').textContent = `${ix + 1}/${total}`;
     $('round-title').textContent = title;
     show($('hud'), true);
+    show($('edge-knob'), true);
   },
 
   stage(s: 'soap' | 'blast' | 'rinse') {
@@ -138,7 +176,12 @@ export const ui = {
   // Timelapse overlay; resolves when the player skips.
   replay(on: boolean) {
     show($('replay'), on);
-    if (on) show($('hud'), false);
+    if (on) {
+      show($('hud'), false);
+      show($('edge-knob'), false);
+      drawer(false);
+      closePanel(false);
+    }
     return new Promise<void>((done) => $('replay-skip').addEventListener('click', () => done(), { once: true }));
   },
 
@@ -207,19 +250,17 @@ export const ui = {
     $('res-top').innerHTML = top
       .map((t, i) => `<li class="${t.user === me ? 'is-now' : ''}"><span class="job-num">${i + 1}</span><span class="job-title">${esc(t.user)}</span><span class="job-pay">${fmt(t.seconds)}</span></li>`)
       .join('');
-    show($('res-board'), top.length > 0);
+    show($('board-empty'), top.length === 0);
+    const mine = top.findIndex((t) => t.user === me);
+    $('tile-board').textContent = mine >= 0 ? `You’re #${mine + 1}` : top[0] ? `Best ${fmt(top[0].seconds)}` : 'Be first';
     show($('share'), canShare);
   },
 
-  result(r: Result, today: boolean, shop: () => ShopRow[], buy: (k: UpgradeKind) => Promise<void>) {
-    show($('hud'), false);
-    $('res-time').textContent = fmt(r.seconds);
-    $('res-rank').textContent = r.rank ? `#${r.rank} of ${r.finishers}` : '—';
-    $('res-streak').textContent = r.streak ? `${r.streak} day${r.streak === 1 ? '' : 's'}` : '—';
-    $('res-earned').textContent = `+${r.earned}`;
-    $('res-note').textContent = today ? 'New shift at midnight UTC. Spend your coins on better gear.' : 'This was an older shift. Today’s is on the newest post.';
-    const draw = () => {
-      $('shop').innerHTML = shop()
+  // Gear shop rows, drawn into the panel whenever it opens (from the results or mid-shift).
+  shop(shop: () => ShopRow[], buy: (k: UpgradeKind) => Promise<void>) {
+    drawShop = () => {
+      const rows = shop();
+      $('shop').innerHTML = rows
         .map(
           (s) => `<button class="upgrade" data-kind="${s.kind}" ${s.afford ? '' : 'disabled'}>
   <span class="up-name">${s.label}</span>
@@ -228,6 +269,8 @@ export const ui = {
 </button>`
         )
         .join('');
+      const n = rows.filter((s) => s.afford).length;
+      $('tile-shop').textContent = n ? `${n} upgrade${n === 1 ? '' : 's'} ready` : 'Save up';
     };
     $('shop').onclick = async (e) => {
       const b = (e.target as HTMLElement).closest<HTMLButtonElement>('[data-kind]');
@@ -235,9 +278,21 @@ export const ui = {
       b.disabled = true;
       const kind = b.dataset.kind;
       if (kind === 'pressure' || kind === 'nozzle') await buy(kind);
-      draw();
+      drawShop();
     };
-    draw();
+    drawShop();
+  },
+
+  result(r: Result, today: boolean) {
+    show($('hud'), false);
+    show($('edge-knob'), false);
+    drawer(false);
+    $('res-time').textContent = fmt(r.seconds);
+    $('res-rank').textContent = r.rank ? `#${r.rank} of ${r.finishers}` : '—';
+    $('res-streak').textContent = r.streak ? `${r.streak} day${r.streak === 1 ? '' : 's'}` : '—';
+    $('res-earned').textContent = `+${r.earned}`;
+    drawShop(); // tile count of upgrades you can afford now
+    $('res-note').textContent = today ? 'New shift at midnight UTC. Spend your coins on better gear.' : 'This was an older shift. Today’s is on the newest post.';
     show($('result'), true);
   },
 };

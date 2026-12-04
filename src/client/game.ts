@@ -440,6 +440,9 @@ let init: InitResponse;
 let shift: Shift;
 let jobs: Job[] = [];
 let wallet: Wallet = { coins: 0, levels: { pressure: 0, nozzle: 0 } };
+// Coins the server holds. wallet.coins also counts this shift's part pay, which only
+// banks at clock-out, so the shop (open mid-shift too) spends from this.
+let banked = 0;
 let roundIx = 0;
 let stage: Stage = 'soap';
 let focus = -1;
@@ -992,12 +995,13 @@ async function finishShift() {
   if (res) {
     result = res.result;
     init.top = res.top;
-    wallet.coins = res.coins;
+    wallet.coins = banked = res.coins;
     if (res.seed) gotSeed(res.seed);
   } else {
     result = init.result ?? { seconds, rank: 0, finishers: 0, streak: init.streak, earned: shift.rounds.reduce((s, r) => s + r.coins, 0) };
     if (!online) {
       saveLocal(wallet);
+      banked = wallet.coins;
       if (!init.result) gotSeed(seedDrop(Math.random()));
     }
   }
@@ -1016,7 +1020,7 @@ async function finishShift() {
 
 function showResult(r: Result) {
   lastResult = r;
-  ui.result(r, init.today, shopItems, buy);
+  ui.result(r, init.today);
   const canShare = online && !!init.username && !init.shared; // any Rinse post: its own day's card
   ui.board(init.top, init.username, canShare);
   // Same line the server posts (routes/api.ts /share) under the recap GIF.
@@ -1092,12 +1096,13 @@ async function doGarden(a: GardenRequest, popPlot = -1) {
       return false;
     }
     garden = res.garden;
-    wallet.coins = res.coins;
+    wallet.coins = banked = res.coins;
   } else {
     garden = local.garden;
     wallet.coins += local.coins;
     saveGarden(garden);
     saveLocal(wallet);
+    banked = wallet.coins;
   }
   ui.coins(wallet.coins, local.coins);
   ui.toast(local.note);
@@ -1198,18 +1203,20 @@ let lastResult: Result | null = null;
 document.getElementById('share')!.addEventListener('click', async (e) => {
   const b = e.currentTarget as HTMLButtonElement;
   b.disabled = true;
+  b.textContent = 'Posting…';
   // The server uses the saved recap if it has one; otherwise send it along now.
   const blob = init.recap ? null : await recapGif;
   const res = await post<ShareResponse>('/api/share', blob ? { gif: await dataUrl(blob) } : {});
   if (res?.ok) {
     init.shared = true;
     b.classList.add('is-hidden');
-    document.getElementById('timecard-note')!.textContent = 'Posted in the comments ✓';
-    ui.toast('Time card posted! Scroll down to the comments');
+    document.getElementById('timecard-note')!.textContent = 'Posted ✓ Scroll down to the comments';
     sfx.coin();
   } else {
+    // Said on the button itself, where the player is looking, not in a toast.
     b.disabled = false;
-    ui.toast('Couldn’t post it. Try again.');
+    b.textContent = 'Couldn’t post. Tap to try again';
+    sfx.ui('invalid');
   }
 });
 let mudTexture: THREE.Texture;
@@ -1234,11 +1241,14 @@ async function overtimeDone(j: Job) {
   const res = await post<OvertimeResponse>('/api/overtime', { model: j.round.model, seconds: Math.round(seconds - otStartSeconds) } satisfies OvertimeRequest);
   if (!online && Math.random() < 0.25) gotSeed(seedDrop(Math.random()));
   if (res) {
-    wallet.coins = res.coins;
+    wallet.coins = banked = res.coins;
     if (res.seed) gotSeed(res.seed);
     if (res.pay === 0) ui.toast('Overtime is full for today. Back tomorrow!');
     else if (res.left <= 3) ui.toast(`${res.left} paid overtime job${res.left === 1 ? '' : 's'} left today`);
-  } else if (!online) saveLocal(wallet);
+  } else if (!online) {
+    saveLocal(wallet);
+    banked = wallet.coins;
+  }
   ui.coins(wallet.coins, 0);
   sfx.ui('popup');
   // The card's main button takes the next job; "Clock out" goes back to the results.
@@ -1260,19 +1270,23 @@ function shopItems() {
   return (Object.keys(UPGRADES) as UpgradeKind[]).map((k) => {
     const u = UPGRADES[k];
     const lvl = wallet.levels[k];
-    return { kind: k, label: u.label, level: lvl, max: u.max, cost: u.cost(lvl), afford: wallet.coins >= u.cost(lvl) && lvl < u.max };
+    return { kind: k, label: u.label, level: lvl, max: u.max, cost: u.cost(lvl), afford: banked >= u.cost(lvl) && lvl < u.max };
   });
 }
 
 async function buy(kind: UpgradeKind) {
   const u = UPGRADES[kind];
   const lvl = wallet.levels[kind];
-  if (lvl >= u.max || wallet.coins < u.cost(lvl)) return;
+  if (lvl >= u.max || banked < u.cost(lvl)) return;
+  const pending = wallet.coins - banked;
   const res = await post<UpgradeResponse>('/api/upgrade', { kind });
-  if (res) wallet = { coins: res.coins, levels: res.levels };
-  else if (!online) {
-    wallet = { coins: wallet.coins - u.cost(lvl), levels: { ...wallet.levels, [kind]: lvl + 1 } };
-    saveLocal(wallet);
+  if (res) {
+    banked = res.coins;
+    wallet = { coins: banked + pending, levels: res.levels };
+  } else if (!online) {
+    banked -= u.cost(lvl);
+    wallet = { coins: banked + pending, levels: { ...wallet.levels, [kind]: lvl + 1 } };
+    saveLocal({ ...wallet, coins: banked });
   } else {
     ui.toast('Couldn’t reach the shop. Try again.');
     sfx.ui('invalid');
@@ -1809,6 +1823,9 @@ async function boot() {
   init = await loadInit();
   shift = shiftFor((DEBUG && new URLSearchParams(location.search).get('date')) || init.date); // ?debug&date= previews another day
   wallet = { coins: init.coins, levels: init.levels };
+  banked = init.coins;
+  ui.shop(shopItems, buy);
+  ui.board(init.top, init.username, false);
   ui.coins(wallet.coins, 0);
   ui.loading('Filling the tank…', (loaded / TOTAL) * 100);
 
@@ -2040,6 +2057,7 @@ if (DEBUG) {
       setStage('blast');
     },
     rinseNext: () => goNextPart(),
+    rinseResult: () => showResult({ seconds: 180, rank: 1, finishers: 3, streak: 2, earned: 120 }),
     // Ending replay over every job, as finishShift runs it; returns strokes per job and recap frames.
     rinseReplay: async () => {
       playing = false;

@@ -125,16 +125,47 @@
       </figure>
       <button class="btn btn-main is-hidden" id="share">Post it in the comments</button>
       <button class="btn btn-ghost is-hidden" id="go-today">Play today’s Rinse</button>
-      <div class="board is-hidden" id="res-board">
-        <h3>Today's fastest</h3>
-        <ol class="jobs" id="res-top"></ol>
-      </div>
-      <h3>Gear shop</h3>
-      <div class="shop" id="shop"></div>
+      <!-- Everything else is one tap away: each tile opens its own panel. -->
+      <nav class="tiles" aria-label="More">
+        <button class="tile" data-open="board"><svg viewBox="0 0 24 24"><path d="M5 20V11M12 20V5M19 20v-6" /></svg><b>Fastest</b><small id="tile-board"></small></button>
+        <button class="tile" data-open="shop"><svg viewBox="0 0 24 24"><path d="M4 9l2-5h12l2 5M4 9h16v11H4zM9 13h6" /></svg><b>Gear</b><small id="tile-shop"></small></button>
+        <button class="tile" data-open="ot"><svg viewBox="0 0 24 24"><circle cx="12" cy="13" r="8" /><path d="M12 9v4l3 2M9 2h6" /></svg><b>Overtime</b><small>Extra jobs</small></button>
+        <button class="tile" data-open="garden"><svg viewBox="0 0 24 24"><path d="M12 21v-9M12 12c0-4 3-7 7-7 0 4-3 7-7 7zM12 15c0-3-2.5-5.5-6-5.5 0 3 2.5 5.5 6 5.5z" /></svg><b>Garden</b><small>Plant seeds</small></button>
+      </nav>
       <p class="sheet-sub" id="res-note"></p>
-      <button class="btn btn-main" id="ot-go">Keep working (Overtime)</button>
-      <button class="btn btn-ghost" id="garden-go">Your garden</button>
     </section>
+
+    <!-- One thing at a time: opened from a result tile or the in-game side knob. -->
+    <section class="sheet panel is-hidden" id="panel" aria-modal="true">
+      <header class="panel-head">
+        <button class="panel-back" id="panel-back" aria-label="Back"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7" /></svg></button>
+        <h2 id="panel-title"></h2>
+        <span class="panel-coins"><i class="coin"></i><b id="panel-coins"></b></span>
+      </header>
+      <div class="panel-body" data-panel="board">
+        <ol class="jobs" id="res-top"></ol>
+        <p class="sheet-sub" id="board-empty">Nobody has clocked out yet. Be the first.</p>
+      </div>
+      <div class="panel-body" data-panel="shop">
+        <div class="shop" id="shop"></div>
+        <p class="sheet-sub">Gear works from your very next spray.</p>
+      </div>
+      <div class="panel-body" data-panel="ot">
+        <p class="panel-text">Random extra jobs after your shift. Each one pays coins, up to a daily cap.</p>
+        <button class="btn btn-main" id="ot-go">Start overtime</button>
+      </div>
+      <div class="panel-body" data-panel="garden">
+        <p class="panel-text">Seeds drop from shifts and overtime. Plant them, water once a day, harvest for coins.</p>
+        <button class="btn btn-main" id="garden-go">Walk to the garden</button>
+      </div>
+    </section>
+
+    <!-- In-game side knob: tap or swipe it to pull out quick panels without leaving the job. -->
+    <button class="edge-knob is-hidden" id="edge-knob" aria-label="Quick menu" aria-expanded="false"></button>
+    <nav class="edge-drawer" id="edge-drawer" aria-label="Quick menu">
+      <button class="tile" data-open="shop"><svg viewBox="0 0 24 24"><path d="M4 9l2-5h12l2 5M4 9h16v11H4zM9 13h6" /></svg><b>Gear</b></button>
+      <button class="tile" data-open="board"><svg viewBox="0 0 24 24"><path d="M5 20V11M12 20V5M19 20v-6" /></svg><b>Fastest</b></button>
+    </nav>
 
     <div class="loading" id="loading">
       <!-- Loading = filling the wash tank: the nozzle sprays it full (--p 0..1) over a muddy

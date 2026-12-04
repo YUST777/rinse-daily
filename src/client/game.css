@@ -1176,3 +1176,146 @@ body.car-round .hud-top {
 .toast {
   top: calc(max(12px, env(safe-area-inset-top)) + 118px);
 }
+
+/* ---- Toasts sit above every sheet; with a sheet open they move to the very top. */
+.toast { z-index: 40; }
+body:has(.sheet:not(.is-hidden)) .toast { top: max(8px, env(safe-area-inset-top)); }
+
+/* ---- Result tiles: four square buttons, each opens one panel. */
+.tiles {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+  margin-top: 14px;
+}
+.tile {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  aspect-ratio: 1;
+  min-width: 0;
+  padding: 8px 4px;
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid var(--line);
+  color: var(--foam);
+  font: inherit;
+  cursor: pointer;
+  transition: transform 0.15s, background 0.15s, border-color 0.15s;
+}
+.tile:hover { border-color: var(--aqua); }
+.tile:active { transform: scale(0.94); }
+.tile svg {
+  width: 26px;
+  height: 26px;
+  fill: none;
+  stroke: var(--aqua);
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.tile b { font-size: 13px; font-weight: 900; }
+.tile small {
+  max-width: 100%;
+  font-size: 10px;
+  font-weight: 800;
+  color: var(--mute);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.tile small:empty { display: none; }
+
+/* ---- Panel: one sheet, one thing, a back arrow and your coins. */
+.panel { z-index: 20; }
+.panel-head {
+  display: grid;
+  grid-template-columns: 40px 1fr auto;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+.panel-head h2 { margin: 0; font-size: 20px; }
+.panel-back {
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  display: grid;
+  place-items: center;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid var(--line);
+  color: var(--foam);
+  cursor: pointer;
+}
+.panel-back svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
+.panel-coins {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-weight: 900;
+  color: var(--coin);
+  font-variant-numeric: tabular-nums;
+}
+.panel .jobs { margin-top: 0; max-height: 50vh; overflow-y: auto; }
+.panel-text { font-weight: 700; line-height: 1.45; color: var(--foam); opacity: 0.85; }
+
+
+/* ---- In-game side knob (edge panel): a slim handle on the left edge; tap it and the
+   quick tiles slide out beside it. */
+.edge-knob {
+  position: fixed;
+  left: 0;
+  top: 42%;
+  width: 18px;
+  height: 64px;
+  padding: 0;
+  border-radius: 0 12px 12px 0;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-left: 0;
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  cursor: pointer;
+  z-index: 8;
+  transition: left 0.28s cubic-bezier(0.2, 1.2, 0.4, 1);
+}
+.edge-knob::after {
+  content: '';
+  position: absolute;
+  left: 7px;
+  top: 18px;
+  width: 4px;
+  height: 28px;
+  border-radius: 2px;
+  background: var(--aqua);
+  opacity: 0.8;
+}
+.edge-knob.is-open { left: 86px; }
+.edge-drawer {
+  position: fixed;
+  left: 0;
+  top: calc(42% + 32px);
+  transform: translate(-100%, -50%);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 86px;
+  padding: 10px 8px;
+  border-radius: 0 18px 18px 0;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-left: 0;
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  z-index: 8;
+  visibility: hidden;
+  transition: transform 0.28s cubic-bezier(0.2, 1.2, 0.4, 1), visibility 0s 0.28s;
+}
+.edge-drawer.is-open {
+  transform: translate(0, -50%);
+  visibility: visible;
+  transition: transform 0.28s cubic-bezier(0.2, 1.2, 0.4, 1);
+}
+.edge-drawer .tile { aspect-ratio: auto; padding: 10px 4px; }

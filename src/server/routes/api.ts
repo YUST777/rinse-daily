@@ -176,7 +176,9 @@ api.post('/share', async (c) => {
   const date = await postDate(postId);
   const saved = await redis.get(resultKey(date, username));
   if (!saved) return c.json<ErrorResponse>({ status: 'error', message: 'finish the shift first' }, 400);
-  if (await redis.get(sharedKey(date, username))) return c.json<ShareResponse>({ type: 'share', ok: true });
+  // One card per player per day, even with two taps racing: the lock is taken before posting.
+  const lock = await redis.set(sharedKey(date, username), '1', { nx: true, expiration: new Date(Date.now() + 3 * 86400_000) });
+  if (!lock) return c.json<ShareResponse>({ type: 'share', ok: true });
   const body = await c.req.json<{ gif?: unknown }>().catch(() => ({}) as { gif?: unknown });
   const stored = await redis.get(recapKey(date, username));
   const gif = stored ? null : gifOf(body.gif);
@@ -184,23 +186,24 @@ api.post('/share', async (c) => {
   const [rank, n, me] = await Promise.all([redis.zRank(timesKey(date), username), redis.zCard(timesKey(date)), profile(username, dayKey())]);
   const line = [`Rinse #${shiftFor(date).day}`, clock(seconds), `#${(rank ?? 0) + 1} of ${n}${date === dayKey() ? ' today' : ''}`, me.streak > 1 ? `${me.streak}-day streak` : ''].filter(Boolean).join(' · ');
   const id = postId as `t3_${string}`;
-  let posted = false;
-  if (stored || gif) {
+  // As the player when Reddit lets the app (needs the user-actions grant); otherwise the app
+  // posts it, naming the player, so Post never just fails.
+  const comment = (t: string, mediaUrl: string | null) =>
+    mediaUrl ? { id, richtext: { document: [{ e: 'par' as const, c: [{ e: 'gif' as const, mediaUrl }] }, { e: 'par' as const, c: [{ e: 'text' as const, t }] }] } } : { id, text: t };
+  try {
+    let mediaUrl: string | null = stored ?? null;
+    if (!mediaUrl && gif) mediaUrl = await media.upload({ url: gif, type: 'gif' }).then((u) => u.mediaUrl).catch((e: unknown) => (console.error('recap gif', e), null)); // text only if it fails
     try {
-      const mediaUrl = stored ?? (await media.upload({ url: gif!, type: 'gif' })).mediaUrl;
-      await reddit.submitComment({
-        id,
-        runAs: 'USER',
-        richtext: { document: [{ e: 'par', c: [{ e: 'gif', mediaUrl }] }, { e: 'par', c: [{ e: 'text', t: line }] }] },
-      });
-      posted = true;
+      await reddit.submitComment({ ...comment(line, mediaUrl), runAs: 'USER' });
     } catch (e) {
-      console.error('recap gif', e); // subreddits can turn off media in comments: fall back to the line
+      console.error('comment as user', e);
+      await reddit.submitComment({ ...comment(`u/${username}: ${line}`, mediaUrl), runAs: 'APP' });
     }
+  } catch (e) {
+    console.error('share', e);
+    await redis.del(sharedKey(date, username)); // let them try again
+    return c.json<ErrorResponse>({ status: 'error', message: 'could not post' }, 502);
   }
-  if (!posted) await reddit.submitComment({ id, text: line, runAs: 'USER' });
-  await redis.set(sharedKey(date, username), '1');
-  await redis.expire(sharedKey(date, username), 3 * 86400);
   return c.json<ShareResponse>({ type: 'share', ok: true });
 });
 
