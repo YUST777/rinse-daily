@@ -405,7 +405,7 @@ const SOLIDS = [
 const camRay = new THREE.Ray();
 const camHit = new THREE.Vector3();
 const CANOPY = new THREE.Box3(new THREE.Vector3(-6.8, 0, -3.3), new THREE.Vector3(6.8, 3.45, 5.8)); // under the roof
-function safeCam(pos: THREE.Vector3, target: THREE.Vector3) {
+function safeCam(pos: THREE.Vector3, target: THREE.Vector3, jb: Job | undefined = jobs.length ? job() : undefined) {
   const out = pos.clone();
   out.y = Math.max(out.y, 0.4); // never at or under the pad
   // Under the canopy the camera drops below the roof instead of zooming in.
@@ -416,8 +416,7 @@ function safeCam(pos: THREE.Vector3, target: THREE.Vector3) {
   dir.divideScalar(dist);
   camRay.set(target, dir);
   // The job itself: the camera stays outside its bounds (plus a margin).
-  if (jobs.length) {
-    const jb = job();
+  if (jb) {
     const m = jb.round.kind === 'car' ? 0.45 : 0.05;
     const box = new THREE.Box3().setFromObject(jb.wash.mesh).expandByScalar(m);
     if (box.containsPoint(target) && camRay.intersectBox(box, camHit)) dist = Math.max(dist, target.distanceTo(camHit) + 0.05);
@@ -630,8 +629,14 @@ function recapAt(j: Job, u: number) {
   if (!recap) return;
   // Swing about 50 degrees round the job as it comes clean (u 0..1), pulled back so all of it fits.
   const v = overview(j);
-  const off = v.pos.clone().sub(v.target).applyAxisAngle(new THREE.Vector3(0, 1, 0), (u - 0.5) * 0.9);
-  recap.grab(safeCam(off.multiplyScalar(1.25).add(v.target), v.target), v.target);
+  // j.dist only knows the footprint; a tall job (a trash can) also needs its height in the 34° recap shot.
+  const r = new THREE.Box3().setFromObject(j.wash.mesh).getBoundingSphere(new THREE.Sphere()).radius;
+  const off = v.pos.clone().sub(v.target);
+  off.setLength(Math.max(off.length() * 1.25, j.round.kind === 'car' ? 0 : (r * 1.15) / Math.tan(THREE.MathUtils.degToRad(17)))); // the car already fits, and further back is the canopy
+  let eye = safeCam(off.clone().applyAxisAngle(new THREE.Vector3(0, 1, 0), (u - 0.5) * 0.9).add(v.target), v.target, j);
+  // A post in the swing's way would pull the camera into the job: shoot it straight on instead.
+  if (eye.distanceTo(v.target) < off.length() * 0.7) eye = safeCam(off.add(v.target), v.target, j);
+  recap.grab(eye, v.target);
   composer.render(); // paint the real view back over the corner the recap used
 }
 
@@ -2040,7 +2045,10 @@ if (DEBUG) {
       playing = false;
       recap = new Recap(renderer, scene);
       await replayShift();
-      return { strokes: jobs.map((j) => j.wash.strokes), frames: recap.count };
+      const frames = recap.count;
+      const gif = await recap.encode({ day: shift.day, time: '3:42', rank: '#1 of 12 today' });
+      const url = gif ? await new Promise<string>((ok) => { const r = new FileReader(); r.onload = () => ok(r.result as string); r.readAsDataURL(gif); }) : null;
+      return { strokes: jobs.map((j) => j.wash.strokes), frames, gif: url };
     },
     rinseLook: (dx: number, dy: number) => walker.look(dx, dy),
     rinseState: () => ({ roundIx, stage, focus, playing, flying, total: jobs.map((j) => Array.from(j.wash.total)), cover: jobs[roundIx]?.wash.foamCover, feet: walker.pos.toArray().map((v) => +v.toFixed(2)), yaw: +walker.yaw.toFixed(3), lock: !!document.pointerLockElement }),
