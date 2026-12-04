@@ -263,7 +263,8 @@ button {
 }
 
 .stages li.is-done {
-  color: var(--leaf);
+  color: var(--aqua); /* one hue: done steps are the current step's aqua, dimmed */
+  opacity: 0.55;
 }
 
 .stages li.is-now {
