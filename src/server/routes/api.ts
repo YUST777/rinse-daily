@@ -37,7 +37,7 @@ async function topTen(date: string): Promise<Top[]> {
 async function updateBoard(postId: string, date: string) {
   const [top, n] = await Promise.all([topTen(date), redis.zCard(timesKey(date))]);
   const rows = top.map((t, i) => `| ${i + 1} | ${t.user} | ${clock(t.seconds)} |`).join('\n');
-  const text = `**Today's fastest washers: Rinse #${shiftFor(date).day}**\n\n| # | Washer | Time |\n|--:|:--|--:|\n${rows}\n\n*${n} washer${n === 1 ? '' : 's'} clocked out today. Play the post, then share your time card in the comments.*`;
+  const text = `**Fastest washers: Rinse #${shiftFor(date).day}**\n\n| # | Washer | Time |\n|--:|:--|--:|\n${rows}\n\n*${n} washer${n === 1 ? '' : 's'} clocked out. Play the post, then share your time card in the comments.*`;
   const id = await redis.get(boardKey(postId));
   if (id) {
     const comment = await reddit.getCommentById(id as `t1_${string}`);
@@ -104,38 +104,43 @@ api.post('/finish', async (c) => {
   if (!username) return c.json<ErrorResponse>({ status: 'error', message: 'log in to save your shift' }, 401);
   const body = await c.req.json<FinishRequest>();
   const today = dayKey();
+  const { postId } = context;
+  // Any Rinse post counts on its own day's board; only today's builds the streak.
+  const day = postId ? await postDate(postId) : today;
   const seconds = Number(body.seconds);
   // Untrusted client numbers: reject impossible shifts.
-  if (body.date !== today || !(seconds >= 15 && seconds < 7200)) {
+  if (body.date !== day || !(seconds >= 15 && seconds < 7200)) {
     return c.json<ErrorResponse>({ status: 'error', message: 'invalid shift' }, 400);
   }
-  const key = timesKey(today);
-  const existing = await redis.get(resultKey(today, username));
+  const key = timesKey(day);
+  const existing = await redis.get(resultKey(day, username));
   const me = await profile(username, today);
   let earned = 0;
   let coins = me.coins;
   let seed: SeedKind | null = null;
   if (!existing) {
     seed = await giveSeed(username); // every finished shift brings a seed for the garden
-    // First finish of the day counts and pays; replays don't.
-    const pay = shiftFor(today).rounds.reduce((s, r) => s + r.coins, 0);
-    const streak = me.last === yesterday(today) ? me.streak + 1 : me.last === today ? me.streak : 1;
-    earned = pay + Math.min(streak, 7) * 5; // streak bonus, capped at a week
+    // First finish of each day's shift counts and pays; replays don't.
+    const pay = shiftFor(day).rounds.reduce((s, r) => s + r.coins, 0);
+    if (day === today) {
+      const streak = me.last === yesterday(today) ? me.streak + 1 : me.last === today ? me.streak : 1;
+      earned = pay + Math.min(streak, 7) * 5; // streak bonus, capped at a week
+      await redis.hSet(userKey(username), { last: today, streak: String(streak) });
+    } else earned = pay; // a past day: its pay, no streak
     coins += earned;
     await redis.zAdd(key, { member: username, score: seconds });
-    await redis.set(resultKey(today, username), JSON.stringify({ seconds, earned }));
-    await redis.hSet(userKey(username), { last: today, streak: String(streak), coins: String(coins) });
+    await redis.set(resultKey(day, username), JSON.stringify({ seconds, earned }));
+    await redis.hSet(userKey(username), { coins: String(coins) });
   }
   const saved = JSON.parse(existing ?? JSON.stringify({ seconds, earned })) as { seconds: number; earned: number };
   const [rank, finishers, after] = await Promise.all([redis.zRank(key, username), redis.zCard(key), profile(username, today)]);
-  const { postId } = context;
-  if (!existing && postId) await updateBoard(postId, today).catch((e: unknown) => console.error('board', e)); // never blocks the result
+  if (!existing && postId) await updateBoard(postId, day).catch((e: unknown) => console.error('board', e)); // never blocks the result
   return c.json<FinishResponse>({
     type: 'finish',
     coins,
     seed,
     result: { ...saved, rank: (rank ?? 0) + 1, finishers, streak: after.streak },
-    top: await topTen(today),
+    top: await topTen(day),
   });
 });
 
@@ -177,7 +182,7 @@ api.post('/share', async (c) => {
   const gif = stored ? null : gifOf(body.gif);
   const { seconds } = JSON.parse(saved) as { seconds: number };
   const [rank, n, me] = await Promise.all([redis.zRank(timesKey(date), username), redis.zCard(timesKey(date)), profile(username, dayKey())]);
-  const line = [`Rinse #${shiftFor(date).day}`, clock(seconds), `#${(rank ?? 0) + 1} of ${n} today`, me.streak > 1 ? `${me.streak}-day streak` : ''].filter(Boolean).join(' · ');
+  const line = [`Rinse #${shiftFor(date).day}`, clock(seconds), `#${(rank ?? 0) + 1} of ${n}${date === dayKey() ? ' today' : ''}`, me.streak > 1 ? `${me.streak}-day streak` : ''].filter(Boolean).join(' · ');
   const id = postId as `t3_${string}`;
   let posted = false;
   if (stored || gif) {

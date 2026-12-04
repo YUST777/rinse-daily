@@ -625,7 +625,7 @@ const dataUrl = (blob: Blob) =>
 // Saved on the server as soon as it's made (routes/api.ts /recap), so Post still has it
 // after the player closes the game and comes back.
 async function saveRecap(blob: Blob | null) {
-  if (!blob || !online || !init.today || !init.username || init.recap) return;
+  if (!blob || !online || !init.username || init.recap) return;
   const res = await post<RecapResponse>('/api/recap', { gif: await dataUrl(blob) });
   if (res) init.recap = res.url;
 }
@@ -1011,7 +1011,7 @@ async function finishShift() {
   playing = false;
   sfx.shiftDone();
   // Server pays the shift; the running total shown so far was only a preview.
-  const res = init.today && !init.result ? await post<FinishResponse>('/api/finish', { date: shift.date, seconds } satisfies FinishRequest) : null;
+  const res = !init.result ? await post<FinishResponse>('/api/finish', { date: shift.date, seconds } satisfies FinishRequest) : null;
   let result: Result;
   if (res) {
     result = res.result;
@@ -1044,7 +1044,7 @@ async function finishShift() {
 function showResult(r: Result) {
   lastResult = r;
   ui.result(r, init.today, shopItems, buy);
-  const canShare = online && init.today && !!init.username && !init.shared;
+  const canShare = online && !!init.username && !init.shared; // any Rinse post: its own day's card
   ui.board(init.top, init.username, canShare);
   // Same line the server posts (routes/api.ts /share) under the recap GIF.
   const clock = (x: number) => `${Math.floor(x / 60)}:${String(Math.floor(x % 60)).padStart(2, '0')}`;
