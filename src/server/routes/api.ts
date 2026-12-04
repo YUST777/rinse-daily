@@ -1,5 +1,5 @@
 import { Hono } from 'hono';
-import { context, redis, reddit } from '@devvit/web/server';
+import { context, media, redis, reddit } from '@devvit/web/server';
 import type { FinishRequest, FinishResponse, ShareResponse, Top, GardenRequest, GardenResponse, InitResponse, Levels, OvertimeRequest, OvertimeResponse, Result, UpgradeRequest, UpgradeResponse } from '../../shared/api';
 import { applyGarden, readGarden, seedDrop, type SeedKind } from '../../shared/garden';
 import { OVERTIME_CAP, OVERTIME_MODELS, UPGRADES, dayKey, overtimePay, shiftFor } from '../../shared/daily';
@@ -132,7 +132,10 @@ api.post('/finish', async (c) => {
   });
 });
 
-// Time card: the player's result as their own comment, only when they press Share, once a day.
+// Time card: the player's result as their own comment, only when they press Post, once a day.
+// With the recap GIF the game made (filthy to spotless) above one plain line; text only if
+// there is no GIF or the upload fails.
+const GIF_MAX = 8 * 1024 * 1024; // data-URL characters; media.upload takes up to 20 MB
 api.post('/share', async (c) => {
   const { postId } = context;
   const username = await reddit.getCurrentUsername();
@@ -141,15 +144,27 @@ api.post('/share', async (c) => {
   const saved = await redis.get(resultKey(date, username));
   if (!saved) return c.json<ErrorResponse>({ status: 'error', message: 'finish the shift first' }, 400);
   if (await redis.get(sharedKey(date, username))) return c.json<ShareResponse>({ type: 'share', ok: true });
+  const body = await c.req.json<{ gif?: unknown }>().catch(() => ({}) as { gif?: unknown });
+  const gif = typeof body.gif === 'string' && body.gif.startsWith('data:image/gif;base64,') && body.gif.length < GIF_MAX ? body.gif : null;
   const { seconds } = JSON.parse(saved) as { seconds: number };
   const [rank, n, me] = await Promise.all([redis.zRank(timesKey(date), username), redis.zCard(timesKey(date)), profile(username, dayKey())]);
-  const shift = shiftFor(date);
-  const text = [
-    `🧽 **Rinse #${shift.day}**: clocked out in **${clock(seconds)}**`,
-    `🏆 #${(rank ?? 0) + 1} of ${n} today${me.streak > 1 ? ` · 🔥 ${me.streak}-day streak` : ''}`,
-    shift.rounds.map((r) => `${r.title} ✨`).join(' · '),
-  ].join('\n\n');
-  await reddit.submitComment({ id: postId as `t3_${string}`, text, runAs: 'USER' });
+  const line = [`Rinse #${shiftFor(date).day}`, clock(seconds), `#${(rank ?? 0) + 1} of ${n} today`, me.streak > 1 ? `${me.streak}-day streak` : ''].filter(Boolean).join(' · ');
+  const id = postId as `t3_${string}`;
+  let posted = false;
+  if (gif) {
+    try {
+      const up = await media.upload({ url: gif, type: 'gif' });
+      await reddit.submitComment({
+        id,
+        runAs: 'USER',
+        richtext: { document: [{ e: 'par', c: [{ e: 'gif', mediaUrl: up.mediaUrl }] }, { e: 'par', c: [{ e: 'text', t: line }] }] },
+      });
+      posted = true;
+    } catch (e) {
+      console.error('recap gif', e); // subreddits can turn off media in comments: fall back to the line
+    }
+  }
+  if (!posted) await reddit.submitComment({ id, text: line, runAs: 'USER' });
   await redis.set(sharedKey(date, username), '1');
   await redis.expire(sharedKey(date, username), 3 * 86400);
   return c.json<ShareResponse>({ type: 'share', ok: true });

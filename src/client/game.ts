@@ -19,6 +19,7 @@ import type { GardenRequest, GardenResponse } from '../shared/api';
 import type { ShareResponse } from '../shared/api';
 import type { FinishRequest, FinishResponse, InitResponse, Levels, OvertimeRequest, OvertimeResponse, Result, UpgradeResponse } from '../shared/api';
 import { Fan } from './fan';
+import { Recap } from './recap';
 import { ADR_SECONDS, SOAP_COUNT, SOAP_STICK, TAU, Washable, type Tool } from './wash';
 import { Spray } from './spray';
 import { Sfx, type Material } from './sfx';
@@ -602,6 +603,20 @@ const partPay = (j: Job) => Math.max(1, Math.floor((j.round.coins * 0.5) / j.was
 // camera orbits it (peak-end rule). Skippable.
 // Replay of the whole wash: the dirt is reset and every recorded stroke is
 // re-run in fast-forward while the camera circles the car.
+// Recap GIF (recap.ts): RECAP_FRAMES evenly spaced moments of the end-of-shift timelapse.
+// Skipping the timelapse fast-forwards through the moments left, so the GIF is always whole.
+const RECAP_FRAMES = 24;
+let recap: Recap | null = null; // set by finishShift for the shift's own timelapse only
+let recapGif: Promise<Blob | null> = Promise.resolve(null);
+function recapAt(j: Job, k: number) {
+  if (!recap) return;
+  // Swing about 50 degrees round the car as it comes clean, pulled back so all of it fits.
+  const v = overview(j);
+  const off = v.pos.clone().sub(v.target).applyAxisAngle(new THREE.Vector3(0, 1, 0), (k / (RECAP_FRAMES - 1) - 0.5) * 0.9);
+  recap.grab(safeCam(off.multiplyScalar(1.25).add(v.target), v.target), v.target);
+  composer.render(); // paint the real view back over the corner the recap used
+}
+
 async function playTimelapse(j: Job) {
   if (j.wash.strokes > 20) return replayStrokes(j);
   const n = j.wash.frames;
@@ -612,18 +627,24 @@ async function playTimelapse(j: Job) {
   controls.autoRotateSpeed = 6;
   const T = 7000;
   const start = performance.now();
+  let k = 0;
+  const ease = (u: number) => (u < 0.5 ? 2 * u * u : 1 - Math.pow(-2 * u + 2, 2) / 2);
   await new Promise<void>((done) => {
     const step = () => {
       const u = Math.min(1, (performance.now() - start) / T);
       // Ease in-out so the dirtiest and the cleanest frames hold a beat longer.
-      const e = u < 0.5 ? 2 * u * u : 1 - Math.pow(-2 * u + 2, 2) / 2;
-      j.wash.showFrame(Math.round(e * (n - 1)));
+      j.wash.showFrame(Math.round(ease(u) * (n - 1)));
       ui.replayProgress(u);
+      while (recap && k < RECAP_FRAMES && k / (RECAP_FRAMES - 1) <= u) recapAt(j, k++);
       if (u < 1 && !skipped) requestAnimationFrame(step);
       else done();
     };
     step();
   });
+  for (; recap && k < RECAP_FRAMES; k++) {
+    j.wash.showFrame(Math.round(ease(k / (RECAP_FRAMES - 1)) * (n - 1)));
+    recapAt(j, k);
+  }
   j.wash.showFrame(null);
   controls.autoRotateSpeed = 1.2;
   void ui.replay(false);
@@ -639,17 +660,23 @@ async function replayStrokes(j: Job) {
   const T = 9000;
   const start = performance.now();
   j.wash.replayStart();
+  let k = 0;
   await new Promise<void>((done) => {
     const step = () => {
       const now = performance.now();
       const u = Math.min(1, (now - start) / T);
       j.wash.replayTo(Math.round(u * n), now / 1000);
       ui.replayProgress(u);
+      while (recap && k < RECAP_FRAMES && k / (RECAP_FRAMES - 1) <= u) recapAt(j, k++);
       if (u < 1 && !skipped) requestAnimationFrame(step);
       else done();
     };
     step();
   });
+  for (; recap && k < RECAP_FRAMES; k++) {
+    j.wash.replayTo(Math.round((k / (RECAP_FRAMES - 1)) * n), performance.now() / 1000);
+    recapAt(j, k);
+  }
   j.wash.replayEnd(performance.now() / 1000);
   controls.autoRotateSpeed = 1.2;
   void ui.replay(false);
@@ -962,7 +989,14 @@ async function finishShift() {
   const v = overview(job());
   await fly(v.pos.clone().sub(v.target).multiplyScalar(1.15).add(v.target), v.target, 1200);
   controls.autoRotate = controls.enabled = true;
+  recap = job().round.kind === 'car' ? new Recap(renderer, scene) : null;
   await playTimelapse(job());
+  const made = recap;
+  recap = null;
+  const clock = (x: number) => `${Math.floor(x / 60)}:${String(Math.floor(x % 60)).padStart(2, '0')}`;
+  recapGif = made
+    ? made.encode({ day: shift.day, time: clock(result.seconds), rank: result.rank ? `#${result.rank} of ${result.finishers} today` : `${shift.rounds.length} jobs, spotless` }).catch(() => null)
+    : Promise.resolve(null);
   showResult(result);
 }
 
@@ -971,16 +1005,18 @@ function showResult(r: Result) {
   ui.result(r, init.today, shopItems, buy);
   const canShare = online && init.today && !!init.username && !init.shared;
   ui.board(init.top, init.username, canShare);
-  // Same lines the server posts (routes/api.ts /share), so what you see is what goes up.
+  // Same line the server posts (routes/api.ts /share) under the recap GIF.
   const clock = (x: number) => `${Math.floor(x / 60)}:${String(Math.floor(x % 60)).padStart(2, '0')}`;
-  document.getElementById('timecard-text')!.innerHTML = [
-    `🧽 <b>Rinse #${shift.day}</b>: clocked out in <b>${clock(r.seconds)}</b>`,
-    r.rank ? `🏆 #${r.rank} of ${r.finishers} today${r.streak > 1 ? ` · 🔥 ${r.streak}-day streak` : ''}` : '',
-    shift.rounds.map((x) => `${x.title} ✨`).join(' · '),
-  ]
+  document.getElementById('timecard-text')!.textContent = [`Rinse #${shift.day}`, clock(r.seconds), r.rank ? `#${r.rank} of ${r.finishers} today` : '', r.streak > 1 ? `${r.streak}-day streak` : '']
     .filter(Boolean)
-    .map((l) => `<p>${l}</p>`)
-    .join('');
+    .join(' · ');
+  const img = document.getElementById('timecard-gif') as HTMLImageElement;
+  img.classList.add('is-hidden');
+  void recapGif.then((blob) => {
+    if (!blob) return;
+    img.src = URL.createObjectURL(blob);
+    img.classList.remove('is-hidden');
+  });
   document.getElementById('timecard-note')!.textContent = init.shared
     ? 'Posted in the comments ✓'
     : canShare
@@ -1140,7 +1176,15 @@ let lastResult: Result | null = null;
 document.getElementById('share')!.addEventListener('click', async (e) => {
   const b = e.currentTarget as HTMLButtonElement;
   b.disabled = true;
-  const res = await post<ShareResponse>('/api/share', {});
+  const blob = await recapGif;
+  const gif = blob
+    ? await new Promise<string>((ok) => {
+        const fr = new FileReader();
+        fr.onload = () => ok(fr.result as string);
+        fr.readAsDataURL(blob);
+      })
+    : undefined;
+  const res = await post<ShareResponse>('/api/share', gif ? { gif } : {});
   if (res?.ok) {
     init.shared = true;
     b.classList.add('is-hidden');
@@ -1444,7 +1488,12 @@ const modeBtn = document.getElementById('ctl-mode')!;
 function syncModeUi() {
   const w = walkMode();
   document.body.classList.toggle('car-round', carRound());
-  modeBtn.textContent = w ? 'Walk' : 'Fixed';
+  // Icon only: shows the mode you'd switch to (a walker, or a fixed camera on a tripod).
+  modeBtn.innerHTML = w
+    ? '<svg viewBox="0 0 24 24"><rect x="4" y="7" width="12" height="9" rx="2"/><path d="M16 10l4-2v7l-4-2M10 16v5M6 21h8"/></svg>'
+    : '<svg viewBox="0 0 24 24"><circle cx="13" cy="4" r="2"/><path d="M11 21l2-7 3 3v4M13 14l-1-6-4 3v3M12 8l4 3 3-1"/></svg>';
+  modeBtn.setAttribute('aria-label', w ? 'Switch to fixed camera' : 'Switch to walking');
+  modeBtn.title = w ? 'Fixed camera' : 'Walk around';
   document.body.classList.toggle('walk', w);
   document.body.classList.toggle('walk-touch', w && COARSE);
 }

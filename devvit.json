@@ -45,5 +45,14 @@
   },
   "dev": {
     "subreddit": "rinse_test_dev"
+  },
+  "permissions": {
+    "redis": true,
+    "media": true,
+    "reddit": {
+      "asUser": [
+        "SUBMIT_COMMENT"
+      ]
+    }
   }
 }

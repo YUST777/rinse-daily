@@ -845,27 +845,33 @@ body.car-round #ctl-mode { display: inline-flex; }
 #share { margin-top: 10px; }
 
 
-/* Time card preview: reads like the comment it becomes. */
+/* Time card preview: the recap GIF and one line, as the comment will show. */
 .timecard {
   margin: 12px 0 0;
-  padding: 10px 12px;
   border-radius: var(--r);
+  overflow: hidden;
   background: rgba(255, 255, 255, 0.05);
   border: 1px solid var(--line);
   text-align: left;
 }
+.timecard-gif {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
+}
 .timecard figcaption {
-  font-size: 12px;
-  font-weight: 800;
-  color: var(--mute);
-  margin-bottom: 6px;
-}
-.timecard p {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 10px 12px;
   font-size: 14px;
-  line-height: 1.45;
+  font-weight: 800;
 }
-.timecard p + p {
-  margin-top: 4px;
+.timecard small {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--mute);
 }
 
 /* ---- Minimal pass ---- */
@@ -892,11 +898,67 @@ body.car-round #ctl-mode { display: inline-flex; }
 #res-note {
   display: none;
 }
-/* Walk / Fixed toggle: a small quiet pill, not a slab. */
+/* Walk / Fixed toggle: an icon beside the sound button, same glass circle. */
 #ctl-mode {
-  min-height: 32px;
-  padding: 0 12px;
-  font-size: 12px;
-  font-weight: 800;
-  opacity: 0.85;
+  position: fixed;
+  top: max(12px, env(safe-area-inset-top));
+  right: 60px;
+  width: 40px;
+  height: 40px;
+  min-height: 0;
+  padding: 10px;
+  border-radius: 50%;
+  z-index: 30;
+}
+#ctl-mode svg {
+  width: 100%;
+  height: 100%;
+  fill: none;
+  stroke: var(--foam);
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+body.car-round .hud-top {
+  padding-right: 94px;
+}
+/* Hints: plain small text over the scene, no box; they fade after a few seconds. */
+.hud-bottom .hint {
+  background: none;
+  border: 0;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  padding: 0;
+  font-size: 13px;
+  font-weight: 700;
+  color: rgba(255, 255, 255, 0.92);
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.8), 0 0 10px rgba(0, 0, 0, 0.5);
+}
+
+/* Narrow phones: timer and coins stay on one line beside the two icons. */
+.wallet {
+  white-space: nowrap;
+  gap: 8px;
+  padding: 0 11px;
+}
+.coins b {
+  white-space: nowrap;
+}
+@media (max-width: 420px) {
+  .stages li.is-now span {
+    display: none; /* narrow phones: the lit icon is enough */
+  }
+}
+
+/* No overlaps: the step pill gives way (shrinks) before the timer and coins do, and the
+   toast drops below the progress ring. */
+.status {
+  min-width: 0;
+  overflow: hidden;
+}
+.wallet {
+  flex-shrink: 0;
+}
+.toast {
+  top: calc(max(12px, env(safe-area-inset-top)) + 118px);
 }
