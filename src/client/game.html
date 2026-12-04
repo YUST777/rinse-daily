@@ -7,10 +7,12 @@
       content="initial-scale=1.0, maximum-scale=1.0, minimum-scale=1.0, width=device-width, height=device-height, user-scalable=0"
     />
     <title>Rinse</title>
+    <meta name="description" content="Rinse: a cozy daily pressure-washing game. Same three dirty jobs for everyone, every day." />
+    <link rel="icon" href="/coin.svg" type="image/svg+xml" />
     <link rel="stylesheet" type="text/css" href="game.css" />
-    <!-- Start the first downloads while game.js is still loading and parsing. -->
-    <link rel="preload" href="/models/gun.glb" as="fetch" crossorigin="anonymous" />
-    <link rel="preload" href="/models/env.glb" as="fetch" crossorigin="anonymous" />
+    <!-- Start the first downloads while game.js is still loading and parsing (low priority: the CSS and game.js go first). -->
+    <link rel="preload" href="/models/gun.glb" as="fetch" crossorigin="anonymous" fetchpriority="low" />
+    <link rel="preload" href="/models/env.glb" as="fetch" crossorigin="anonymous" fetchpriority="low" />
     <link rel="preload" href="/tex/mud_diffuse.jpg" as="image" crossorigin="anonymous" />
   </head>
   <body>
@@ -101,11 +103,6 @@
       <div class="garden-status" id="garden-status"><span class="coins"><i class="coin"></i><b id="garden-coins">0</b></span><span id="garden-todo"></span></div>
       <div class="garden-seeds" id="garden-seeds" aria-label="Your seeds"></div>
     </div>
-    <section class="sheet is-hidden" id="seed-pick">
-      <h2>Plant a seed</h2>
-      <div class="seed-row" id="seed-row"></div>
-      <button class="btn btn-ghost" id="seed-cancel">Cancel</button>
-    </section>
 
     <!-- End of shift: stats and the gear shop -->
     <section class="sheet is-hidden" id="result">

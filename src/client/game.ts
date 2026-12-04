@@ -120,13 +120,21 @@ try {
   ui.loading('Rinse needs WebGL. Try another browser or turn on hardware acceleration.');
   throw err;
 }
+// No GPU (hardware acceleration off, VMs): the CPU draws every pixel, so draw far fewer.
+const SOFT = (() => {
+  const gl = renderer.getContext();
+  const info = gl.getExtension('WEBGL_debug_renderer_info');
+  return /swiftshader|llvmpipe|software|basic render/i.test(String(gl.getParameter(info ? info.UNMASKED_RENDERER_WEBGL : gl.RENDERER)));
+})();
 // Quality tier: phones and weak GPUs run 'Low' (no AO, fewer particles, lower resolution).
-const LOW = matchMedia('(pointer: coarse)').matches || (navigator.hardwareConcurrency ?? 8) <= 4;
-let dpr = Math.min(window.devicePixelRatio, LOW ? 1.5 : 2);
+const LOW = SOFT || matchMedia('(pointer: coarse)').matches || (navigator.hardwareConcurrency ?? 8) <= 4;
+let dpr = SOFT ? 0.75 : Math.min(window.devicePixelRatio, LOW ? 1.5 : 2);
 renderer.setPixelRatio(dpr);
+// Checking each shader's link status makes the page wait for every compile; release builds let the GPU do it in the background.
+renderer.debug.checkShaderErrors = import.meta.env.MODE === 'tools';
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.0;
-renderer.shadowMap.enabled = true;
+renderer.shadowMap.enabled = !SOFT;
 renderer.shadowMap.type = THREE.PCFShadowMap;
 
 const scene = new THREE.Scene();
@@ -1214,22 +1222,6 @@ function leaveGarden() {
   if (lastResult) showResult({ ...lastResult });
 }
 
-// Seed picker for an empty plot.
-function pickSeed(plot: number) {
-  const sheet = document.getElementById('seed-pick')!;
-  document.getElementById('seed-row')!.innerHTML = (Object.keys(SEEDS) as SeedKind[])
-    .map((k) => `<button class="btn seed-btn seed-${k}" data-seed="${k}" ${(garden.seeds[k] ?? 0) < 1 ? 'disabled' : ''}>${SEED_ICON[k]}${SEEDS[k].label}<small>${garden.seeds[k] ?? 0} left</small></button>`)
-    .join('');
-  sheet.classList.remove('is-hidden');
-  document.getElementById('seed-row')!.onclick = (e) => {
-    const b = (e.target as HTMLElement).closest<HTMLButtonElement>('[data-seed]');
-    if (!b || b.disabled) return;
-    sheet.classList.add('is-hidden');
-    sfx.crouch(); // a soft rustle as it goes in
-    void doGarden({ act: 'plant', plot, seed: b.dataset.seed as SeedKind }, plot);
-  };
-}
-document.getElementById('seed-cancel')!.addEventListener('click', () => document.getElementById('seed-pick')!.classList.add('is-hidden'));
 document.getElementById('garden-go')!.addEventListener('click', () => void enterGarden());
 document.getElementById('garden-back')!.addEventListener('click', leaveGarden);
 
@@ -1299,7 +1291,7 @@ function gardenPress(e: PointerEvent) {
   const i = bed.plotAt(ray.ray);
   if (i < 0) return false; // empty lawn: orbit
   const p = garden.plots[i]!;
-  if (!p.seed) pickSeed(i);
+  if (!p.seed) ui.toast('Drag a seed from the bar onto this plot');
   else if (p.stage >= RIPE) {
     sfx.play('sparkle', 0.6);
     void doGarden({ act: 'harvest', plot: i });
@@ -2026,6 +2018,8 @@ async function boot() {
   if (car) props.obstacles = [new THREE.Box3().setFromObject(car.wash.mesh)];
   props.spawn(new THREE.Vector3(0, 0, 0), 3.4);
   props.onBump = (speed) => sfx.play('button', Math.min(1, speed / 4) * 0.6);
+  // Compile every shader now, in parallel and off the main thread, so the first frames don't freeze.
+  await renderer.compileAsync(scene, camera).catch(() => undefined);
   ui.loading(null);
   requestAnimationFrame(frame);
 
