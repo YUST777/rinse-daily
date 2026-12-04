@@ -13,6 +13,7 @@ import { SMAAPass } from 'three/examples/jsm/postprocessing/SMAAPass.js';
 import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { acceleratedRaycast, computeBoundsTree } from 'three-mesh-bvh';
+import { navigateTo } from '@devvit/web/client';
 import { UPGRADES, dayKey, overtimeRound, shiftFor, type Round, type Shift, type UpgradeKind } from '../shared/daily';
 import { applyGarden, newGarden, readGarden, RIPE, seedDrop, SEEDS, type Garden, type SeedKind } from '../shared/garden';
 import type { GardenRequest, GardenResponse } from '../shared/api';
@@ -75,7 +76,7 @@ async function loadInit(): Promise<InitResponse> {
   } catch {
     online = false; // plain static preview: no Devvit server
     const w = localWallet();
-    return { type: 'init', date: dayKey(), today: true, username: null, streak: 0, finishers: 0, coins: w.coins, levels: w.levels, result: null, garden: localGarden(), top: [], shared: false, recap: null };
+    return { type: 'init', date: dayKey(), today: true, username: null, streak: 0, finishers: 0, coins: w.coins, levels: w.levels, result: null, garden: localGarden(), top: [], shared: false, recap: null, todayPost: null };
   }
 }
 
@@ -1066,7 +1067,13 @@ function showResult(r: Result) {
       : !online || !init.username
         ? 'Log in to Reddit to post your time card'
         : 'Time cards post from today’s Rinse post';
+  // An older post can't rank or post a card: send the player to today's.
+  const goToday = document.getElementById('go-today')!;
+  goToday.classList.toggle('is-hidden', !(online && !init.today && init.todayPost));
 }
+document.getElementById('go-today')!.addEventListener('click', () => {
+  if (init.todayPost) navigateTo(`https://www.reddit.com${init.todayPost}`);
+});
 
 // ---- Garden (shared/garden.ts rules, gardenbed.ts scene): from the results screen you
 // walk over to the bed: tap an empty plot to plant, hold on a plant to water it with the

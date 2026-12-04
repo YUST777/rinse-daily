@@ -26,6 +26,7 @@ export type InitResponse = {
   top: Top[]; // this post's fastest ten
   shared: boolean; // already posted a time card today
   recap: string | null; // Reddit-hosted URL of today's recap GIF, once uploaded
+  todayPost: string | null; // on an older post: permalink of today's post (rank, time card)
   garden: Garden;
 };
 

@@ -7,6 +7,7 @@ export const createPost = async (date = dayKey()) => {
   const names = shift.rounds.map((r) => r.title).join(', ');
   const post = await reddit.submitCustomPost({ title: `Rinse #${shift.day}: ${names}`, postData: { date } }); // the splash reads its day from this
   await redis.set(`post:${post.id}:date`, date);
+  await redis.set(`day:${date}:post`, post.permalink); // older posts link players here
   return post;
 };
 
