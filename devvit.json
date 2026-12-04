@@ -25,6 +25,13 @@
         "location": "subreddit",
         "forUserType": "moderator",
         "endpoint": "/internal/menu/post-create"
+      },
+      {
+        "label": "Reset this Rinse day",
+        "description": "Clear this post's times, time cards and recaps so it can be replayed",
+        "location": "post",
+        "forUserType": "moderator",
+        "endpoint": "/internal/menu/reset-day"
       }
     ]
   },

@@ -49,6 +49,17 @@ async function updateBoard(postId: string, date: string) {
   await comment.distinguish(true).catch(() => {}); // pinning needs mod rights; the board still works unpinned
 }
 
+// Moderator tool (post menu): wipe a day's times, cards and recaps so it can be played
+// fresh. Coins, streaks and gardens stay; the pinned board is rewritten empty.
+export async function resetDay(postId: string) {
+  const date = await postDate(postId);
+  const users = (await redis.zRange(timesKey(date), 0, -1, { by: 'rank' })).map((r) => r.member);
+  await Promise.all(users.flatMap((u) => [redis.del(resultKey(date, u)), redis.del(sharedKey(date, u)), redis.del(recapKey(date, u))]));
+  await redis.del(timesKey(date));
+  await updateBoard(postId, date);
+  return { date, users: users.length };
+}
+
 const yesterday = (date: string) => dayKey(Date.parse(date + 'T00:00:00Z') - 86400000);
 
 async function profile(user: string, today: string) {
