@@ -72,16 +72,17 @@ export const shiftFor = (date: string): Shift => {
   const t = Date.parse(date + 'T00:00:00Z');
   const n = t / 86400000;
   const r = rng(Math.imul(n, 0x9e3779b1) ^ 0x5bd1e995); // hashed: neighbouring days share nothing
-  const pick = <T>(xs: T[]) => xs[Math.floor(r() * xs.length)]!;
-  const dishes = [DISHES[Math.floor(r() * DISHES.length)]!, ITEMS[n % ITEMS.length]!]; // takes turns, like the cars
+  // Every slot takes turns by day number, so nothing repeats on two days in a row.
+  const dishes = [DISHES[n % DISHES.length]!, ITEMS[n % ITEMS.length]!];
   const car = CARS[n % CARS.length]!; // vehicles take turns, so tomorrow is always a different one
   const grime = (): [number, number, number] => [0.8 + r() * 0.2, 0.4 + r() * 0.5, 0.2 + r() * 0.6];
   return {
     day: Math.floor((t - LAUNCH) / 86400000) + 1,
     date,
     rounds: [
-      ...dishes.map((d) => ({ kind: 'dish' as const, ...d, paint: rgb(pick(GLAZES)), seed: Math.floor(r() * 1000), grime: grime(), coins: 15 })),
-      { kind: 'car' as const, ...car, paint: rgb(pick(PAINTS)), seed: Math.floor(r() * 1000), grime: grime(), coins: 60 },
+      ...dishes.map((d) => ({ kind: 'dish' as const, ...d, paint: rgb(GLAZES[(n * 2) % GLAZES.length]!), seed: Math.floor(r() * 1000), grime: grime(), coins: 15 })),
+      // Colour steps of 2 and 3 never land on the same colour two days running.
+      { kind: 'car' as const, ...car, paint: rgb(PAINTS[(n * 3) % PAINTS.length]!), seed: Math.floor(r() * 1000), grime: grime(), coins: 60 },
     ],
   };
 };
