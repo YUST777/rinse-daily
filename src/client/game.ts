@@ -1802,6 +1802,34 @@ if (location.search.includes('debug')) {
       check();
     },
     rinseJobs: () => jobs,
+    // Splash backdrop (tools/thumbs.py): the bay as the game shows it, with this car dirty
+    // on the pad and today's jobs hidden. Full post chain (AO, bloom, grade) on the main canvas.
+    rinseBackdrop: async (model: string, paint: number) => {
+      const c = new THREE.Color(paint);
+      for (const j of jobs) j.wash.mesh.visible = false;
+      // Today's car is already in the bay: shoot that one (a second copy of the same model renders wrong).
+      const own = jobs.find((j) => j.round.model === model);
+      const job = own ?? (await loadJob({ kind: 'car', model, title: '', paint: [c.r, c.g, c.b], seed: 11, grime: [0.95, 0.75, 0.55], coins: 0 }, new THREE.Vector3(), mudTexture));
+      job.wash.mesh.visible = true;
+      job.wash.present();
+      const v = overview(job);
+      controls.enabled = false;
+      flying = true; // keep the frame loop's controls off the camera while we shoot
+      // Pulled back for the whole bay, but never through a wall (safeCam, as in play).
+      const eye = safeCam(v.pos.clone().sub(v.target).multiplyScalar(1.45).add(v.target), v.target);
+      controls.target.copy(v.target);
+      camera.position.copy(eye);
+      camera.lookAt(v.target);
+      await new Promise((r) => setTimeout(r, 400)); // let reflections and AO settle
+      camera.position.copy(eye);
+      camera.lookAt(v.target);
+      composer.render();
+      const url = canvas.toDataURL('image/png');
+      if (!own) scene.remove(job.wash.mesh);
+      for (const j of jobs) j.wash.mesh.visible = true;
+      flying = false;
+      return url;
+    },
     // Splash thumbnails (tools/thumbs.py): one model, dirty then spotless, 3/4 view on the
     // card colour. Rendered through the real wash shader on the main canvas (the masks live
     // in this GL context), cropped from its corner.

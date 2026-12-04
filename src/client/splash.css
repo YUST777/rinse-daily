@@ -18,6 +18,27 @@ body {
     #0a1520;
 }
 
+/* Today's car, rendered in the game's wash bay, drifting slowly behind a frosted card. */
+.bg {
+  position: fixed;
+  inset: -4%;
+  background: center / cover no-repeat;
+  animation: drift 24s ease-in-out infinite alternate;
+}
+.bg::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, rgba(10, 21, 32, 0.15), rgba(10, 21, 32, 0.55));
+}
+@keyframes drift {
+  from { transform: scale(1) translate(0, 0); }
+  to { transform: scale(1.08) translate(-2%, -1%); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .bg { animation: none; }
+}
+
 .card {
   width: min(360px, calc(100% - 32px));
   display: flex;
@@ -25,6 +46,14 @@ body {
   align-items: center;
   gap: 6px;
   text-align: center;
+  position: relative;
+  padding: 16px 14px 14px;
+  border-radius: 20px;
+  background: rgba(10, 21, 32, 0.6);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
 }
 
 .brand {
@@ -179,4 +208,15 @@ h1 {
 .start:active {
   transform: translateY(3px);
   box-shadow: 0 1px 0 #b88c00;
+}
+
+/* Wide feed cards: card to the left so today's car stays in view. */
+@media (min-width: 700px) {
+  body {
+    place-items: center start;
+    padding-left: 6vw;
+  }
+  .bg {
+    background-position: 20% center;
+  }
 }
