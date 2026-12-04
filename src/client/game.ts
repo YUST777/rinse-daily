@@ -283,6 +283,16 @@ resize();
 type Job = { round: Round; wash: Washable; center: THREE.Vector3; dist: number };
 
 const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder); // models ship meshopt-compressed (tools/pack_models.sh)
+// Models ship gzipped too (.glb.gz): not every CDN gzips .glb, so unzip here. If the CDN already
+// decoded it (Content-Encoding), the bytes start with "glTF", not the gzip magic, and go straight in.
+async function loadGlb(model: string) {
+  const r = await fetch(`/models/${model.replace(/\.glb$/, '')}.glb.gz`);
+  if (!r.ok) throw new Error(`${model}: HTTP ${r.status}`);
+  let buf = await r.arrayBuffer();
+  const head = new Uint8Array(buf, 0, 2);
+  if (head[0] === 0x1f && head[1] === 0x8b) buf = await new Response(new Blob([buf]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
+  return loader.parseAsync(buf, '/models/');
+}
 
 // Models ship quantized (KHR_mesh_quantization: 16-bit positions, normals, UVs) to
 // download faster. Expand to float before baking transforms in, or positions clamp.
@@ -301,7 +311,7 @@ function dequantize(src: THREE.BufferGeometry) {
 let reach: Record<string, number[]> = {};
 
 async function loadJob(round: Round, at: THREE.Vector3, mudTex: THREE.Texture): Promise<Job> {
-  const gltf = await loader.loadAsync(`/models/${round.model}`);
+  const gltf = await loadGlb(round.model);
   gltf.scene.updateMatrixWorld(true);
   const meshes: THREE.Mesh[] = [];
   let partNames: string[] = [];
@@ -1972,8 +1982,8 @@ async function boot() {
       return v;
     });
   // Downloads that don't depend on the day start before the server round-trip.
-  const gunP = tick(loader.loadAsync('/models/gun.glb'));
-  const envP = tick(buildEnv(scene, loader));
+  const gunP = tick(loadGlb('gun'));
+  const envP = tick(buildEnv(scene, loadGlb));
   init = await loadInit();
   shift = shiftFor((DEBUG && new URLSearchParams(location.search).get('date')) || init.date); // ?debug&date= previews another day
   wallet = { coins: init.coins, levels: init.levels };

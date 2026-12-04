@@ -1,7 +1,7 @@
 // The world around the jobs: painted sky, lawn, and the Rinse wash bay
 // (env.glb: bay + street + nature kit, built by tools/make_assets.py + make_forest.py, packed by tools/pack_models.sh).
 import * as THREE from 'three';
-import type { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import type { GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { rng } from '../shared/daily';
 
 export const SKY = /* glsl */ `
@@ -89,8 +89,8 @@ export function buildSky(scene: THREE.Scene, sunDir: THREE.Vector3) {
 // bay (two meshes: "Cast" casts shadows, "NoCast" is flat stuff and the canopy), the
 // street and houses ("Road"), and the nature kit (A_* nodes, instanced by buildNature,
 // never drawn as-is). Returns the kit.
-export async function buildEnv(scene: THREE.Scene, loader: GLTFLoader) {
-  const env = (await loader.loadAsync('/models/env.glb')).scene;
+export async function buildEnv(scene: THREE.Scene, load: (model: string) => Promise<GLTF>) {
+  const env = (await load('env')).scene;
   const kit = new THREE.Group();
   for (const o of [...env.children]) if (o.name.startsWith('A_')) kit.add(o);
   env.traverse((o) => {
