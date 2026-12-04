@@ -91,23 +91,24 @@ export const shiftFor = (date: string): Shift => {
   };
 };
 
-// Overtime: an endless queue of random jobs after the shift (not shared by everyone,
-// so no ranking). Cars come up one time in three; pay is per job, capped per day.
+// Overtime: more random shifts after the daily one (not shared by everyone, so no
+// ranking). Pay is per job, capped per day.
 export const OVERTIME_CAP = 15;
 export const overtimePay = (model: string) => (model.startsWith('car_') ? 20 : 8);
 export const OVERTIME_MODELS = [...DISHES, ...ITEMS, ...CARS].map((j) => j.model);
-export const overtimeRound = (seed: number): Round => {
+// Overtime shift: a full day's set (a dish, an object, then a car), rolled at random.
+export const overtimeShift = (seed: number): Round[] => {
   const r = rng(seed);
-  const job = r() < 1 / 3 ? CARS[Math.floor(r() * CARS.length)]! : [...DISHES, ...ITEMS][Math.floor(r() * (DISHES.length + ITEMS.length))]!;
-  const car = job.model.startsWith('car_');
-  return {
+  const pick = <T>(xs: readonly T[]) => xs[Math.floor(r() * xs.length)]!;
+  const job = (j: { model: string; title: string }, car: boolean): Round => ({
     kind: car ? 'car' : 'dish',
-    ...job,
-    paint: rgb(car ? PAINTS[Math.floor(r() * PAINTS.length)]! : GLAZES[Math.floor(r() * GLAZES.length)]!),
+    ...j,
+    paint: rgb(car ? pick(PAINTS) : pick(GLAZES)),
     seed: Math.floor(r() * 1000),
     grime: [0.8 + r() * 0.2, 0.4 + r() * 0.5, 0.2 + r() * 0.6],
-    coins: overtimePay(job.model),
-  };
+    coins: overtimePay(j.model),
+  });
+  return [job(pick(DISHES), false), job(pick(ITEMS), false), job(pick(CARS), true)];
 };
 
 // Upgrades bought with coins. Each level: cost grows, effect stacks.

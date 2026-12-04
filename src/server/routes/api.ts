@@ -184,18 +184,33 @@ api.post('/share', async (c) => {
   const { postId } = context;
   const username = await reddit.getCurrentUsername();
   if (!username || !postId) return c.json<ErrorResponse>({ status: 'error', message: 'log in to share' }, 401);
-  const date = await postDate(postId);
-  const saved = await redis.get(resultKey(date, username));
-  if (!saved) return c.json<ErrorResponse>({ status: 'error', message: 'finish the shift first' }, 400);
-  // One card per player per day, even with two taps racing: the lock is taken before posting.
-  const lock = await redis.set(sharedKey(date, username), '1', { nx: true, expiration: new Date(Date.now() + 3 * 86400_000) });
+  const body = await c.req.json<{ gif?: unknown; overtime?: unknown; seconds?: unknown }>().catch(() => ({}) as { gif?: unknown; overtime?: unknown; seconds?: unknown });
+  let line: string;
+  let lockKey: string;
+  let stored: string | undefined;
+  if (body.overtime) {
+    // An overtime shift (dish, object, car): one card per shift actually worked today,
+    // counted from the paid overtime jobs, so it can't be posted more often than played.
+    const today = dayKey();
+    const shifts = Math.floor(Number((await redis.get(`day:${today}:ot:${username}`)) ?? 0) / 3);
+    const secs = Number(body.seconds);
+    if (shifts < 1 || !(secs > 0 && secs < 3600)) return c.json<ErrorResponse>({ status: 'error', message: 'finish an overtime shift first' }, 400);
+    lockKey = `${sharedKey(today, username)}:ot${shifts}`;
+    line = [`Rinse #${shiftFor(today).day} overtime`, clock(secs), '3 jobs spotless'].join(' · ');
+  } else {
+    const date = await postDate(postId);
+    const saved = await redis.get(resultKey(date, username));
+    if (!saved) return c.json<ErrorResponse>({ status: 'error', message: 'finish the shift first' }, 400);
+    lockKey = sharedKey(date, username);
+    stored = await redis.get(recapKey(date, username));
+    const { seconds } = JSON.parse(saved) as { seconds: number };
+    const [rank, n, me] = await Promise.all([redis.zRank(timesKey(date), username), redis.zCard(timesKey(date)), profile(username, dayKey())]);
+    line = [`Rinse #${shiftFor(date).day}`, clock(seconds), `#${(rank ?? 0) + 1} of ${n}${date === dayKey() ? ' today' : ''}`, me.streak > 1 ? `${me.streak}-day streak` : ''].filter(Boolean).join(' · ');
+  }
+  // One card per shift, even with two taps racing: the lock is taken before posting.
+  const lock = await redis.set(lockKey, '1', { nx: true, expiration: new Date(Date.now() + 3 * 86400_000) });
   if (!lock) return c.json<ShareResponse>({ type: 'share', ok: true });
-  const body = await c.req.json<{ gif?: unknown }>().catch(() => ({}) as { gif?: unknown });
-  const stored = await redis.get(recapKey(date, username));
   const gif = stored ? null : gifOf(body.gif);
-  const { seconds } = JSON.parse(saved) as { seconds: number };
-  const [rank, n, me] = await Promise.all([redis.zRank(timesKey(date), username), redis.zCard(timesKey(date)), profile(username, dayKey())]);
-  const line = [`Rinse #${shiftFor(date).day}`, clock(seconds), `#${(rank ?? 0) + 1} of ${n}${date === dayKey() ? ' today' : ''}`, me.streak > 1 ? `${me.streak}-day streak` : ''].filter(Boolean).join(' · ');
   const id = postId as `t3_${string}`;
   // As the player when Reddit lets the app (needs the user-actions grant); otherwise the app
   // posts it, naming the player, so Post never just fails.
@@ -212,7 +227,7 @@ api.post('/share', async (c) => {
     }
   } catch (e) {
     console.error('share', e);
-    await redis.del(sharedKey(date, username)); // let them try again
+    await redis.del(lockKey); // let them try again
     return c.json<ErrorResponse>({ status: 'error', message: 'could not post' }, 502);
   }
   return c.json<ShareResponse>({ type: 'share', ok: true });

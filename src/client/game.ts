@@ -14,7 +14,7 @@ import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { acceleratedRaycast, computeBoundsTree } from 'three-mesh-bvh';
 import { navigateTo } from '@devvit/web/client';
-import { UPGRADES, dayKey, overtimeRound, shiftFor, type Round, type Shift, type UpgradeKind } from '../shared/daily';
+import { UPGRADES, dayKey, overtimeShift, shiftFor, type Round, type Shift, type UpgradeKind } from '../shared/daily';
 import { applyGarden, newGarden, readGarden, RIPE, seedDrop, SEEDS, type Garden, type SeedKind } from '../shared/garden';
 import type { GardenRequest, GardenResponse } from '../shared/api';
 import type { RecapResponse, ShareResponse } from '../shared/api';
@@ -936,12 +936,12 @@ async function roundDone() {
   outline.selectedObjects = [];
   job().wash.uniforms.contourMode.value = 0;
   await new Promise((r) => setTimeout(r, SHINE_T * 1000 - 300)); // let the shine play before the card covers it
-  if (overtime > 0) return overtimeDone(j);
+  if (overtime > 0) void payOvertime(j);
   const last = roundIx === jobs.length - 1;
   sfx.ui('popup');
   await ui.roundCard(j.round.title, j.round.coins, last ? null : jobs[roundIx + 1]!.round.title);
   controls.autoRotate = false;
-  if (last) return finishShift();
+  if (last) return overtime > 0 ? finishOvertime() : finishShift();
   roundIx++;
   await startRound();
 }
@@ -950,7 +950,10 @@ async function startRound() {
   const j = job();
   focus = -1;
   ui.round(roundIx, jobs.length, j.round.title);
-  if (overtime > 0) document.getElementById('round-num')!.textContent = `OT ${overtime}`;
+  if (overtime > 0) {
+    document.getElementById('round-num')!.textContent = `OT ${roundIx + 1}/${jobs.length}`;
+    otStartSeconds = seconds; // each overtime job is paid on its own time
+  }
   spray.setScale(j.round.kind === 'car' ? 1 : 0.25, j.round.kind === 'car' ? 0 : DISH_SLOTS[0]!.y);
   controls.minDistance = j.dist * 0.3;
   controls.maxDistance = j.dist * 1.6;
@@ -1024,6 +1027,7 @@ async function finishShift() {
     }
   }
   ui.coins(wallet.coins, 0);
+  resultIsOt = false;
   recap = new Recap(renderer, scene);
   await replayShift();
   const made = recap;
@@ -1039,23 +1043,31 @@ async function finishShift() {
 function showResult(r: Result) {
   lastResult = r;
   ui.result(r, init.today);
-  const canShare = online && !!init.username && !init.shared; // any Rinse post: its own day's card
+  const ot = resultIsOt;
+  const shared = ot ? otShared : init.shared;
+  const canShare = online && !!init.username && !shared; // any Rinse post: its own day's card; each overtime shift its own
+  document.querySelector('#result h2')!.textContent = ot ? 'Overtime done' : 'Shift done';
   ui.board(init.top, init.username, canShare);
+  const shareBtn = document.getElementById('share') as HTMLButtonElement;
+  shareBtn.disabled = false;
+  shareBtn.textContent = 'Post it in the comments';
   // Same line the server posts (routes/api.ts /share) under the recap GIF.
   const clock = (x: number) => `${Math.floor(x / 60)}:${String(Math.floor(x % 60)).padStart(2, '0')}`;
-  document.getElementById('timecard-text')!.textContent = [`Rinse #${shift.day}`, clock(r.seconds), r.rank ? `#${r.rank} of ${r.finishers} today` : '', r.streak > 1 ? `${r.streak}-day streak` : '']
+  document.getElementById('timecard-text')!.textContent = (
+    ot ? [`Rinse #${shift.day} overtime`, clock(r.seconds), '3 jobs spotless'] : [`Rinse #${shift.day}`, clock(r.seconds), r.rank ? `#${r.rank} of ${r.finishers} today` : '', r.streak > 1 ? `${r.streak}-day streak` : '']
+  )
     .filter(Boolean)
     .join(' · ');
   const img = document.getElementById('timecard-gif') as HTMLImageElement;
   img.classList.add('is-hidden');
   void recapGif.then((blob) => {
     // Just made, or the one saved earlier today (Reddit-hosted) when coming back later.
-    const src = blob ? URL.createObjectURL(blob) : (init.recap ?? localRecap());
+    const src = blob ? URL.createObjectURL(blob) : ot ? null : (init.recap ?? localRecap());
     if (!src) return;
     img.src = src;
     img.classList.remove('is-hidden');
   });
-  document.getElementById('timecard-note')!.textContent = init.shared
+  document.getElementById('timecard-note')!.textContent = shared
     ? 'Posted in the comments ✓'
     : canShare
       ? 'Your time card, ready to post'
@@ -1213,9 +1225,11 @@ function gardenFrame(dt: number) {
 
 // ---- Overtime: after the shift, an endless queue of random jobs, paid per job by the
 // server (capped per day). The finished jobs leave the bay so only the current one is out.
-let overtime = 0; // overtime jobs started this session
-let otStartSeconds = 0;
-let nextOt: Round | null = null;
+let overtime = 0; // overtime shifts started this session
+let otStartSeconds = 0; // start of the current overtime job
+let otShiftStart = 0; // start of the current overtime shift
+let otShared = false; // this overtime shift's card is posted
+let resultIsOt = false; // the results on screen are an overtime shift's
 let lastResult: Result | null = null;
 // Share: posts your time card as your own comment on the post (server builds the text).
 document.getElementById('share')!.addEventListener('click', async (e) => {
@@ -1223,11 +1237,13 @@ document.getElementById('share')!.addEventListener('click', async (e) => {
   b.disabled = true;
   b.textContent = 'Posting…';
   // The server uses the saved recap if it has one; otherwise send it along now.
-  const blob = init.recap ? null : await recapGif;
-  const gif = init.recap ? null : blob ? await dataUrl(blob) : localRecap(); // after a reopen: this device's copy
-  const res = await post<ShareResponse>('/api/share', gif ? { gif } : {});
+  const ot = resultIsOt;
+  const blob = !ot && init.recap ? null : await recapGif;
+  const gif = !ot && init.recap ? null : blob ? await dataUrl(blob) : ot ? null : localRecap(); // after a reopen: this device's copy
+  const res = await post<ShareResponse>('/api/share', { ...(gif ? { gif } : {}), ...(ot ? { overtime: true, seconds: Math.round(lastResult?.seconds ?? 0) } : {}) });
   if (res?.ok) {
-    init.shared = true;
+    if (ot) otShared = true;
+    else init.shared = true;
     b.classList.add('is-hidden');
     document.getElementById('timecard-note')!.textContent = 'Posted ✓ Scroll down to the comments';
     sfx.coin();
@@ -1241,47 +1257,53 @@ document.getElementById('share')!.addEventListener('click', async (e) => {
 let mudTexture: THREE.Texture;
 const otSeed = () => (Math.random() * 2 ** 31) | 0;
 
+// Overtime: another full shift (a dish, an object, then a car) after the daily one. Each
+// job is paid as it's done (daily cap on the server); the end replays all three and makes a
+// new recap you can post too.
 async function startOvertime() {
   document.getElementById('result')!.classList.add('is-hidden');
-  ui.loading('Next job rolling in…');
-  const round = nextOt ?? overtimeRound(otSeed());
-  nextOt = overtimeRound(otSeed());
+  ui.loading('Next shift rolling in…');
+  const rounds = overtimeShift(otSeed());
   for (const jb of jobs) jb.wash.dispose();
-  jobs = [await loadJob(round, round.kind === 'car' ? new THREE.Vector3() : DISH_SLOTS[0]!, mudTexture)];
+  let d = 0;
+  jobs = await Promise.all(rounds.map((r) => loadJob(r, r.kind === 'car' ? new THREE.Vector3() : DISH_SLOTS[d++]!, mudTexture)));
   roundIx = 0;
   overtime++;
-  props.obstacles = round.kind === 'car' ? [new THREE.Box3().setFromObject(jobs[0]!.wash.mesh)] : [];
+  otShared = false;
+  const car = jobs.find((jb) => jb.round.kind === 'car');
+  props.obstacles = car ? [new THREE.Box3().setFromObject(car.wash.mesh)] : [];
   ui.loading(null);
-  otStartSeconds = seconds;
+  otShiftStart = seconds;
   await startRound();
 }
 
-async function overtimeDone(j: Job) {
+async function payOvertime(j: Job) {
   const res = await post<OvertimeResponse>('/api/overtime', { model: j.round.model, seconds: Math.round(seconds - otStartSeconds) } satisfies OvertimeRequest);
   if (!online && Math.random() < 0.25) gotSeed(seedDrop(Math.random()));
   if (res) {
-    wallet.coins = banked = res.coins;
+    wallet.coins = banked = res.coins + (wallet.coins - banked - j.round.coins); // keep the part pay of jobs not banked yet
     if (res.seed) gotSeed(res.seed);
-    if (res.pay === 0) ui.toast('Overtime is full for today. Back tomorrow!');
+    if (res.pay === 0) ui.toast('Overtime pay is maxed for today. Jobs still count!');
     else if (res.left <= 3) ui.toast(`${res.left} paid overtime job${res.left === 1 ? '' : 's'} left today`);
   } else if (!online) {
     saveLocal(wallet);
     banked = wallet.coins;
   }
   ui.coins(wallet.coins, 0);
-  sfx.ui('popup');
-  // The card's main button takes the next job; "Clock out" goes back to the results.
-  const out = document.getElementById('done-out')!;
-  out.classList.remove('is-hidden');
-  const clockOut = new Promise<boolean>((done) => out.addEventListener('click', () => done(true), { once: true }));
-  const next = ui.roundCard(j.round.title, j.round.coins, nextOt?.title ?? 'Another job').then(() => false);
-  const leave = await Promise.race([next, clockOut]);
-  out.classList.add('is-hidden');
-  controls.autoRotate = false;
-  if (!leave) return startOvertime();
-  document.getElementById('round-done')!.classList.add('is-hidden');
-  if (document.pointerLockElement) document.exitPointerLock();
-  if (lastResult) showResult({ ...lastResult });
+}
+
+async function finishOvertime() {
+  playing = false;
+  sfx.shiftDone();
+  const secs = seconds - otShiftStart;
+  recap = new Recap(renderer, scene);
+  await replayShift();
+  const made = recap;
+  recap = null;
+  const clock = (x: number) => `${Math.floor(x / 60)}:${String(Math.floor(x % 60)).padStart(2, '0')}`;
+  recapGif = made ? made.encode({ day: shift.day, time: clock(secs), rank: 'Overtime · 3 jobs spotless' }).catch(() => null) : Promise.resolve(null);
+  resultIsOt = true;
+  showResult({ seconds: secs, rank: 0, finishers: 0, streak: lastResult?.streak ?? init.streak, earned: jobs.reduce((n, jb) => n + jb.round.coins, 0) });
 }
 document.getElementById('ot-go')!.addEventListener('click', () => void startOvertime());
 
@@ -2076,6 +2098,7 @@ if (DEBUG) {
       setStage('blast');
     },
     rinseNext: () => goNextPart(),
+    rinseFinishOt: () => finishOvertime(),
     rinseResult: () => showResult({ seconds: 180, rank: 1, finishers: 3, streak: 2, earned: 120 }),
     // Ending replay over every job, as finishShift runs it; returns strokes per job and recap frames.
     rinseReplay: async () => {

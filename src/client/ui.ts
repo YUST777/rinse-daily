@@ -65,6 +65,7 @@ function openPanel(name: PanelName, from: HTMLElement | null) {
   panelNow = name;
   // From the in-game drawer it's a side sheet on wide screens; from the results it replaces the card.
   $('panel').classList.toggle('is-side', !from);
+  $('panel').classList.remove('is-closing');
   show($('panel-back'), !!from);
   if (from) show(from, false);
   drawer(false);
@@ -75,7 +76,14 @@ function openPanel(name: PanelName, from: HTMLElement | null) {
   show($('panel'), true);
 }
 function closePanel(back: boolean) {
-  show($('panel'), false);
+  const p = $('panel');
+  if (!p.classList.contains('is-hidden') && !p.classList.contains('is-closing') && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    p.classList.add('is-closing'); // quick fade out, then hide
+    setTimeout(() => {
+      p.classList.remove('is-closing');
+      if (panelNow === null) show(p, false); // not reopened meanwhile
+    }, 160);
+  } else show(p, false);
   panelNow = null;
   if (back && panelFrom) show(panelFrom, true);
   panelFrom = null;
