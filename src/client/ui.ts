@@ -31,8 +31,8 @@ let lastParts = '';
 
 // ---- Panels: one thing at a time (fastest, gear, overtime, garden), opened from a result
 // tile or the in-game side drawer. Back returns to wherever it was opened from.
-type PanelName = 'board' | 'shop' | 'ot' | 'garden' | 'parts';
-const TITLES: Record<PanelName, string> = { board: 'Today’s fastest', shop: 'Gear shop', ot: 'Overtime', garden: 'Garden', parts: 'Parts' };
+type PanelName = 'board' | 'shop' | 'garden' | 'parts';
+const TITLES: Record<PanelName, string> = { board: 'Today’s fastest', shop: 'Gear shop', garden: 'Garden', parts: 'Parts' };
 let panelFrom: HTMLElement | null = null;
 let drawShop = () => {};
 const drawer = (open: boolean) => {

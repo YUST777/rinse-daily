@@ -1184,7 +1184,7 @@ body:has(.sheet:not(.is-hidden)) .toast { top: max(8px, env(safe-area-inset-top)
 /* ---- Result tiles: four square buttons, each opens one panel. */
 .tiles {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(3, 1fr);
   gap: 8px;
   margin-top: 14px;
 }
