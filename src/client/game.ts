@@ -16,7 +16,7 @@ import { acceleratedRaycast, computeBoundsTree } from 'three-mesh-bvh';
 import { UPGRADES, dayKey, overtimeRound, shiftFor, type Round, type Shift, type UpgradeKind } from '../shared/daily';
 import { applyGarden, newGarden, readGarden, RIPE, seedDrop, SEEDS, type Garden, type SeedKind } from '../shared/garden';
 import type { GardenRequest, GardenResponse } from '../shared/api';
-import type { ShareResponse } from '../shared/api';
+import type { RecapResponse, ShareResponse } from '../shared/api';
 import type { FinishRequest, FinishResponse, InitResponse, Levels, OvertimeRequest, OvertimeResponse, Result, UpgradeResponse } from '../shared/api';
 import { Fan } from './fan';
 import { Recap } from './recap';
@@ -75,7 +75,7 @@ async function loadInit(): Promise<InitResponse> {
   } catch {
     online = false; // plain static preview: no Devvit server
     const w = localWallet();
-    return { type: 'init', date: dayKey(), today: true, username: null, streak: 0, finishers: 0, coins: w.coins, levels: w.levels, result: null, garden: localGarden(), top: [], shared: false };
+    return { type: 'init', date: dayKey(), today: true, username: null, streak: 0, finishers: 0, coins: w.coins, levels: w.levels, result: null, garden: localGarden(), top: [], shared: false, recap: null };
   }
 }
 
@@ -608,6 +608,19 @@ const partPay = (j: Job) => Math.max(1, Math.floor((j.round.coins * 0.5) / j.was
 const RECAP_FRAMES = 24;
 let recap: Recap | null = null; // set by finishShift for the shift's own timelapse only
 let recapGif: Promise<Blob | null> = Promise.resolve(null);
+const dataUrl = (blob: Blob) =>
+  new Promise<string>((ok) => {
+    const fr = new FileReader();
+    fr.onload = () => ok(fr.result as string);
+    fr.readAsDataURL(blob);
+  });
+// Saved on the server as soon as it's made (routes/api.ts /recap), so Post still has it
+// after the player closes the game and comes back.
+async function saveRecap(blob: Blob | null) {
+  if (!blob || !online || !init.today || !init.username || init.recap) return;
+  const res = await post<RecapResponse>('/api/recap', { gif: await dataUrl(blob) });
+  if (res) init.recap = res.url;
+}
 function recapAt(j: Job, k: number) {
   if (!recap) return;
   // Swing about 50 degrees round the car as it comes clean, pulled back so all of it fits.
@@ -997,6 +1010,7 @@ async function finishShift() {
   recapGif = made
     ? made.encode({ day: shift.day, time: clock(result.seconds), rank: result.rank ? `#${result.rank} of ${result.finishers} today` : `${shift.rounds.length} jobs, spotless` }).catch(() => null)
     : Promise.resolve(null);
+  void recapGif.then(saveRecap);
   showResult(result);
 }
 
@@ -1013,8 +1027,10 @@ function showResult(r: Result) {
   const img = document.getElementById('timecard-gif') as HTMLImageElement;
   img.classList.add('is-hidden');
   void recapGif.then((blob) => {
-    if (!blob) return;
-    img.src = URL.createObjectURL(blob);
+    // Just made, or the one saved earlier today (Reddit-hosted) when coming back later.
+    const src = blob ? URL.createObjectURL(blob) : init.recap;
+    if (!src) return;
+    img.src = src;
     img.classList.remove('is-hidden');
   });
   document.getElementById('timecard-note')!.textContent = init.shared
@@ -1176,15 +1192,9 @@ let lastResult: Result | null = null;
 document.getElementById('share')!.addEventListener('click', async (e) => {
   const b = e.currentTarget as HTMLButtonElement;
   b.disabled = true;
-  const blob = await recapGif;
-  const gif = blob
-    ? await new Promise<string>((ok) => {
-        const fr = new FileReader();
-        fr.onload = () => ok(fr.result as string);
-        fr.readAsDataURL(blob);
-      })
-    : undefined;
-  const res = await post<ShareResponse>('/api/share', gif ? { gif } : {});
+  // The server uses the saved recap if it has one; otherwise send it along now.
+  const blob = init.recap ? null : await recapGif;
+  const res = await post<ShareResponse>('/api/share', blob ? { gif: await dataUrl(blob) } : {});
   if (res?.ok) {
     init.shared = true;
     b.classList.add('is-hidden');

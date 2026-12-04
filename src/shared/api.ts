@@ -25,6 +25,7 @@ export type InitResponse = {
   result: Result | null; // set once this user has finished this post's shift
   top: Top[]; // this post's fastest ten
   shared: boolean; // already posted a time card today
+  recap: string | null; // Reddit-hosted URL of today's recap GIF, once uploaded
   garden: Garden;
 };
 
@@ -33,6 +34,7 @@ export type FinishResponse = { type: 'finish'; result: Result; coins: number; se
 
 // Time card: the player's result posted as their own comment on the post (once a day).
 export type ShareResponse = { type: 'share'; ok: boolean };
+export type RecapResponse = { type: 'recap'; url: string };
 
 // Overtime: extra jobs after the daily shift, paid per job up to a daily cap.
 export type OvertimeRequest = { model: string; seconds: number };

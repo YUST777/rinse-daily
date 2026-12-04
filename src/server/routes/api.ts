@@ -1,6 +1,6 @@
 import { Hono } from 'hono';
 import { context, media, redis, reddit } from '@devvit/web/server';
-import type { FinishRequest, FinishResponse, ShareResponse, Top, GardenRequest, GardenResponse, InitResponse, Levels, OvertimeRequest, OvertimeResponse, Result, UpgradeRequest, UpgradeResponse } from '../../shared/api';
+import type { FinishRequest, FinishResponse, RecapResponse, ShareResponse, Top, GardenRequest, GardenResponse, InitResponse, Levels, OvertimeRequest, OvertimeResponse, Result, UpgradeRequest, UpgradeResponse } from '../../shared/api';
 import { applyGarden, readGarden, seedDrop, type SeedKind } from '../../shared/garden';
 import { OVERTIME_CAP, OVERTIME_MODELS, UPGRADES, dayKey, overtimePay, shiftFor } from '../../shared/daily';
 import { postDate } from '../core/post';
@@ -23,6 +23,7 @@ async function giveSeed(user: string): Promise<SeedKind> {
 }
 
 const sharedKey = (date: string, user: string) => `day:${date}:shared:${user}`;
+const recapKey = (date: string, user: string) => `day:${date}:recap:${user}`; // Reddit media URL of the recap GIF
 const boardKey = (postId: string) => `post:${postId}:board`; // id of the app's pinned leaderboard comment
 const clock = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 
@@ -62,13 +63,14 @@ api.get('/init', async (c) => {
   if (!postId) return c.json<ErrorResponse>({ status: 'error', message: 'postId missing' }, 400);
   const [date, username] = await Promise.all([postDate(postId), reddit.getCurrentUsername()]);
   const today = dayKey();
-  const [finishers, saved, me, garden, top, shared] = await Promise.all([
+  const [finishers, saved, me, garden, top, shared, recap] = await Promise.all([
     redis.zCard(timesKey(date)),
     username ? redis.get(resultKey(date, username)) : Promise.resolve(undefined),
     username ? profile(username, today) : Promise.resolve(null),
     username ? redis.get(gardenKey(username)) : Promise.resolve(undefined),
     topTen(date),
     username ? redis.get(sharedKey(date, username)) : Promise.resolve(undefined),
+    username ? redis.get(recapKey(date, username)) : Promise.resolve(undefined),
   ]);
   let result: Result | null = null;
   if (saved && username) {
@@ -89,6 +91,7 @@ api.get('/init', async (c) => {
     garden: readGarden(garden),
     top,
     shared: !!shared,
+    recap: recap ?? null,
   });
 });
 
@@ -132,10 +135,31 @@ api.post('/finish', async (c) => {
   });
 });
 
+const GIF_MAX = 8 * 1024 * 1024; // data-URL characters; media.upload takes up to 20 MB
+const gifOf = (v: unknown) => (typeof v === 'string' && v.startsWith('data:image/gif;base64,') && v.length < GIF_MAX ? v : null);
+
+// Recap GIF, saved as soon as the game has made it: uploaded as the app (no comment is made
+// here) and its Reddit URL kept, so Post still has it after the player closes and comes back.
+api.post('/recap', async (c) => {
+  const { postId } = context;
+  const username = await reddit.getCurrentUsername();
+  if (!username || !postId) return c.json<ErrorResponse>({ status: 'error', message: 'log in to save your recap' }, 401);
+  const date = await postDate(postId);
+  if (!(await redis.get(resultKey(date, username)))) return c.json<ErrorResponse>({ status: 'error', message: 'finish the shift first' }, 400);
+  const have = await redis.get(recapKey(date, username));
+  if (have) return c.json<RecapResponse>({ type: 'recap', url: have }); // first one counts, like the time
+  const body = await c.req.json<{ gif?: unknown }>().catch(() => ({}) as { gif?: unknown });
+  const gif = gifOf(body.gif);
+  if (!gif) return c.json<ErrorResponse>({ status: 'error', message: 'not a recap gif' }, 400);
+  const up = await media.upload({ url: gif, type: 'gif' });
+  await redis.set(recapKey(date, username), up.mediaUrl);
+  await redis.expire(recapKey(date, username), 7 * 86400);
+  return c.json<RecapResponse>({ type: 'recap', url: up.mediaUrl });
+});
+
 // Time card: the player's result as their own comment, only when they press Post, once a day.
 // With the recap GIF the game made (filthy to spotless) above one plain line; text only if
 // there is no GIF or the upload fails.
-const GIF_MAX = 8 * 1024 * 1024; // data-URL characters; media.upload takes up to 20 MB
 api.post('/share', async (c) => {
   const { postId } = context;
   const username = await reddit.getCurrentUsername();
@@ -145,19 +169,20 @@ api.post('/share', async (c) => {
   if (!saved) return c.json<ErrorResponse>({ status: 'error', message: 'finish the shift first' }, 400);
   if (await redis.get(sharedKey(date, username))) return c.json<ShareResponse>({ type: 'share', ok: true });
   const body = await c.req.json<{ gif?: unknown }>().catch(() => ({}) as { gif?: unknown });
-  const gif = typeof body.gif === 'string' && body.gif.startsWith('data:image/gif;base64,') && body.gif.length < GIF_MAX ? body.gif : null;
+  const stored = await redis.get(recapKey(date, username));
+  const gif = stored ? null : gifOf(body.gif);
   const { seconds } = JSON.parse(saved) as { seconds: number };
   const [rank, n, me] = await Promise.all([redis.zRank(timesKey(date), username), redis.zCard(timesKey(date)), profile(username, dayKey())]);
   const line = [`Rinse #${shiftFor(date).day}`, clock(seconds), `#${(rank ?? 0) + 1} of ${n} today`, me.streak > 1 ? `${me.streak}-day streak` : ''].filter(Boolean).join(' · ');
   const id = postId as `t3_${string}`;
   let posted = false;
-  if (gif) {
+  if (stored || gif) {
     try {
-      const up = await media.upload({ url: gif, type: 'gif' });
+      const mediaUrl = stored ?? (await media.upload({ url: gif!, type: 'gif' })).mediaUrl;
       await reddit.submitComment({
         id,
         runAs: 'USER',
-        richtext: { document: [{ e: 'par', c: [{ e: 'gif', mediaUrl: up.mediaUrl }] }, { e: 'par', c: [{ e: 'text', t: line }] }] },
+        richtext: { document: [{ e: 'par', c: [{ e: 'gif', mediaUrl }] }, { e: 'par', c: [{ e: 'text', t: line }] }] },
       });
       posted = true;
     } catch (e) {
