@@ -35,7 +35,7 @@ $('parts').addEventListener('click', (e) => {
 });
 
 export const ui = {
-  // pct (0..100) fills the duck pool; without one it's a plain message (errors, next job).
+  // pct (0..100) fills the bay with water; without one it's a plain message (errors, next job).
   loading(text: string | null, pct?: number) {
     const el = $('loading');
     if (text) $('loading-text').textContent = text;

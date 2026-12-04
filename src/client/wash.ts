@@ -10,8 +10,6 @@ import * as THREE from 'three';
 const RES = 512; // default dirt-map size; the vehicle gets more via Washable.nextRes
 // shortcut: wet times are seconds since page load in half floats (1 s steps after ~17 min, 2 s after ~34 min); store time mod 600 if sessions run longer.
 const WET_RES = 256;
-// Timelapse frames: 512 px (1 MB) x 36 on capable devices so the replay keeps the
-// stripe detail people share; 256 px x 24 on LOW.
 // Tuning from the cleaning-system reference (FOAM_AND_CLEANING_SYSTEM.md).
 const DIRTY = Math.round(0.25 * 255); // PixelDirtyThreshold: texel counts as dirty above 0.25
 export const TAU = 0.08; // SurfaceCleanThreshold: part snaps to 100% with 8% dirt left (no pixel hunting)
@@ -545,8 +543,7 @@ export class Washable {
 
   // Frees the GPU memory of a job that has left the bay (overtime swaps jobs in and out).
   dispose() {
-    for (const rt of [this.mask, this.shown, this.foam, this.foamShown, this.wet, ...this.snaps]) rt.dispose();
-    this.snaps = [];
+    for (const rt of [this.mask, this.shown, this.foam, this.foamShown, this.wet]) rt.dispose();
     this.uvMesh.geometry.dispose();
     const mats = this.mesh.material;
     for (const m of Array.isArray(mats) ? mats : [mats]) m.dispose();
@@ -632,55 +629,6 @@ export class Washable {
     this.uvMesh.material = this.foamSub;
     this.draw(this.foam);
     this.foamSub.uniforms.wipePart!.value = -1;
-  }
-
-  // ---- Timelapse: low-res snapshots of dirt (rgb) + foam (alpha) as you work.
-  // Up to SNAP_MAX frames; when full, every other frame is dropped and the
-  // capture interval doubles, so a long job still spans start to finish.
-  private snaps: THREE.WebGLRenderTarget[] = [];
-  private snapScene = new THREE.Scene();
-  snapInterval = 0.8; // seconds of active play between captures
-  private readonly snapRes = this.res >= 1024 ? 512 : 256;
-  private readonly snapMax = this.res >= 1024 ? 36 : 24;
-
-  capture() {
-    if (this.snaps.length >= this.snapMax) {
-      this.snaps.filter((_, i) => i % 2 === 1).forEach((rt) => rt.dispose());
-      this.snaps = this.snaps.filter((_, i) => i % 2 === 0);
-      this.snapInterval *= 2;
-    }
-    if (!this.snapScene.children.length) {
-      this.snapScene.add(
-        new THREE.Mesh(
-          new THREE.PlaneGeometry(2, 2),
-          new THREE.ShaderMaterial({
-            vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
-            fragmentShader: 'uniform sampler2D m; uniform sampler2D f; varying vec2 vUv; void main() { gl_FragColor = vec4(texture2D(m, vUv).rgb, texture2D(f, vUv).r); }',
-            uniforms: { m: { value: this.shown.texture }, f: { value: this.foamShown.texture } },
-            depthTest: false,
-          })
-        )
-      );
-    }
-    this.present();
-    const rt = new THREE.WebGLRenderTarget(this.snapRes, this.snapRes, { depthBuffer: false });
-    const r = this.renderer;
-    const prev = r.getRenderTarget();
-    r.setRenderTarget(rt);
-    r.render(this.snapScene, this.quadCam);
-    r.setRenderTarget(prev);
-    this.snaps.push(rt);
-  }
-
-  get frames() {
-    return this.snaps.length;
-  }
-
-  // Shows timelapse frame i (0..frames-1), or the live state for null.
-  showFrame(i: number | null) {
-    const live = i === null || !this.snaps.length;
-    this.uniforms.mask.value = live ? this.shown.texture : this.snaps[Math.min(i!, this.snaps.length - 1)]!.texture;
-    this.uniforms.replay.value = live ? 0 : 1;
   }
 
   present() {

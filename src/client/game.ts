@@ -316,7 +316,7 @@ async function loadJob(round: Round, at: THREE.Vector3, mudTex: THREE.Texture): 
   scene.add(mesh);
   Washable.nextRes = LOW ? 512 : 1024; // crisp dirt and foam edges, even on a close-up mug
   const wash = new Washable(renderer, mesh, partNames, round.seed, round.grime, round.model.startsWith('dish_') ? 'food' : 'mud', mudTex);
-  wash.recordStrokes = round.kind === 'car'; // the car's whole wash is replayed at the end
+  wash.recordStrokes = true; // every job's wash is replayed at the end of the shift
   wash.tau = (reach[round.model] ?? []).map((r) => Math.min(0.4, TAU + 1.1 * (1 - r)));
   wash.init();
   merged.computeBoundingBox();
@@ -531,7 +531,6 @@ let buzzIn = 0;
 let focusGlow = 0;
 let starsGiven = 0;
 let paidThisJob = 0;
-let captureT = 0;
 let sinceSpray = 0;
 const HL_FADE_AWAY = 6; // ObjectHighlightFadeAwaySpeed
 const HL_DELAY = 0.6; // ObjectHighlightFadeInDelay, s
@@ -571,7 +570,6 @@ function tool(dist: number): Tool {
 function setStage(s: Stage) {
   stage = s;
   ui.stage(s);
-  if (job().round.kind === 'car' && s !== 'soap') job().wash.capture(); // timelapse key frame at each step
   // Blue contour: where foam is missing (Soap) / still on (Rinse), or the work left on the part (Blast).
   job().wash.uniforms.contourMode.value = s === 'blast' ? 2 : 1;
   job().wash.setSoaped(s !== 'soap');
@@ -607,10 +605,9 @@ function awardStars(p: number) {
 // Micro-cash per part: half the job's pay split across its parts (at least 1 each).
 const partPay = (j: Job) => Math.max(1, Math.floor((j.round.coins * 0.5) / j.wash.parts.length));
 
-// End-of-shift payoff: the vehicle goes from filthy to spotless in ~7 s while the
-// camera orbits it (peak-end rule). Skippable.
-// Replay of the whole wash: the dirt is reset and every recorded stroke is
-// re-run in fast-forward while the camera circles the car.
+// End-of-shift payoff (peak-end rule): every job of the shift goes from filthy to spotless
+// again in turn, its recorded strokes re-run in fast-forward while the camera circles it.
+// Skippable.
 // Recap GIF (recap.ts): RECAP_FRAMES evenly spaced moments of the end-of-shift timelapse.
 // Skipping the timelapse fast-forwards through the moments left, so the GIF is always whole.
 const RECAP_FRAMES = 24;
@@ -629,76 +626,53 @@ async function saveRecap(blob: Blob | null) {
   const res = await post<RecapResponse>('/api/recap', { gif: await dataUrl(blob) });
   if (res) init.recap = res.url;
 }
-function recapAt(j: Job, k: number) {
+function recapAt(j: Job, u: number) {
   if (!recap) return;
-  // Swing about 50 degrees round the car as it comes clean, pulled back so all of it fits.
+  // Swing about 50 degrees round the job as it comes clean (u 0..1), pulled back so all of it fits.
   const v = overview(j);
-  const off = v.pos.clone().sub(v.target).applyAxisAngle(new THREE.Vector3(0, 1, 0), (k / (RECAP_FRAMES - 1) - 0.5) * 0.9);
+  const off = v.pos.clone().sub(v.target).applyAxisAngle(new THREE.Vector3(0, 1, 0), (u - 0.5) * 0.9);
   recap.grab(safeCam(off.multiplyScalar(1.25).add(v.target), v.target), v.target);
   composer.render(); // paint the real view back over the corner the recap used
 }
 
-async function playTimelapse(j: Job) {
-  if (j.wash.strokes > 20) return replayStrokes(j);
-  const n = j.wash.frames;
-  if (n < 3) return;
+async function replayShift() {
   const skip = ui.replay(true);
   let skipped = false;
   void skip.then(() => (skipped = true));
   controls.autoRotateSpeed = 6;
-  const T = 7000;
-  const start = performance.now();
-  let k = 0;
-  const ease = (u: number) => (u < 0.5 ? 2 * u * u : 1 - Math.pow(-2 * u + 2, 2) / 2);
-  await new Promise<void>((done) => {
-    const step = () => {
-      const u = Math.min(1, (performance.now() - start) / T);
-      // Ease in-out so the dirtiest and the cleanest frames hold a beat longer.
-      j.wash.showFrame(Math.round(ease(u) * (n - 1)));
-      ui.replayProgress(u);
-      while (recap && k < RECAP_FRAMES && k / (RECAP_FRAMES - 1) <= u) recapAt(j, k++);
-      if (u < 1 && !skipped) requestAnimationFrame(step);
-      else done();
-    };
-    step();
-  });
-  for (; recap && k < RECAP_FRAMES; k++) {
-    j.wash.showFrame(Math.round(ease(k / (RECAP_FRAMES - 1)) * (n - 1)));
-    recapAt(j, k);
+  const small = jobs.filter((jb) => jb.round.kind !== 'car').length;
+  for (const [ix, j] of jobs.entries()) {
+    const car = j.round.kind === 'car';
+    const T = car ? 7000 : 3200; // the car is the finale
+    const F = car ? RECAP_FRAMES - 6 * small : 6; // recap frames: 6 per small job, the rest the car's
+    if (!skipped) {
+      const v = overview(j);
+      await fly(v.pos.clone().sub(v.target).multiplyScalar(1.15).add(v.target), v.target, 700);
+      controls.autoRotate = controls.enabled = true;
+    }
+    const n = j.wash.strokes;
+    const start = performance.now();
+    j.wash.replayStart();
+    let f = 0;
+    await new Promise<void>((done) => {
+      const step = () => {
+        const now = performance.now();
+        const u = Math.min(1, (now - start) / T);
+        j.wash.replayTo(Math.round(u * n), now / 1000);
+        ui.replayProgress((ix + u) / jobs.length);
+        while (recap && f < F && f / (F - 1) <= u) recapAt(j, f++ / (F - 1));
+        if (u < 1 && !skipped) requestAnimationFrame(step);
+        else done();
+      };
+      step();
+    });
+    // Skipped: fast-forward the GIF's moments left, so it always shows the whole shift.
+    for (; recap && f < F; f++) {
+      j.wash.replayTo(Math.round((f / (F - 1)) * n), performance.now() / 1000);
+      recapAt(j, f / (F - 1));
+    }
+    j.wash.replayEnd(performance.now() / 1000);
   }
-  j.wash.showFrame(null);
-  controls.autoRotateSpeed = 1.2;
-  void ui.replay(false);
-  sfx.ui('star');
-}
-
-async function replayStrokes(j: Job) {
-  const n = j.wash.strokes;
-  const skip = ui.replay(true);
-  let skipped = false;
-  void skip.then(() => (skipped = true));
-  controls.autoRotateSpeed = 6;
-  const T = 9000;
-  const start = performance.now();
-  j.wash.replayStart();
-  let k = 0;
-  await new Promise<void>((done) => {
-    const step = () => {
-      const now = performance.now();
-      const u = Math.min(1, (now - start) / T);
-      j.wash.replayTo(Math.round(u * n), now / 1000);
-      ui.replayProgress(u);
-      while (recap && k < RECAP_FRAMES && k / (RECAP_FRAMES - 1) <= u) recapAt(j, k++);
-      if (u < 1 && !skipped) requestAnimationFrame(step);
-      else done();
-    };
-    step();
-  });
-  for (; recap && k < RECAP_FRAMES; k++) {
-    j.wash.replayTo(Math.round((k / (RECAP_FRAMES - 1)) * n), performance.now() / 1000);
-    recapAt(j, k);
-  }
-  j.wash.replayEnd(performance.now() / 1000);
   controls.autoRotateSpeed = 1.2;
   void ui.replay(false);
   sfx.ui('star');
@@ -931,7 +905,6 @@ async function roundDone() {
   wallet.coins += rest;
   ui.coins(wallet.coins, rest);
   awardStars(1);
-  if (j.round.kind === 'car') j.wash.capture(); // the spotless final frame
   bling(j);
   controls.autoRotate = true;
   outline.selectedObjects = [];
@@ -960,7 +933,6 @@ async function startRound() {
   tenths = [];
   milestone = 0;
   paidThisJob = 0;
-  captureT = 0;
   ui.stars(0);
   const v = overview(j);
   syncModeUi();
@@ -972,7 +944,6 @@ async function startRound() {
   } else await fly(v.pos, v.target, 1300);
   setStage('soap');
   if (walkMode()) await walkHelp(); // walking is opt-in now
-  if (j.round.kind === 'car') j.wash.capture(); // the filthy first frame
   controls.enabled = true;
   playing = true;
 }
@@ -1026,11 +997,8 @@ async function finishShift() {
     }
   }
   ui.coins(wallet.coins, 0);
-  const v = overview(job());
-  await fly(v.pos.clone().sub(v.target).multiplyScalar(1.15).add(v.target), v.target, 1200);
-  controls.autoRotate = controls.enabled = true;
-  recap = job().round.kind === 'car' ? new Recap(renderer, scene) : null;
-  await playTimelapse(job());
+  recap = new Recap(renderer, scene);
+  await replayShift();
   const made = recap;
   recap = null;
   const clock = (x: number) => `${Math.floor(x / 60)}:${String(Math.floor(x % 60)).padStart(2, '0')}`;
@@ -1772,12 +1740,6 @@ function frame() {
         checkIn = 0.3;
         check();
       }
-      // Timelapse: a frame every snapInterval seconds of spraying (vehicle only).
-      captureT += dt;
-      if (j.round.kind === 'car' && captureT >= j.wash.snapInterval) {
-        captureT = 0;
-        j.wash.capture();
-      }
     } else {
       spray.stop();
       // Keep checking while auto dirt removal finishes off the specks.
@@ -2073,6 +2035,13 @@ if (DEBUG) {
       setStage('blast');
     },
     rinseNext: () => goNextPart(),
+    // Ending replay over every job, as finishShift runs it; returns strokes per job and recap frames.
+    rinseReplay: async () => {
+      playing = false;
+      recap = new Recap(renderer, scene);
+      await replayShift();
+      return { strokes: jobs.map((j) => j.wash.strokes), frames: recap.count };
+    },
     rinseLook: (dx: number, dy: number) => walker.look(dx, dy),
     rinseState: () => ({ roundIx, stage, focus, playing, flying, total: jobs.map((j) => Array.from(j.wash.total)), cover: jobs[roundIx]?.wash.foamCover, feet: walker.pos.toArray().map((v) => +v.toFixed(2)), yaw: +walker.yaw.toFixed(3), lock: !!document.pointerLockElement }),
   });
