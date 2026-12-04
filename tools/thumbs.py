@@ -1,7 +1,7 @@
 # Renders the splash thumbnails: every job model dirty and spotless, through the game's
 # own wash shader (?debug hook rinseThumb), into public/thumbs/<model>-{dirty,clean}.webp, plus a full game
 # shot per car (public/thumbs/bay_<model>.webp) for the splash background.
-# Needs a build served at http://localhost:8766 (python3 -m http.server 8766 in dist/client).
+# Needs a tools build (npm run build:tools) served at http://localhost:8766 (python3 -m http.server 8766 in dist/client).
 import base64, io, os
 from PIL import Image
 from playwright.sync_api import sync_playwright

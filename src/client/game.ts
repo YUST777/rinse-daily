@@ -450,6 +450,8 @@ let aimPart = -1; // walk mode: the part the jet last hit (shown on the meter)
 const walker = new Walker();
 let strideLeft = 0.7;
 const COARSE = matchMedia('(pointer: coarse)').matches;
+// Test hooks exist only in `npm run build:tools` builds (tools/*.py); the shipped build drops them.
+const DEBUG = import.meta.env.MODE === 'tools' && location.search.includes('debug');
 let walkPref: string | null = null;
 try {
   walkPref = localStorage.getItem('rinse.controls2'); // new key: old saved 'walk' choices reset to fixed
@@ -1831,7 +1833,7 @@ async function boot() {
   const gunP = tick(loader.loadAsync('/models/gun.glb'));
   const envP = tick(buildEnv(scene, loader));
   init = await loadInit();
-  shift = shiftFor((location.search.includes('debug') && new URLSearchParams(location.search).get('date')) || init.date); // ?debug&date= previews another day
+  shift = shiftFor((DEBUG && new URLSearchParams(location.search).get('date')) || init.date); // ?debug&date= previews another day
   wallet = { coins: init.coins, levels: init.levels };
   ui.coins(wallet.coins, 0);
   ui.loading(`Filling the buckets… ${Math.round((loaded / TOTAL) * 100)}%`);
@@ -1919,8 +1921,8 @@ boot().catch((err: unknown) => {
   ui.loading('Couldn’t open today’s shift. Pull to refresh.');
 });
 
-// Test hook for automated screenshots: `?debug` exposes a skip-ahead.
-if (location.search.includes('debug')) {
+// Test hooks for automated screenshots: `?debug` exposes a skip-ahead.
+if (DEBUG) {
   Object.assign(window, {
     rinseSkip: () => {
       const w = job().wash;
