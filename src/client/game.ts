@@ -623,9 +623,27 @@ const dataUrl = (blob: Blob) =>
   });
 // Saved on the server as soon as it's made (routes/api.ts /recap), so Post still has it
 // after the player closes the game and comes back.
+// The recap also stays on this device (one day kept), so it's still there after closing
+// the game even when Reddit's upload fails.
+const recapKey = () => `rinse.recap.${shift.date}`;
+function localRecap() {
+  try {
+    return localStorage.getItem(recapKey());
+  } catch {
+    return null;
+  }
+}
 async function saveRecap(blob: Blob | null) {
-  if (!blob || !online || !init.username || init.recap) return;
-  const res = await post<RecapResponse>('/api/recap', { gif: await dataUrl(blob) });
+  if (!blob) return;
+  const url = await dataUrl(blob);
+  try {
+    for (const k of Object.keys(localStorage)) if (k.startsWith('rinse.recap.')) localStorage.removeItem(k);
+    localStorage.setItem(recapKey(), url);
+  } catch {
+    // storage full or blocked: the in-memory copy still works this session
+  }
+  if (!online || !init.username || init.recap) return;
+  const res = await post<RecapResponse>('/api/recap', { gif: url });
   if (res) init.recap = res.url;
 }
 function recapAt(j: Job, u: number) {
@@ -1032,7 +1050,7 @@ function showResult(r: Result) {
   img.classList.add('is-hidden');
   void recapGif.then((blob) => {
     // Just made, or the one saved earlier today (Reddit-hosted) when coming back later.
-    const src = blob ? URL.createObjectURL(blob) : init.recap;
+    const src = blob ? URL.createObjectURL(blob) : (init.recap ?? localRecap());
     if (!src) return;
     img.src = src;
     img.classList.remove('is-hidden');
@@ -1206,7 +1224,8 @@ document.getElementById('share')!.addEventListener('click', async (e) => {
   b.textContent = 'Posting…';
   // The server uses the saved recap if it has one; otherwise send it along now.
   const blob = init.recap ? null : await recapGif;
-  const res = await post<ShareResponse>('/api/share', blob ? { gif: await dataUrl(blob) } : {});
+  const gif = init.recap ? null : blob ? await dataUrl(blob) : localRecap(); // after a reopen: this device's copy
+  const res = await post<ShareResponse>('/api/share', gif ? { gif } : {});
   if (res?.ok) {
     init.shared = true;
     b.classList.add('is-hidden');
