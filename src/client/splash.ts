@@ -11,13 +11,14 @@ function render(date: string, d: InitResponse | null) {
   $('day').textContent = `Shift #${shift.day}`;
   $('date').textContent = new Date(date + 'T12:00:00Z').toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' });
   const name = (m: string) => m.replace('.glb', '');
+  // Real in-game shots of today's car in the wash bay, dirty and spotless (tools/thumbs.py).
   const car = shift.rounds.find((r) => r.kind === 'car');
-  // Real in-game shot of today's car in the wash bay (tools/thumbs.py renders them).
-  if (car) $('bg').style.backgroundImage = `url(/thumbs/bay_${name(car.model)}.webp)`;
+  if (car) {
+    ($('dirty') as HTMLImageElement).src = `/thumbs/bay_${name(car.model)}.webp`;
+    ($('clean') as HTMLImageElement).src = `/thumbs/bay_${name(car.model)}-clean.webp`;
+  }
   $('jobs').innerHTML = shift.rounds
-    .map(
-      (r, i) => `<li style="--i:${i}"><span class="thumb"><img src="/thumbs/${name(r.model)}-dirty.webp" alt=""><img class="clean" src="/thumbs/${name(r.model)}-clean.webp" alt="${r.title}"><i class="jet"></i><i class="shine"></i></span>${r.title}</li>`
-    )
+    .map((r, i) => `<li style="--i:${i}"><img src="/thumbs/${name(r.model)}-clean.webp" alt="">${r.title}</li>`)
     .join('');
   if (!d) return;
   $('stats').textContent = d.result

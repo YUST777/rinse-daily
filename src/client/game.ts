@@ -1804,7 +1804,7 @@ if (location.search.includes('debug')) {
       controls.enabled = false;
       flying = true; // keep the frame loop's controls off the camera while we shoot
       // Pulled back for the whole bay, but never through a wall (safeCam, as in play).
-      const eye = safeCam(v.pos.clone().sub(v.target).multiplyScalar(1.45).add(v.target), v.target);
+      const eye = safeCam(v.pos.clone().sub(v.target).multiplyScalar(1.3).add(v.target), v.target);
       controls.target.copy(v.target);
       camera.position.copy(eye);
       camera.lookAt(v.target);
@@ -1812,11 +1812,16 @@ if (location.search.includes('debug')) {
       camera.position.copy(eye);
       camera.lookAt(v.target);
       composer.render();
-      const url = canvas.toDataURL('image/png');
+      const dirty = canvas.toDataURL('image/png');
+      // Same frame, spotless: the splash wipes one into the other.
+      job.wash.parts.forEach((_, i) => job.wash.snap(i));
+      job.wash.present();
+      composer.render();
+      const clean = canvas.toDataURL('image/png');
       if (!own) scene.remove(job.wash.mesh);
       for (const j of jobs) j.wash.mesh.visible = true;
       flying = false;
-      return url;
+      return [dirty, clean];
     },
     // Splash thumbnails (tools/thumbs.py): one model, dirty then spotless, 3/4 view on the
     // card colour. Rendered through the real wash shader on the main canvas (the masks live

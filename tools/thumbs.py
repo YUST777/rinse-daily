@@ -28,10 +28,14 @@ with sync_playwright() as p:
     for model, paint in MODELS.items():
         if not model.startswith("car_"):
             continue
-        url = pg.evaluate("([m, c]) => window.rinseBackdrop(m, c)", [model, paint])
-        img = Image.open(io.BytesIO(base64.b64decode(url.split(",", 1)[1]))).convert("RGB")
-        img.save(os.path.join(OUT, f"bay_{model[:-4]}.webp"), "WEBP", quality=70, method=6)
+        shots = pg.evaluate("([m, c]) => window.rinseBackdrop(m, c)", [model, paint])
+        for suffix, url in zip(("", "-clean"), shots):
+            img = Image.open(io.BytesIO(base64.b64decode(url.split(",", 1)[1]))).convert("RGB")
+            img.save(os.path.join(OUT, f"bay_{model[:-4]}{suffix}.webp"), "WEBP", quality=72, method=6)
         print("backdrop", model, "ok")
+    if os.environ.get("ONLY") == "bay":  # backdrops only, thumbnails unchanged
+        b.close()
+        raise SystemExit
     pg.set_viewport_size({"width": 1280, "height": 720})
     for model, paint in MODELS.items():
         shots = pg.evaluate("([m, c]) => window.rinseThumb(m, c)", [model, paint])

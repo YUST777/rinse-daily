@@ -10,16 +10,28 @@
     <link rel="stylesheet" type="text/css" href="splash.css" />
   </head>
   <body>
-    <div class="bg" id="bg" aria-hidden="true"></div>
-    <main class="card">
+    <!-- Today's car in the game's wash bay: a fan jet sweeps across and leaves it spotless, on a loop. -->
+    <div class="scene" aria-hidden="true">
+      <img class="dirty" id="dirty" alt="" />
+      <img class="clean" id="clean" alt="" />
+      <i class="mist"></i>
+      <i class="jet"></i>
+      <div class="frame"><i class="glint g1"></i><i class="glint g2"></i><i class="glint g3"></i></div>
+    </div>
+
+    <header class="top">
       <div class="brand"><svg viewBox="0 0 24 24"><path d="M12 2c3.5 5 7 9 7 12.5a7 7 0 0 1-14 0C5 11 8.5 7 12 2z" /></svg>RINSE</div>
       <h1 id="day">Today's shift</h1>
       <p class="date" id="date"></p>
-      <ol class="jobs" id="jobs"></ol>
-      <p class="stats" id="stats"></p>
-      <p class="best" id="best"></p>
+    </header>
+
+    <footer class="dock">
+      <div class="info">
+        <ol class="jobs" id="jobs"></ol>
+        <p class="stats"><span id="stats"></span> <b id="best"></b></p>
+      </div>
       <button class="start" id="start">Start shift</button>
-    </main>
+    </footer>
     <script type="module" src="splash.ts"></script>
   </body>
 </html>

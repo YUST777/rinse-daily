@@ -1,61 +1,142 @@
-/* Feed card: same Rinse theme as the game; three small webp thumbnails (~5 KB). */
+/* Feed card as a game title screen: today's car in the real wash bay fills the post,
+   a fan jet sweeps across it and leaves it spotless; text sits on the edges, never on the car. */
 * {
   box-sizing: border-box;
   margin: 0;
   padding: 0;
 }
 
+html,
 body {
-  height: 100vh;
-  overflow: hidden;
-  display: grid;
-  place-items: center;
-  font-family: ui-rounded, 'SF Pro Rounded', 'Nunito', 'Segoe UI', system-ui, sans-serif;
-  color: #f2f9ff;
-  background:
-    radial-gradient(120% 70% at 50% 120%, rgba(57, 213, 255, 0.35), transparent 60%),
-    radial-gradient(60% 40% at 80% 0%, rgba(255, 207, 51, 0.18), transparent 70%),
-    #0a1520;
+  height: 100%;
 }
 
-/* Today's car, rendered in the game's wash bay, drifting slowly behind a frosted card. */
-.bg {
-  position: fixed;
-  inset: -4%;
-  background: center / cover no-repeat;
-  animation: drift 24s ease-in-out infinite alternate;
+body {
+  position: relative;
+  overflow: hidden;
+  font-family: ui-rounded, 'SF Pro Rounded', 'Nunito', 'Segoe UI', system-ui, sans-serif;
+  color: #fff;
+  background: #0a1520;
+  -webkit-user-select: none;
+  user-select: none;
 }
-.bg::after {
+
+/* ---- The scene ---- */
+.scene {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  --sweep: 7s;
+}
+.scene img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 52% 30%; /* the car sits upper-middle in every bay shot */
+  animation: drift 26s ease-in-out infinite alternate;
+}
+.scene .clean {
+  clip-path: inset(0 100% 0 0);
+  animation:
+    drift 26s ease-in-out infinite alternate,
+    wash var(--sweep) linear infinite;
+}
+/* Readability: dark at the top for the title, darker at the bottom for the dock. */
+.scene::after {
   content: '';
   position: absolute;
   inset: 0;
-  background: linear-gradient(180deg, rgba(10, 21, 32, 0.15), rgba(10, 21, 32, 0.55));
+  background:
+    linear-gradient(180deg, rgba(6, 14, 22, 0.7) 0%, rgba(6, 14, 22, 0) 26%),
+    linear-gradient(0deg, rgba(6, 14, 22, 0.92) 0%, rgba(6, 14, 22, 0.55) 22%, rgba(6, 14, 22, 0) 45%);
+  pointer-events: none;
+}
+
+/* The fan jet: a bright blade of water at the clean edge, mist trailing behind it. */
+.jet,
+.mist {
+  position: absolute;
+  top: -5%;
+  bottom: -5%;
+  left: 0;
+  opacity: 0;
+  pointer-events: none;
+}
+.jet {
+  width: 10px;
+  margin-left: -5px;
+  background: linear-gradient(180deg, transparent, rgba(200, 245, 255, 0.9) 15%, #fff 50%, rgba(200, 245, 255, 0.9) 85%, transparent);
+  box-shadow:
+    0 0 18px 6px rgba(140, 225, 255, 0.75),
+    0 0 60px 18px rgba(80, 200, 255, 0.35);
+  transform: skewX(-8deg);
+  animation: jet var(--sweep) linear infinite;
+}
+.mist {
+  width: 22%;
+  margin-left: -22%;
+  background: linear-gradient(90deg, transparent, rgba(220, 245, 255, 0.28));
+  filter: blur(6px);
+  animation: jet var(--sweep) linear infinite;
+}
+/* Same box as the cover-fitted 1280x800 shot (object-position 52% 30%), so sparkles land on the car. */
+.frame {
+  --w: max(100vw, 160vh);
+  position: absolute;
+  width: var(--w);
+  height: calc(var(--w) / 1.6);
+  left: calc((100vw - var(--w)) * 0.52);
+  top: calc((100vh - var(--w) / 1.6) * 0.3);
+  animation: drift 26s ease-in-out infinite alternate;
+}
+.glint {
+  position: absolute;
+  width: 40px;
+  height: 40px;
+  margin: -20px 0 0 -20px;
+  background: radial-gradient(circle, #fff 0 18%, rgba(255, 255, 255, 0.9) 30%, rgba(190, 240, 255, 0.6) 60%);
+  clip-path: polygon(50% 0, 56% 44%, 100% 50%, 56% 56%, 50% 100%, 44% 56%, 0 50%, 44% 44%);
+  filter: drop-shadow(0 0 6px #fff);
+  opacity: 0;
+  animation: glint var(--sweep) ease-out infinite;
+}
+.g1 { left: 49%; top: 41%; }
+.g2 { left: 33%; top: 56%; animation-delay: 0.25s; width: 28px; height: 28px; margin: -14px 0 0 -14px; }
+.g3 { left: 66%; top: 49%; animation-delay: 0.5s; }
+
+@keyframes wash {
+  0%, 10% { clip-path: inset(0 100% 0 0); opacity: 1; }
+  55% { clip-path: inset(0 0 0 0); opacity: 1; }
+  88% { clip-path: inset(0 0 0 0); opacity: 1; }
+  100% { clip-path: inset(0 0 0 0); opacity: 0; }
+}
+@keyframes jet {
+  0%, 9% { left: 0; opacity: 0; }
+  12% { opacity: 1; }
+  53% { left: 100%; opacity: 1; }
+  56%, 100% { left: 100%; opacity: 0; }
+}
+@keyframes glint {
+  0%, 56% { opacity: 0; transform: scale(0.2) rotate(-15deg); }
+  62% { opacity: 1; transform: scale(1.15) rotate(0deg); }
+  74%, 100% { opacity: 0; transform: scale(0.3) rotate(15deg); }
 }
 @keyframes drift {
-  from { transform: scale(1) translate(0, 0); }
-  to { transform: scale(1.08) translate(-2%, -1%); }
-}
-@media (prefers-reduced-motion: reduce) {
-  .bg { animation: none; }
+  from { transform: scale(1.02); }
+  to { transform: scale(1.1) translate(-1.5%, 1%); }
 }
 
-.card {
-  width: min(360px, calc(100% - 32px));
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 6px;
-  text-align: center;
-  position: relative;
-  padding: 16px 14px 14px;
-  border-radius: 20px;
-  background: rgba(10, 21, 32, 0.6);
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
-  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
+/* ---- Title ---- */
+.top {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  padding: 16px 20px;
+  text-shadow: 0 2px 10px rgba(0, 0, 0, 0.6);
 }
-
 .brand {
   display: inline-flex;
   align-items: center;
@@ -63,160 +144,127 @@ body {
   font-weight: 900;
   letter-spacing: 0.18em;
   font-size: 13px;
-  color: #39d5ff;
+  color: #6fe3ff;
 }
-
 .brand svg {
-  width: 16px;
-  height: 16px;
-  fill: #39d5ff;
+  width: 15px;
+  height: 15px;
+  fill: currentColor;
 }
-
 h1 {
-  font-size: 30px;
+  font-size: clamp(28px, 6vw, 44px);
   font-weight: 900;
+  line-height: 1.05;
+  margin-top: 2px;
 }
-
 .date {
-  color: #8ea3b7;
+  color: #cfe0ee;
   font-weight: 700;
   font-size: 14px;
 }
 
-.jobs {
-  list-style: none;
-  width: 100%;
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 8px;
-  margin: 12px 0 6px;
-}
-
-.jobs li {
+/* ---- Dock ---- */
+.dock {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  padding: 14px 16px 16px;
   display: flex;
   flex-direction: column;
+  gap: 12px;
+}
+.jobs {
+  list-style: none;
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.jobs li {
+  display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
+  padding: 4px 12px 4px 4px;
+  border-radius: 999px;
+  background: rgba(10, 21, 32, 0.72);
+  border: 1px solid rgba(255, 255, 255, 0.14);
   font-weight: 800;
   font-size: 13px;
-  line-height: 1.15;
+  animation: pop 0.5s cubic-bezier(0.3, 1.6, 0.5, 1) both;
+  animation-delay: calc(0.15s + var(--i) * 0.12s);
 }
-
-/* Today's job, dirty; a water jet sweeps across and leaves it spotless, then it resets.
-   The three tiles take turns (--i staggers them), so the card is always washing something. */
-.thumb {
-  position: relative;
-  width: 100%;
-  aspect-ratio: 1;
-  border-radius: 14px;
-  overflow: hidden;
+.jobs img {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
   background: #1b2430;
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  animation: bob 3.2s ease-in-out infinite;
-  animation-delay: calc(var(--i) * -0.9s);
+  object-fit: cover;
 }
-.thumb img {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
+@keyframes pop {
+  from { opacity: 0; transform: translateY(8px) scale(0.9); }
 }
-.thumb .clean {
-  clip-path: inset(0 100% 0 0);
-  animation: reveal 4.5s infinite;
-  animation-delay: calc(var(--i) * 1.5s);
-}
-.thumb .jet {
-  position: absolute;
-  top: -10%;
-  bottom: -10%;
-  left: 0;
-  width: 6px;
-  margin-left: -3px;
-  background: linear-gradient(180deg, transparent, rgba(190, 240, 255, 0.95) 20%, #fff 50%, rgba(190, 240, 255, 0.95) 80%, transparent);
-  box-shadow: 0 0 12px 3px rgba(120, 220, 255, 0.7);
-  opacity: 0;
-  animation: jet 4.5s infinite;
-  animation-delay: calc(var(--i) * 1.5s);
-}
-.thumb .shine {
-  position: absolute;
-  right: 14%;
-  top: 16%;
-  width: 18px;
-  height: 18px;
-  background: radial-gradient(circle, #fff 0 12%, transparent 14%), linear-gradient(#fff, #fff) center / 2px 100% no-repeat, linear-gradient(#fff, #fff) center / 100% 2px no-repeat;
-  filter: drop-shadow(0 0 4px #fff);
-  opacity: 0;
-  transform: scale(0.2);
-  animation: shine 4.5s infinite;
-  animation-delay: calc(var(--i) * 1.5s);
-}
-@keyframes reveal {
-  0%, 6% { clip-path: inset(0 100% 0 0); }
-  40%, 88% { clip-path: inset(0 0 0 0); }
-  100% { clip-path: inset(0 0 0 100%); }
-}
-@keyframes jet {
-  0%, 5% { left: 0; opacity: 0; }
-  8% { opacity: 1; }
-  38% { left: 100%; opacity: 1; }
-  41%, 100% { left: 100%; opacity: 0; }
-}
-@keyframes shine {
-  0%, 40% { opacity: 0; transform: scale(0.2) rotate(0deg); }
-  46% { opacity: 1; transform: scale(1.1) rotate(45deg); }
-  56%, 100% { opacity: 0; transform: scale(0.4) rotate(90deg); }
-}
-@keyframes bob {
-  50% { transform: translateY(-3px); }
-}
-@media (prefers-reduced-motion: reduce) {
-  .thumb, .thumb .clean, .thumb .jet, .thumb .shine { animation: none; }
-  .thumb .clean { clip-path: inset(0 0 0 50%); }
-}
-
-.best {
-  color: #ffcf33;
-  font-size: 13px;
-  font-weight: 800;
-  min-height: 1em;
-}
-
 .stats {
-  color: #8ea3b7;
+  margin-top: 8px;
+  color: #cfe0ee;
   font-size: 13px;
   font-weight: 700;
   min-height: 1em;
+  text-shadow: 0 1px 6px rgba(0, 0, 0, 0.7);
+}
+.stats b {
+  color: #ffcf33;
 }
 
 .start {
-  margin-top: 8px;
   width: 100%;
-  min-height: 50px;
+  min-height: 54px;
   border: 0;
-  border-radius: 14px;
+  border-radius: 16px;
   background: #ffcf33;
   color: #0a1520;
-  box-shadow: 0 4px 0 #b88c00;
+  box-shadow: 0 5px 0 #b88c00, 0 10px 24px rgba(0, 0, 0, 0.4);
   font: inherit;
   font-weight: 900;
-  font-size: 18px;
+  font-size: 19px;
   cursor: pointer;
+  animation: nudge 2.8s ease-in-out 1.5s infinite;
 }
-
 .start:active {
-  transform: translateY(3px);
+  transform: translateY(4px);
   box-shadow: 0 1px 0 #b88c00;
+  animation: none;
+}
+@keyframes nudge {
+  0%, 86%, 100% { transform: none; }
+  90% { transform: scale(1.04); }
+  94% { transform: scale(0.99); }
 }
 
-/* Wide feed cards: card to the left so today's car stays in view. */
-@media (min-width: 700px) {
-  body {
-    place-items: center start;
-    padding-left: 6vw;
+@media (max-width: 639px) {
+  .jobs { flex-wrap: nowrap; gap: 6px; }
+  .jobs li { padding: 3px 9px 3px 3px; gap: 6px; font-size: 11.5px; white-space: nowrap; min-width: 0; }
+  .jobs img { width: 26px; height: 26px; }
+}
+
+/* Wide feed: one row, chips left, button right. */
+@media (min-width: 640px) {
+  .top { padding: 22px 28px; }
+  .dock {
+    flex-direction: row;
+    align-items: flex-end;
+    justify-content: space-between;
+    padding: 20px 28px 24px;
   }
-  .bg {
-    background-position: 20% center;
+  .start {
+    width: auto;
+    min-width: 240px;
+    padding: 0 36px;
+    min-height: 60px;
+    font-size: 21px;
   }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .scene img, .frame, .jet, .mist, .glint, .jobs li, .start { animation: none !important; }
+  .scene .clean { clip-path: inset(0 0 0 50%); }
 }
