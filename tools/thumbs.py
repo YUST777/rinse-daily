@@ -2,7 +2,7 @@
 # own wash shader (?debug hook rinseThumb), into public/thumbs/<model>-{dirty,clean}.webp, plus a full game
 # shot per car (public/thumbs/bay_<model>.webp) for the splash background.
 # Needs a tools build (npm run build:tools) served at http://localhost:8766 (python3 -m http.server 8766 in dist/client).
-import base64, io, os
+import base64, io, json, os, subprocess
 from PIL import Image
 from playwright.sync_api import sync_playwright
 
@@ -36,6 +36,29 @@ with sync_playwright() as p:
             img = Image.open(io.BytesIO(base64.b64decode(url.split(",", 1)[1]))).convert("RGB")
             img.save(os.path.join(OUT, f"bay_{model[:-4]}{suffix}.webp"), "WEBP", quality=72, method=6)
         print("backdrop", model, "ok")
+    if os.environ.get("ONLY") == "day":
+        # The splash shows each day's car and dish in that day's paint: every car in every
+        # PAINTS colour (backdrop pair) and every dish in every GLAZES colour (clean thumb).
+        # File names use daily.ts paintHex, so client and pictures agree to the digit.
+        cols = json.loads(subprocess.check_output(["node", "--experimental-strip-types", "--no-warnings", "-e",
+            "import('./src/shared/daily.ts').then(d=>{const f=(xs)=>xs.map(x=>[x,d.paintHex([(x>>16)&255,(x>>8)&255,x&255].map(c=>{c/=255;return c<=0.04045?c/12.92:((c+0.055)/1.055)**2.4}))]);console.log(JSON.stringify({p:f(d.PAINTS),g:f(d.GLAZES)}))})"],
+            cwd=ROOT))
+        for model in [m for m in MODELS if m.startswith("car_")]:
+            for paint, hexname in cols["p"]:
+                shots = pg.evaluate("([m, c]) => window.rinseBackdrop(m, c)", [model, paint])
+                for suffix, url in zip(("", "-clean"), shots):
+                    img = Image.open(io.BytesIO(base64.b64decode(url.split(",", 1)[1]))).convert("RGB")
+                    img.save(os.path.join(OUT, f"bay_{model[:-4]}-{hexname}{suffix}.webp"), "WEBP", quality=68, method=6)
+            print("backdrops", model, "ok")
+        pg.set_viewport_size({"width": 1280, "height": 720})
+        for model in [m for m in MODELS if m.startswith("dish_")]:
+            for paint, hexname in cols["g"]:
+                url = pg.evaluate("([m, c]) => window.rinseThumb(m, c)", [model, paint])[1]
+                img = Image.open(io.BytesIO(base64.b64decode(url.split(",", 1)[1]))).convert("RGB").resize((SIZE, SIZE), Image.LANCZOS)
+                img.save(os.path.join(OUT, f"{model[:-4]}-{hexname}-clean.webp"), "WEBP", quality=82, method=6)
+            print("dish", model, "ok")
+        b.close()
+        raise SystemExit
     if os.environ.get("ONLY") == "bay":  # backdrops only, thumbnails unchanged
         b.close()
         raise SystemExit

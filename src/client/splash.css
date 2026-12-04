@@ -253,8 +253,8 @@ h1 {
   .jobs img { width: 26px; height: 26px; }
 }
 
-/* Wide feed: one row, chips left, button right. */
-@media (min-width: 640px) {
+/* Wide feed: one row, chips left, button right, only once three long job names fit beside it. */
+@media (min-width: 900px) {
   .top { padding: 22px 28px; }
   .dock {
     flex-direction: row;

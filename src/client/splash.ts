@@ -1,5 +1,5 @@
-import { requestExpandedMode } from '@devvit/web/client';
-import { dayKey, shiftFor } from '../shared/daily';
+import { context, requestExpandedMode } from '@devvit/web/client';
+import { dayKey, paintHex, shiftFor } from '../shared/daily';
 import type { InitResponse } from '../shared/api';
 
 const $ = (id: string) => document.getElementById(id)!;
@@ -11,14 +11,17 @@ function render(date: string, d: InitResponse | null) {
   $('day').textContent = `Shift #${shift.day}`;
   $('date').textContent = new Date(date + 'T12:00:00Z').toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' });
   const name = (m: string) => m.replace('.glb', '');
-  // Real in-game shots of today's car in the wash bay, dirty and spotless (tools/thumbs.py).
+  // Real in-game shots of this day's car in this day's paint, dirty and spotless (tools/thumbs.py).
   const car = shift.rounds.find((r) => r.kind === 'car');
   if (car) {
-    ($('dirty') as HTMLImageElement).src = `/thumbs/bay_${name(car.model)}.webp`;
-    ($('clean') as HTMLImageElement).src = `/thumbs/bay_${name(car.model)}-clean.webp`;
+    ($('dirty') as HTMLImageElement).src = `/thumbs/bay_${name(car.model)}-${paintHex(car.paint)}.webp`;
+    ($('clean') as HTMLImageElement).src = `/thumbs/bay_${name(car.model)}-${paintHex(car.paint)}-clean.webp`;
   }
+  // Dishes come in the day's glaze; the other objects keep their own colours.
+  // The car chip reuses its spotless bay shot (cropped round), so it's the day's paint too.
+  const thumb = (m: string, hex: string) => (m.startsWith('car_') ? `bay_${name(m)}-${hex}` : m.startsWith('dish_') ? `${name(m)}-${hex}` : name(m));
   $('jobs').innerHTML = shift.rounds
-    .map((r, i) => `<li style="--i:${i}"><img src="/thumbs/${name(r.model)}-clean.webp" alt="">${r.title}</li>`)
+    .map((r, i) => `<li style="--i:${i}"><img src="/thumbs/${thumb(r.model, paintHex(r.paint))}-clean.webp" alt="">${r.title}</li>`)
     .join('');
   if (!d) return;
   $('stats').textContent = d.result
@@ -31,7 +34,15 @@ function render(date: string, d: InitResponse | null) {
   $('start').textContent = d.result ? 'See your shift' : 'Start shift';
 }
 
-render(dayKey(), null);
+// The post's own day (set when it was posted), so an older post never shows today's jobs.
+let postDay: string | undefined;
+try {
+  const d = (context.postData as { date?: unknown } | undefined)?.date;
+  if (typeof d === 'string') postDay = d;
+} catch {
+  // outside Reddit (static preview): today
+}
+render(postDay ?? dayKey(), null);
 fetch('/api/init')
   .then((r) => (r.ok ? (r.json() as Promise<InitResponse>) : null))
   .then((d) => d && render(d.date, d))

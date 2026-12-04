@@ -5,7 +5,7 @@ import { dayKey, shiftFor } from '../../shared/daily';
 export const createPost = async (date = dayKey()) => {
   const shift = shiftFor(date);
   const names = shift.rounds.map((r) => r.title).join(', ');
-  const post = await reddit.submitCustomPost({ title: `Rinse #${shift.day}: ${names}` });
+  const post = await reddit.submitCustomPost({ title: `Rinse #${shift.day}: ${names}`, postData: { date } }); // the splash reads its day from this
   await redis.set(`post:${post.id}:date`, date);
   return post;
 };

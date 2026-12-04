@@ -48,8 +48,8 @@ const CARS = [
   { model: 'car_compact.glb', title: 'City Compact' },
   { model: 'car_gt.glb', title: 'Street GT' },
 ];
-const PAINTS = [0x1f6fb2, 0xc8302b, 0xf2b705, 0x2e8b57, 0xf5f1e8, 0xe46a1f, 0x5b3fa8, 0x20b2aa];
-const GLAZES = [0x2f6fd6, 0xd94f3d, 0x2e9e6a, 0xe0a72e, 0x7a4fc9];
+export const PAINTS = [0x1f6fb2, 0xc8302b, 0xf2b705, 0x2e8b57, 0xf5f1e8, 0xe46a1f, 0x5b3fa8, 0x20b2aa];
+export const GLAZES = [0x2f6fd6, 0xd94f3d, 0x2e9e6a, 0xe0a72e, 0x7a4fc9];
 
 const toLinear = (c: number) => {
   const s = c / 255;
@@ -65,6 +65,10 @@ export const rng = (seed: number) => () => {
   t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
   return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
 };
+
+// A round's paint as sRGB hex ('c8302b'): names the colour-matched splash pictures (tools/thumbs.py).
+export const paintHex = (p: [number, number, number]) =>
+  p.map((c) => Math.round(255 * (c <= 0.0031308 ? c * 12.92 : 1.055 * c ** (1 / 2.4) - 0.055)).toString(16).padStart(2, '0')).join('');
 
 export const dayKey = (now = Date.now()) => new Date(now).toISOString().slice(0, 10);
 

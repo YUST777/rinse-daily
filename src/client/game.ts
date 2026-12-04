@@ -1940,6 +1940,7 @@ if (DEBUG) {
       // Today's car is already in the bay: shoot that one (a second copy of the same model renders wrong).
       const own = jobs.find((j) => j.round.model === model);
       const job = own ?? (await loadJob({ kind: 'car', model, title: '', paint: [c.r, c.g, c.b], seed: 11, grime: [0.95, 0.75, 0.55], coins: 0 }, new THREE.Vector3(), mudTexture));
+      for (const m of job.wash.mesh.material as THREE.MeshStandardMaterial[]) if (m.name === 'Paint') m.color.copy(c); // the asked paint, even on today's own car
       job.wash.mesh.visible = true;
       job.wash.present();
       const v = overview(job);
