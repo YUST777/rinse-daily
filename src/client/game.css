@@ -731,7 +731,7 @@ button {
 }
 
 /* Loader = filling the wash tank. The nozzle's jet fills it with the load (--p) over a
-   muddy wash-bay wall; soapy water with a suds crest rises, the bay's bath duck floats on it. */
+   muddy wash-bay wall; soapy water with a suds crest rises. */
 @property --pct {
   syntax: '<integer>';
   inherits: true;
@@ -876,27 +876,6 @@ button {
   50% { transform: translate(calc(var(--dx) * 0.7 - 3px), var(--dy)); }
   to { transform: translate(calc(var(--dx) - 3px), 4px); opacity: 0; }
 }
-/* The bath duck from the bay, bobbing on the suds. */
-.loading .duck {
-  position: absolute;
-  left: 34%;
-  bottom: calc(100% - 16px); /* floats: the body rides on the suds, not under them */
-  width: 112px;
-  margin-left: -56px;
-  z-index: 1;
-  animation: bob 2.2s ease-in-out infinite;
-  transform-origin: 50% 80%;
-}
-.loading .duck svg { display: block; width: 100%; }
-@keyframes bob {
-  0%, 100% { transform: translateY(0) rotate(-4deg); }
-  50% { transform: translateY(6px) rotate(4deg); }
-}
-.duck-body { fill: #ffd21f; }
-.duck-wing { fill: #ffc400; }
-.duck-eye { fill: #0a1520; }
-.duck-shine { fill: #fff; }
-.duck-beak { fill: #ff8a2b; }
 .loading .bub {
   position: absolute;
   bottom: -10px;
@@ -966,7 +945,7 @@ button {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  /* The loader keeps moving: a gentle duck is the only sign loading is alive. */
+  /* The loader keeps moving: the filling tank is the only sign loading is alive. */
   *:not(.loading, .loading *) {
     animation: none !important;
     transition: none !important;
