@@ -191,16 +191,24 @@ async function takeUpload(user: string, id: unknown, n: unknown): Promise<string
 async function storeGif(dataUrl: string, name: string): Promise<string> {
   const path = name.replace(/\.gif$/, `-${Date.now().toString(36)}.gif`);
   const [base, key, bucket] = await Promise.all([settings.get<string>('supabaseUrl'), settings.get<string>('supabaseKey'), settings.get<string>('supabaseBucket')]);
-  if (!base || !key) return (await media.upload({ url: dataUrl, type: 'gif' })).mediaUrl;
+  const reddit = async () => (await media.upload({ url: dataUrl, type: 'gif' })).mediaUrl;
+  if (!base || !key) return reddit();
   const root = base.replace(/\/+$/, '');
   const b = bucket || 'recaps';
-  const res = await fetch(`${root}/storage/v1/object/${b}/${path}`, {
-    method: 'POST',
-    headers: { authorization: `Bearer ${key}`, apikey: key, 'content-type': 'image/gif', 'cache-control': 'max-age=31536000' },
-    body: Buffer.from(dataUrl.slice(dataUrl.indexOf(',') + 1), 'base64'),
-  });
-  if (!res.ok) throw new Error(`supabase upload ${res.status}: ${await res.text()}`);
-  return `${root}/storage/v1/object/public/${b}/${path}`;
+  // Supabase until Reddit approves its domain for fetch (devvit.json http.domains) fails
+  // with PERMISSION_DENIED: then Reddit's own upload.
+  try {
+    const res = await fetch(`${root}/storage/v1/object/${b}/${path}`, {
+      method: 'POST',
+      headers: { authorization: `Bearer ${key}`, apikey: key, 'content-type': 'image/gif', 'cache-control': 'max-age=31536000' },
+      body: Buffer.from(dataUrl.slice(dataUrl.indexOf(',') + 1), 'base64'),
+    });
+    if (!res.ok) throw new Error(`supabase upload ${res.status}: ${await res.text()}`);
+    return `${root}/storage/v1/object/public/${b}/${path}`;
+  } catch (e) {
+    console.error('supabase store, using reddit media', e instanceof Error ? e.message : e);
+    return reddit();
+  }
 }
 // Reddit-hosted copy for a GIF in a comment (comments only embed Reddit media).
 const redditGif = (url: string) =>

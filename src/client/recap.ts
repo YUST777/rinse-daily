@@ -5,10 +5,10 @@ import { GIFEncoder, applyPalette, quantize } from 'gifenc';
 // camera circles it, with one line of quiet text. Frames are rendered straight to a corner
 // of the main canvas and copied out in the same task (the next composer.render() paints over
 // it before the browser shows anything), so the player never sees it being made.
-// 16:9 like a video. 640x360 keeps 30 frames near 1 MB: 1080p would pass the 20 MB upload cap
-// and take a phone tens of seconds to encode.
-export const RECAP_W = 640;
-export const RECAP_H = 360;
+// 16:9 like a video. 480x270 keeps 30 frames well under 1 MB, which Reddit's media upload takes
+// more reliably; 1080p would pass the 20 MB cap and take a phone tens of seconds to encode.
+export const RECAP_W = 480;
+export const RECAP_H = 270;
 const HOLD = 6; // extra frames on the spotless car at the end
 
 export type RecapText = { day: number; time: string; rank: string };
@@ -67,27 +67,27 @@ export class Recap {
     for (let i = 0; i < n; i++) {
       g.putImageData(this.frames[i]!, 0, 0);
       // Soft scrims top and bottom so white type reads on any background.
-      let grad = g.createLinearGradient(0, 0, 0, 70);
+      let grad = g.createLinearGradient(0, 0, 0, 54);
       grad.addColorStop(0, 'rgba(6,14,22,0.55)');
       grad.addColorStop(1, 'rgba(6,14,22,0)');
       g.fillStyle = grad;
-      g.fillRect(0, 0, W, 70);
-      grad = g.createLinearGradient(0, H - 100, 0, H);
+      g.fillRect(0, 0, W, 54);
+      grad = g.createLinearGradient(0, H - 76, 0, H);
       grad.addColorStop(0, 'rgba(6,14,22,0)');
       grad.addColorStop(1, 'rgba(6,14,22,0.75)');
       g.fillStyle = grad;
-      g.fillRect(0, H - 100, W, 100);
+      g.fillRect(0, H - 76, W, 76);
       const font = (w: number, px: number) => `${w} ${px}px ui-rounded, "SF Pro Rounded", Nunito, "Segoe UI", system-ui, sans-serif`;
       g.textBaseline = 'alphabetic';
       g.fillStyle = '#6fe3ff';
-      g.font = font(900, 15);
-      g.fillText(`RINSE  #${text.day}`, 24, 34);
+      g.font = font(900, 12);
+      g.fillText(`RINSE  #${text.day}`, 18, 26);
       g.fillStyle = '#ffffff';
-      g.font = font(900, 44);
-      g.fillText(text.time, 24, H - 44);
+      g.font = font(900, 34);
+      g.fillText(text.time, 18, H - 34);
       g.fillStyle = 'rgba(255,255,255,0.8)';
-      g.font = font(700, 16);
-      g.fillText(text.rank, 24, H - 20);
+      g.font = font(700, 13);
+      g.fillText(text.rank, 18, H - 14);
       // Wash progress: fills as the dirt comes off, full on the hold frames.
       const p = Math.min(1, i / (n - HOLD - 1));
       g.fillStyle = 'rgba(255,255,255,0.18)';
