@@ -2,6 +2,7 @@
 import type { Result, Top } from '../shared/api';
 import type { UpgradeKind } from '../shared/daily';
 
+let hintFade = 0;
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 
 type PartRow = { name: string; pct: number; done: boolean; active: boolean };
@@ -71,7 +72,11 @@ export const ui = {
   },
 
   hint(text: string) {
-    $('hint').textContent = text;
+    const el = $('hint');
+    el.textContent = text;
+    el.classList.remove('is-faded');
+    clearTimeout(hintFade);
+    hintFade = setTimeout(() => el.classList.add('is-faded'), 4500);
   },
 
   // Toasts queue up and play one after another (350 ms apart) so several

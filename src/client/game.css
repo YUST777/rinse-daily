@@ -72,6 +72,9 @@ button {
 }
 
 .btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   min-height: 48px;
   padding: 0 22px;
   border-radius: 12px;
@@ -138,11 +141,12 @@ button {
 .hud-top {
   display: flex;
   justify-content: space-between;
-  align-items: flex-start;
+  align-items: center;
   gap: var(--gap);
+  padding-right: 48px; /* the sound button sits in the top-right corner */
 }
 
-.round,
+.status,
 .wallet,
 .stages,
 .meter,
@@ -155,21 +159,17 @@ button {
   -webkit-backdrop-filter: blur(10px);
 }
 
-.round {
+.status {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 4px;
   border-radius: 999px;
-  padding: 5px 14px 5px 5px;
-  font-weight: 800;
-  font-size: 15px;
+  padding: 4px;
 }
 
 .round-num {
-  background: var(--hivis);
-  color: var(--ink);
-  border-radius: 999px;
-  padding: 3px 9px;
+  color: var(--mute);
+  padding: 0 6px 0 8px;
   font-size: 13px;
   font-weight: 900;
   font-variant-numeric: tabular-nums;
@@ -180,7 +180,8 @@ button {
   align-items: center;
   gap: 12px;
   border-radius: 999px;
-  padding: 6px 14px;
+  height: 40px;
+  padding: 0 14px;
   font-weight: 900;
   font-variant-numeric: tabular-nums;
 }
@@ -225,20 +226,25 @@ button {
   list-style: none;
   display: inline-flex;
   gap: 2px;
-  margin-top: 8px;
-  padding: 3px;
-  border-radius: 999px;
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 800;
+}
+/* Only the current step spells its name; done and upcoming steps are just icons. */
+.stages li span {
+  display: none;
+}
+.stages li.is-now span {
+  display: inline;
 }
 
 .stages li {
   display: flex;
   align-items: center;
   gap: 5px;
-  padding: 5px 10px;
+  padding: 6px 9px;
   border-radius: 999px;
   color: var(--mute);
+  transition: background 0.2s, color 0.2s;
 }
 
 .stages svg {
@@ -270,9 +276,9 @@ button {
   --p: 0;
   position: absolute;
   right: 14px;
-  top: calc(max(12px, env(safe-area-inset-top)) + 48px);
-  width: 86px;
-  height: 86px;
+  top: calc(max(12px, env(safe-area-inset-top)) + 52px);
+  width: 56px;
+  height: 56px;
   border-radius: 50%;
   display: grid;
   place-content: center;
@@ -285,13 +291,13 @@ button {
 }
 
 .meter b {
-  font-size: 24px;
+  font-size: 18px;
   font-weight: 900;
   font-variant-numeric: tabular-nums;
 }
 
 .meter small {
-  font-size: 12px;
+  font-size: 10px;
   font-weight: 800;
   color: var(--mute);
 }
@@ -312,6 +318,7 @@ button {
 
 /* Part picker: tap a row (or the part itself) to work on it */
 .parts {
+  display: none !important; /* minimal HUD: tap the part itself; the ring shows its progress */
   position: absolute;
   left: 14px;
   top: calc(max(12px, env(safe-area-inset-top)) + 92px);
@@ -384,16 +391,22 @@ button {
 
 .hint {
   border-radius: 999px;
-  padding: 9px 16px;
-  font-size: 14px;
+  padding: 8px 14px;
+  font-size: 13px;
   font-weight: 800;
   text-align: center;
+  transition: opacity 0.6s;
+}
+/* Hints say their piece, then get out of the way. */
+.hint.is-faded,
+.hint:empty {
+  opacity: 0;
 }
 
 .toast {
   position: fixed;
   left: 50%;
-  top: calc(max(12px, env(safe-area-inset-top)) + 96px);
+  top: calc(max(12px, env(safe-area-inset-top)) + 54px);
   transform: translate(-50%, -14px) scale(0.9);
   padding: 8px 16px;
   border-radius: 999px;
@@ -812,15 +825,15 @@ body.car-round #ctl-mode { display: inline-flex; }
 #seed-cancel { width: 100%; justify-content: center; }
 #seed-pick { z-index: 20; }
 
-/* Sound button: always reachable, top centre (full / low / off). */
+/* Sound button: always reachable, top-right corner (full / low / off), same glass as the HUD. */
 .vol-btn {
-  position: fixed; top: 12px; left: 50%; transform: translateX(-50%); z-index: 30;
-  width: 40px; height: 40px; border-radius: 50%; padding: 8px;
-  background: rgba(255, 246, 229, 0.95); border: 2px solid #6b4a2f; box-shadow: 0 3px 0 rgba(74, 47, 26, 0.35);
+  position: fixed; top: max(12px, env(safe-area-inset-top)); right: 14px; z-index: 30;
+  width: 40px; height: 40px; border-radius: 50%; padding: 10px;
+  background: var(--panel); border: 1px solid var(--line); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
   cursor: pointer;
 }
-.vol-btn svg { width: 100%; height: 100%; fill: none; stroke: #4a2f1a; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
-.vol-btn svg path:first-child { fill: #4a2f1a; }
+.vol-btn svg { width: 100%; height: 100%; fill: none; stroke: var(--foam); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.vol-btn svg path:first-child { fill: var(--foam); }
 .vol-btn .x { display: none; }
 .vol-btn[data-level='1'] .w2 { display: none; }
 .vol-btn[data-level='2'] .w1, .vol-btn[data-level='2'] .w2 { display: none; }
@@ -831,3 +844,26 @@ body.car-round #ctl-mode { display: inline-flex; }
 .board .jobs { max-height: 34vh; overflow-y: auto; }
 #share { margin-top: 10px; }
 
+
+/* Time card preview: reads like the comment it becomes. */
+.timecard {
+  margin: 12px 0 0;
+  padding: 10px 12px;
+  border-radius: var(--r);
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid var(--line);
+  text-align: left;
+}
+.timecard figcaption {
+  font-size: 12px;
+  font-weight: 800;
+  color: var(--mute);
+  margin-bottom: 6px;
+}
+.timecard p {
+  font-size: 14px;
+  line-height: 1.45;
+}
+.timecard p + p {
+  margin-top: 4px;
+}

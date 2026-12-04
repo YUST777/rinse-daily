@@ -23,9 +23,15 @@
     <!-- In-play HUD -->
     <div class="hud is-hidden" id="hud">
       <header class="hud-top">
-        <div class="round">
+        <!-- Where you are: round and the current step (Soap / Blast / Rinse), nothing else -->
+        <div class="status">
           <span class="round-num" id="round-num">1/3</span>
-          <span class="round-title" id="round-title"></span>
+          <ol class="stages" id="stages">
+            <li data-stage="soap" title="Soap"><svg viewBox="0 0 24 24"><circle cx="8" cy="14" r="5" /><circle cx="16" cy="9" r="4" /><circle cx="17" cy="17" r="2.5" /></svg><span>Soap</span></li>
+            <li data-stage="blast" title="Blast"><svg viewBox="0 0 24 24"><path d="M3 12h9M12 7l9-3M12 12h9M12 17l9 3" /></svg><span>Blast</span></li>
+            <li data-stage="rinse" title="Rinse"><svg viewBox="0 0 24 24"><path d="M12 3c3 4.5 6 8 6 11a6 6 0 0 1-12 0c0-3 3-6.5 6-11z" /></svg><span>Rinse</span></li>
+          </ol>
+          <span class="round-title is-hidden" id="round-title"></span>
         </div>
         <div class="wallet">
           <span class="timer" id="timer">0:00</span>
@@ -33,17 +39,11 @@
         </div>
       </header>
 
-      <ol class="stages" id="stages">
-        <li data-stage="soap"><svg viewBox="0 0 24 24"><circle cx="8" cy="14" r="5" /><circle cx="16" cy="9" r="4" /><circle cx="17" cy="17" r="2.5" /></svg>Soap</li>
-        <li data-stage="blast"><svg viewBox="0 0 24 24"><path d="M3 12h9M12 7l9-3M12 12h9M12 17l9 3" /></svg>Blast</li>
-        <li data-stage="rinse"><svg viewBox="0 0 24 24"><path d="M12 3c3 4.5 6 8 6 11a6 6 0 0 1-12 0c0-3 3-6.5 6-11z" /></svg>Rinse</li>
-      </ol>
-
-      <div class="stars" id="stars" aria-label="Stars"></div>
+      <div class="stars is-hidden" id="stars"></div>
 
       <div class="meter" id="meter">
         <b id="pct">0</b><small>%</small>
-        <span class="meter-label" id="meter-label">Soaped</span>
+        <span class="meter-label is-hidden" id="meter-label"></span>
       </div>
 
       <nav class="parts is-hidden" id="parts" aria-label="Parts"></nav>
@@ -118,7 +118,12 @@
         <div><dt>Streak</dt><dd id="res-streak"></dd></div>
         <div><dt>Earned</dt><dd><i class="coin"></i><span id="res-earned"></span></dd></div>
       </dl>
-      <button class="btn btn-main is-hidden" id="share">Share your time card</button>
+      <!-- The comment the Share button posts, shown as it will read under the post -->
+      <figure class="timecard" id="timecard">
+        <figcaption id="timecard-note">Your time card</figcaption>
+        <div class="timecard-body" id="timecard-text"></div>
+      </figure>
+      <button class="btn btn-main is-hidden" id="share">Post it in the comments</button>
       <div class="board is-hidden" id="res-board">
         <h3>Today's fastest</h3>
         <ol class="jobs" id="res-top"></ol>

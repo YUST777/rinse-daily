@@ -969,7 +969,25 @@ async function finishShift() {
 function showResult(r: Result) {
   lastResult = r;
   ui.result(r, init.today, shopItems, buy);
-  ui.board(init.top, init.username, online && init.today && !!init.username && !init.shared);
+  const canShare = online && init.today && !!init.username && !init.shared;
+  ui.board(init.top, init.username, canShare);
+  // Same lines the server posts (routes/api.ts /share), so what you see is what goes up.
+  const clock = (x: number) => `${Math.floor(x / 60)}:${String(Math.floor(x % 60)).padStart(2, '0')}`;
+  document.getElementById('timecard-text')!.innerHTML = [
+    `🧽 <b>Rinse #${shift.day}</b>: clocked out in <b>${clock(r.seconds)}</b>`,
+    r.rank ? `🏆 #${r.rank} of ${r.finishers} today${r.streak > 1 ? ` · 🔥 ${r.streak}-day streak` : ''}` : '',
+    shift.rounds.map((x) => `${x.title} ✨`).join(' · '),
+  ]
+    .filter(Boolean)
+    .map((l) => `<p>${l}</p>`)
+    .join('');
+  document.getElementById('timecard-note')!.textContent = init.shared
+    ? 'Posted in the comments ✓'
+    : canShare
+      ? 'Your time card, ready to post'
+      : !online || !init.username
+        ? 'Log in to Reddit to post your time card'
+        : 'Time cards post from today’s Rinse post';
 }
 
 // ---- Garden (shared/garden.ts rules, gardenbed.ts scene): from the results screen you
@@ -1125,7 +1143,8 @@ document.getElementById('share')!.addEventListener('click', async (e) => {
   const res = await post<ShareResponse>('/api/share', {});
   if (res?.ok) {
     init.shared = true;
-    b.textContent = 'Shared in the comments';
+    b.classList.add('is-hidden');
+    document.getElementById('timecard-note')!.textContent = 'Posted in the comments ✓';
     ui.toast('Time card posted! Scroll down to the comments');
     sfx.coin();
   } else {
@@ -1713,17 +1732,26 @@ function frame() {
 
 
 async function boot() {
+  // Progress you can watch: each finished download or job setup ticks the loading line.
+  let loaded = 0;
+  const TOTAL = 6; // gun, wash bay, mud texture, three jobs
+  const tick = <T,>(p: Promise<T>) =>
+    p.then((v) => {
+      loaded++;
+      ui.loading(`Filling the buckets… ${Math.round((loaded / TOTAL) * 100)}%`);
+      return v;
+    });
   // Downloads that don't depend on the day start before the server round-trip.
-  const gunP = loader.loadAsync('/models/gun.glb');
-  const envP = buildEnv(scene, loader);
+  const gunP = tick(loader.loadAsync('/models/gun.glb'));
+  const envP = tick(buildEnv(scene, loader));
   init = await loadInit();
   shift = shiftFor((location.search.includes('debug') && new URLSearchParams(location.search).get('date')) || init.date); // ?debug&date= previews another day
   wallet = { coins: init.coins, levels: init.levels };
   ui.coins(wallet.coins, 0);
-  ui.loading('Filling the buckets…');
+  ui.loading(`Filling the buckets… ${Math.round((loaded / TOTAL) * 100)}%`);
 
   // Everything loads at once, the day's three jobs included.
-  const mudP = new THREE.TextureLoader().loadAsync('/tex/mud_diffuse.jpg').then((t) => {
+  const mudP = tick(new THREE.TextureLoader().loadAsync('/tex/mud_diffuse.jpg')).then((t) => {
     t.wrapS = t.wrapT = THREE.RepeatWrapping;
     t.colorSpace = THREE.SRGBColorSpace;
     t.anisotropy = 4;
@@ -1734,7 +1762,7 @@ async function boot() {
     .catch(() => ({}))
     .then((j) => (reach = j));
   let dish = 0;
-  const jobsP = Promise.all([mudP, reachP]).then(([mud]) => (mudTexture = mud)).then((mud) => Promise.all(shift.rounds.map((r) => loadJob(r, r.kind === 'car' ? new THREE.Vector3() : DISH_SLOTS[dish++]!, mud))));
+  const jobsP = Promise.all([mudP, reachP]).then(([mud]) => (mudTexture = mud)).then((mud) => Promise.all(shift.rounds.map((r) => tick(loadJob(r, r.kind === 'car' ? new THREE.Vector3() : DISH_SLOTS[dish++]!, mud)))));
   const [gun, kit] = await Promise.all([gunP, envP, jobsP]);
   // Scenery and reflections aren't needed to play: they stream in once the game is up.
   scene.environment = skyEnvironment(renderer, SUN);
@@ -1774,16 +1802,19 @@ async function boot() {
     return;
   }
 
-  // Intro: sweep past every job so the player sees the whole shift ahead.
+  // Intro: sweep past every job so the player sees the whole shift ahead. Start is
+  // there from the first frame; pressing it cuts the tour short at the next stop.
   ui.intro(shift.day, shift.rounds.map((r) => ({ title: r.title, coins: r.coins })));
+  let go = false;
+  const ready = ui.introReady().then(() => (go = true));
   await fly(WIDE.pos, WIDE.target, 900);
-  for (let i = 0; i < jobs.length; i++) {
+  for (let i = 0; i < jobs.length && !go; i++) {
     ui.introFocus(i);
     const v = overview(jobs[i]!);
     await fly(v.pos, v.target, 1300);
-    await new Promise((r) => setTimeout(r, 450));
+    if (!go) await new Promise((r) => setTimeout(r, 450));
   }
-  await ui.introReady();
+  await ready;
   sfx.ui('start_job');
   roundIx = 0;
   await startRound();
