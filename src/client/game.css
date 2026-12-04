@@ -1089,7 +1089,7 @@ body.garden-mode .hud, body.garden-mode .edge-knob, body.garden-mode .edge-drawe
   position: relative; display: flex; flex-direction: column; align-items: center; gap: 2px;
   width: 72px; padding: 6px 4px 5px; border-radius: 16px; font-size: 11px; font-weight: 800; color: var(--mute);
 }
-.seed-chip svg { width: 34px; height: 34px; }
+.seed-chip .ic { width: 36px; height: 36px; }
 .seed-chip b {
   position: absolute; top: 2px; right: 12px; min-width: 20px; height: 20px; padding: 0 5px; border-radius: 10px;
   display: grid; place-items: center; background: var(--hivis); color: var(--ink); font-size: 12px; font-weight: 900;
@@ -1102,7 +1102,7 @@ body.garden-mode .hud, body.garden-mode .edge-knob, body.garden-mode .edge-drawe
   position: fixed; left: 0; top: 0; z-index: 50; width: 52px; height: 52px; margin: -26px 0 0 -26px;
   pointer-events: none; filter: drop-shadow(0 8px 10px rgba(0, 0, 0, 0.4)); transition: scale 0.2s var(--spring), opacity 0.12s;
 }
-.seed-ghost svg { width: 100%; height: 100%; }
+.seed-ghost .ic { width: 100%; height: 100%; }
 .seed-ghost.is-over { opacity: 0; scale: 0.4; } /* over the bed the 3D seed takes over */
 .seed-chip.is-out b { background: rgba(255, 255, 255, 0.2); color: var(--foam); }
 
@@ -1482,3 +1482,12 @@ body.garden-mode .toast { top: calc(max(14px, env(safe-area-inset-top)) + 52px);
 @keyframes side-out {
   to { opacity: 0; translate: -40px 0; }
 }
+
+/* Icons cut from the icon sheets (public/icons, tools/cut_icons.py). */
+.ic { display: block; flex-shrink: 0; object-fit: contain; pointer-events: none; -webkit-user-drag: none; }
+.brand .ic { width: 18px; height: 18px; }
+.stages .ic { width: 22px; height: 22px; }
+.tile .ic { width: 36px; height: 36px; }
+.btn .ic { width: 26px; height: 26px; margin-right: 8px; }
+.up-name { display: flex; align-items: center; gap: 10px; }
+.up-name .ic { width: 30px; height: 30px; }

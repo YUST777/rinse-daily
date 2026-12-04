@@ -312,7 +312,7 @@ export const ui = {
       $('shop').innerHTML = rows
         .map(
           (s) => `<button class="upgrade" data-kind="${s.kind}" ${s.afford ? '' : 'disabled'}>
-  <span class="up-name">${s.label}</span>
+  <span class="up-name"><img class="ic" src="/icons/${s.kind}.webp" width="30" height="30" alt="" />${s.label}</span>
   <span class="up-pips">${Array.from({ length: s.max }, (_, i) => `<i class="${i < s.level ? 'on' : ''}"></i>`).join('')}</span>
   <span class="up-cost">${s.level >= s.max ? 'Maxed' : `<i class="coin"></i>${s.cost}`}</span>
 </button>`
