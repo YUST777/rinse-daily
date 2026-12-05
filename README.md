@@ -1,26 +1,98 @@
-## Devvit Three.js Starter
+<p align="center">
+  <img src="docs/banner.webp" alt="Rinse: a muddy car, bear and toaster on the left, blasted spotless on the right" width="100%" />
+</p>
 
-A starter to build web applications on Reddit's developer platform
+<p align="center">
+  <b>A daily pressure-washing game that lives in a Reddit post.</b><br />
+  Everyone gets the same filthy jobs each day. Blast them clean, beat the clock, post your time card.
+</p>
 
-- [Devvit](https://developers.reddit.com/): A way to build and deploy immersive games on Reddit
-- [Vite](https://vite.dev/): For compiling the webView
-- [Three.js](https://threejs.org/): For 3D animations and physics
-- [Express](https://expressjs.com/): For backend logic
-- [TypeScript](https://www.typescriptlang.org/): For type safety
+<p align="center">
+  <a href="https://www.reddit.com/r/rinse_test_dev/">Play on r/rinse_test_dev</a> ·
+  <a href="https://developers.reddit.com/apps/rinse-test">App page</a> ·
+  <a href="CREDITS.md">Credits</a>
+</p>
 
-## Getting Started
+---
 
-> Make sure you have Node 22 downloaded on your machine before running!
+## How a shift works
 
-1. Run `npm create devvit@latest --template=threejs`
-2. Go through the installation wizard. You will need to create a Reddit account and connect it to Reddit developers
-3. Copy the command on the success page into your terminal
+Every day at 00:00 UTC the app posts a new shift, **Rinse #N**: three jobs, the same for everyone.
 
-## Commands
+1. **A dish:** a plate, a bowl or a mug.
+2. **An object:** one of 16, from a teddy bear to an anvil.
+3. **A car:** one of five, a different one each day, and the finale.
 
-- `npm run dev`: Starts a development server where you can develop your application live on Reddit.
-- `npm run build`: Builds your client and server projects
-- `npm run deploy`: Uploads a new version of your app
-- `npm run launch`: Publishes your app for review
-- `npm run login`: Logs your CLI into Reddit
-- `npm run type-check`: Type checks, lints, and prettifies your app
+Each job goes **Soap → Blast → Rinse**. Foam it, tap a part (hood, roof, wheels…) and blast it until it chimes, then rinse the suds off. The timer runs for the whole shift.
+
+When you clock out, the game replays your wash in fast-forward and makes your **time card**.
+
+<p align="center">
+  <img src="docs/time-card.jpg" alt="A time card: the car half washed on the left of a diagonal wipe and spotless on the right, with the shift time 3:42, rank #1 of 12, the title Speed Demon and a 4-day streak" width="720" />
+</p>
+
+The card is built from your own wash. The left of the wipe is your car at the moment it was half clean, and the right is the finish. Under it sit your time, your rank and a **style title** picked from how you washed:
+
+| Title | Earned by |
+|---|---|
+| Speed Demon | a top 10% time (5 or more washers that day) |
+| Foam Lord | 30% or more of your spraying was soap |
+| Sharpshooter | the jet ran for less than half the shift |
+| Firehose | everyone else: lots of jet |
+
+Tap **Post it in the comments** and the card goes up as your comment on the post, for a coin bonus.
+
+## Why come back tomorrow
+
+- **Leaderboard:** the app keeps a pinned comment with the day's ten fastest washers.
+- **Streaks:** every day in a row adds to the shift's pay, up to a week.
+- **Upgrades:** spend coins on **Pressure** and a **Wide nozzle**, five levels each.
+- **Overtime:** after the daily shift, keep washing random jobs. They're paid up to a daily cap and get their own time card.
+- **Garden:** every shift brings a seed. Plant it next to the bay, water it once a day, and after three days it's ready. Flowers stay on show around the bay, and tomatoes sell for coins.
+
+## Built with
+
+- [Devvit Web](https://developers.reddit.com/): the game runs inside the post. Redis holds times, coins, gardens and wash styles.
+- [three.js](https://threejs.org/) with [three-mesh-bvh](https://github.com/gkjohnson/three-mesh-bvh) and N8AO ambient occlusion, bundled by [Vite](https://vite.dev/).
+- [Hono](https://hono.dev/) for the server routes, in TypeScript end to end.
+
+The dirt is real texture data on the GPU. Each job has a dirt mask, a foam layer and a wetness layer that the jet paints into, so a part is clean when its texels are, not when a timer says so. Every stroke is recorded, which is what makes the replay and the time card possible.
+
+## Project layout
+
+```
+src/
+  client/   game.html (the game), splash.html (the feed card), three.js scene, wash shaders, time card
+  server/   Hono routes: shift results, leaderboard, time card upload, overtime, garden, daily post
+  shared/   rules both sides use: the daily schedule, prices, garden, style titles
+tools/      asset and sound pipelines (Blender, Python, ElevenLabs)
+public/     models, textures, icons, sounds, splash thumbnails
+```
+
+## Running it
+
+You need Node 24 or newer and a Reddit account connected to [Reddit for Developers](https://developers.reddit.com/).
+
+```sh
+npm install
+npm run login     # once: connect the Devvit CLI to your Reddit account
+npm run dev       # live playtest in the dev subreddit from devvit.json
+```
+
+| Command | What it does |
+|---|---|
+| `npm run dev` | Playtest on Reddit while you edit |
+| `npm run build` | Build the client and server |
+| `npm run test:types` | Type-check |
+| `npm run lint` | Lint |
+| `npm run test:unit` | Unit tests |
+| `npm run deploy` | Type-check, lint and upload a new version |
+| `npm run launch` | Deploy, then publish for review |
+
+Moderators get two menu items: **Post today's Rinse job** (on the subreddit) and **Reset this Rinse day** (on a post).
+
+The app settings can point time card storage at a Supabase Storage bucket. Without them, cards are stored with Reddit's own media upload.
+
+## Credits
+
+3D assets come from Kenney and other packs, and sound effects were generated with ElevenLabs. See [CREDITS.md](CREDITS.md) for each source and its license.
