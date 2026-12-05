@@ -791,8 +791,18 @@ export class Washable {
       metalness: m.metalness,
       clearcoat: name.includes('paint') || name.includes('ceramic') ? 0.9 : 0.2,
       clearcoatRoughness: 0.06,
+      emissive: m.emissive, // candle flames, window glow
+      emissiveIntensity: m.emissiveIntensity,
     });
     out.name = m.name;
+    if (name.includes('dome')) {
+      // Snow-globe / lantern glass: see-through, so the scene inside shows.
+      out.transparent = true;
+      out.opacity = 0.22;
+      out.depthWrite = false;
+      out.roughness = 0.02;
+      out.clearcoat = 1;
+    }
     if (name.includes('fur') || name.includes('cream')) {
       // Plush: fully matte with a velvet sheen at grazing angles, never a plastic gloss.
       out.roughness = 1;
