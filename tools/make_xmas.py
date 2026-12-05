@@ -632,12 +632,12 @@ def lantern():
     finish("obj_lantern", ["Lantern"])
 
 
-SLEIGH_PARTS = ["Body", "Seat", "Runners", "Trim", "Sack"]
+SLEIGH_PARTS = ["Body", "Seat", "Runners", "Trim", "Presents"]
 
 
 def sleigh():
     B, S, R, T, K = range(5)
-    red, grn, gold, brn = mt("SleighRed", 0xB81E25, 0.3), mt("Velvet", 0x1F6B3A, 0.85), mt("Gold", GOLD, 0.25, 1.0), mt("SackFur", 0x8A5A32, 0.95)
+    red, grn, gold = mt("SleighRed", 0xB81E25, 0.3), mt("Velvet", 0x1F6B3A, 0.85), mt("Gold", GOLD, 0.25, 1.0)
     gifts = [(mt("GiftA", 0x2F6FD6, 0.5), mt("Ribbon", GOLD, 0.3, 0.7)), (mt("GiftB", 0xC8262E, 0.5), mt("Ribbon", GOLD, 0.3, 0.7)), (mt("GiftC", 0x2E8B47, 0.5), mt("RibbonR", 0xD42A2A, 0.4))]
     prof = [(-1.62, 0.42), (1.0, 0.42), (1.42, 0.55), (1.72, 0.82), (1.8, 1.1), (1.72, 1.32), (1.56, 1.38), (1.44, 1.28), (1.5, 1.14), (1.38, 1.0),
             (1.0, 0.95), (-0.5, 0.95), (-1.05, 1.02), (-1.3, 1.3), (-1.42, 1.62), (-1.6, 1.68), (-1.72, 1.5), (-1.7, 0.9)]
@@ -666,15 +666,13 @@ def sleigh():
             sphere(0.025, (-1.175, y, z), gold, part=S, seg=8, rings=4)
     for s in (-1, 1):
         sphere(0.12, (-0.9, 0.62 * s, 1.18), grn, (2.4, 0.9, 0.9), S)  # armrest rolls
-    # Sack of presents at the front.
-    blob([((0.6, 0, 1.25), 0.55), ((0.62, 0.05, 1.55), 0.42), ((0.6, 0, 1.78), 0.2)], brn, res=0.09, part=K)
-    torus(0.13, 0.045, (0.6, 0, 1.78), gold, part=K)
-    for i, (x, y, z, sz, rot) in enumerate(((0.5, 0.15, 1.98, 0.17, 0.3), (0.72, -0.14, 1.93, 0.14, -0.5), (0.4, -0.12, 1.9, 0.12, 0.9))):
+    # Presents stacked on the deck in front of the seat.
+    for i, (x, y, z, sz, rot) in enumerate(((0.45, 0.25, 1.17, 0.22, 0.3), (0.75, -0.2, 1.13, 0.18, -0.5), (0.5, -0.05, 1.52, 0.15, 0.9))):
         box_m, rib = gifts[i]
         for o in (bx(x - sz, x + sz, y - sz, y + sz, z - sz, z + sz, box_m, K, bevel=0.015),
                   bx(x - sz * 0.2, x + sz * 0.2, y - sz - 0.005, y + sz + 0.005, z - sz - 0.005, z + sz + 0.005, rib, K, bevel=0.0),
                   bx(x - sz - 0.005, x + sz + 0.005, y - sz * 0.2, y + sz * 0.2, z - sz - 0.005, z + sz + 0.005, rib, K, bevel=0.0)):
-            o.data.transform(Matrix.Translation((x, y, z)) @ Matrix.Rotation(rot, 4, "Z") @ Matrix.Rotation(0.15, 4, "Y") @ Matrix.Translation((-x, -y, -z)))
+            o.data.transform(Matrix.Translation((x, y, z)) @ Matrix.Rotation(rot, 4, "Z") @ Matrix.Translation((-x, -y, -z)))
     finish("car_sleigh", SLEIGH_PARTS, size=SLEIGH_LEN, smooth=35, dec=0.45)
 
 
