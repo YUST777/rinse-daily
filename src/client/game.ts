@@ -1108,7 +1108,7 @@ async function finishShift() {
   const clock = (x: number) => `${Math.floor(x / 60)}:${String(Math.floor(x % 60)).padStart(2, '0')}`;
   const badge: Badge = result.rank
     ? { icon: 'trophy', big: `#${result.rank}`, mid: `of ${result.finishers}`, sub: result.rank === 1 ? (init.today ? 'fastest washer today' : 'fastest that day') : init.today ? 'on today’s board' : 'on that day’s board' }
-    : { icon: 'jobs', big: `${shift.rounds.length}`, mid: 'jobs', sub: 'all spotless' };
+    : { icon: 'coin', big: `+${result.earned}`, mid: 'coins', sub: 'earned this shift' }; // no rank (offline or logged out)
   const title = pickTitle(style, result.seconds, result.rank, result.finishers);
   cardImg = made.draw({ day: shift.day, time: clock(result.seconds), badge, title, streak: result.streak }).catch(() => null);
   void cardImg.then(saveCard);
