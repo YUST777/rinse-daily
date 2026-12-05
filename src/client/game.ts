@@ -2171,6 +2171,7 @@ async function boot() {
   props.spawn(new THREE.Vector3(0, 0, 0), 3.4);
   props.onBump = (speed) => sfx.play('button', Math.min(1, speed / 4) * 0.6);
   // Compile every shader now, in parallel and off the main thread, so the first frames don't freeze.
+  aim.visible = true; // compile skips hidden objects: the gun's shaders would build on its first frame (a stall)
   await renderer.compileAsync(scene, camera).catch(() => undefined);
   ui.loading(null);
   requestAnimationFrame(frame);
