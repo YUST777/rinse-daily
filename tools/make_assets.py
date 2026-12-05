@@ -1614,17 +1614,22 @@ def build_gun():
 
     # Upgrades (game.ts shows Up_<kind>_<n> once that upgrade reaches level n).
     # Pressure 1: gauge on top. 3: braided steel sleeve on the lance. 5: a booster tank under it.
-    cyl("Up_pressure_1_case", 0.022, 0.016, Vector((0, -0.03, 0.08)), "z", metal, verts=24, bevel=0.004)
-    cyl("Up_pressure_1_face", 0.018, 0.004, Vector((0, -0.03, 0.089)), "z", dial, verts=24)
-    o = box("Up_pressure_1_needle", -0.002, 0.002, -0.014, 0.0, 0.0905, 0.0925, needle, bevel=0.0)
+    # Gauge sits in a boss moulded into the housing (sunk below the top line, so it never floats).
+    cyl("Up_pressure_1_boss", 0.03, 0.03, Vector((0, -0.03, 0.06)), "z", shell, verts=28, bevel=0.006)
+    cyl("Up_pressure_1_case", 0.023, 0.016, Vector((0, -0.03, 0.078)), "z", metal, verts=24, bevel=0.004)
+    cyl("Up_pressure_1_face", 0.019, 0.004, Vector((0, -0.03, 0.0855)), "z", dial, verts=24)
+    o = box("Up_pressure_1_needle", -0.002, 0.002, -0.014, 0.0, 0.0875, 0.0895, needle, bevel=0.0)
     o.rotation_euler = (0, 0, 0.7)
     o.location = (0, -0.03, 0)
     o["nosub"] = 1
     for i in range(6):
         cyl(f"Up_pressure_3_band{i}", 0.0155, 0.012, Vector((0, -0.33 - i * 0.045, Z)), "y", metal, verts=16, bevel=0.003)
-    cyl("Up_pressure_5_tank", 0.019, 0.13, Vector((0, -0.43, Z - 0.034)), "y", metal, verts=20, bevel=0.008)
-    cyl("Up_pressure_5_capA", 0.021, 0.012, Vector((0, -0.365, Z - 0.034)), "y", brass, verts=20, bevel=0.003)
-    cyl("Up_pressure_5_capB", 0.021, 0.012, Vector((0, -0.495, Z - 0.034)), "y", brass, verts=20, bevel=0.003)
+    cyl("Up_pressure_5_tank", 0.019, 0.13, Vector((0, -0.43, Z - 0.03)), "y", metal, verts=20, bevel=0.008)
+    cyl("Up_pressure_5_capA", 0.021, 0.012, Vector((0, -0.365, Z - 0.03)), "y", brass, verts=20, bevel=0.003)
+    cyl("Up_pressure_5_capB", 0.021, 0.012, Vector((0, -0.495, Z - 0.03)), "y", brass, verts=20, bevel=0.003)
+    for i, y in enumerate((-0.39, -0.47)):  # clamps holding the tank to the lance
+        cyl(f"Up_pressure_5_clamp{i}", 0.016, 0.014, Vector((0, y, Z)), "y", metal, verts=20, bevel=0.003)
+        box(f"Up_pressure_5_strap{i}", -0.005, 0.005, y - 0.007, y + 0.007, Z - 0.03, Z, metal, bevel=0.002)
     # Nozzle 1: brass quick-connect. 3: flared fan tip. 5: big turbo head.
     cyl("Up_nozzle_1_qc", 0.026, 0.018, Vector((0, -0.622, Z)), "y", brass, verts=24, bevel=0.004)
     cyl("Up_nozzle_3_fan", 0.019, 0.03, Vector((0, -0.72, Z)), "y", tip, verts=24, bevel=0.003, r2=0.03)
