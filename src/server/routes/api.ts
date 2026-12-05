@@ -4,6 +4,7 @@ import type { FinishRequest, FinishResponse, RecapResponse, ShareResponse, Top, 
 import { applyGarden, readGarden, seedDrop, type SeedKind } from '../../shared/garden';
 import { OVERTIME_CAP, OVERTIME_MODELS, SHARE_BONUS, UPGRADES, dayKey, overtimePay, shiftFor } from '../../shared/daily';
 import { postDate } from '../core/post';
+import { pickTitle, styleOf } from '../../shared/titles';
 
 type ErrorResponse = { status: 'error'; message: string };
 
@@ -23,7 +24,10 @@ async function giveSeed(user: string): Promise<SeedKind> {
 }
 
 const sharedKey = (date: string, user: string) => `day:${date}:shared:${user}`;
-const recapKey = (date: string, user: string) => `day:${date}:recap:${user}`; // Reddit media URL of the recap GIF
+const recapKey = (date: string, user: string) => `day:${date}:recap:${user}`; // public URL of the time card photo
+const styleKey = (date: string, user: string) => `day:${date}:style:${user}`; // JSON Style: seconds on each tool (shared/titles.ts)
+// A recap saved before the photo card (a .gif) can't go in an image comment: treat it as missing.
+const photoUrl = (u: string | undefined) => (u && !/\.gif(\?|$)/i.test(u) ? u : undefined);
 const boardKey = (postId: string) => `post:${postId}:board`; // id of the app's pinned leaderboard comment
 const clock = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 
@@ -54,7 +58,7 @@ async function updateBoard(postId: string, date: string) {
 export async function resetDay(postId: string) {
   const date = await postDate(postId);
   const users = (await redis.zRange(timesKey(date), 0, -1, { by: 'rank' })).map((r) => r.member);
-  await Promise.all(users.flatMap((u) => [redis.del(resultKey(date, u)), redis.del(sharedKey(date, u)), redis.del(recapKey(date, u))]));
+  await Promise.all(users.flatMap((u) => [redis.del(resultKey(date, u)), redis.del(sharedKey(date, u)), redis.del(recapKey(date, u)), redis.del(styleKey(date, u))]));
   await redis.del(timesKey(date));
   await updateBoard(postId, date);
   return { date, users: users.length };
@@ -81,7 +85,7 @@ api.get('/init', async (c) => {
     username ? redis.get(gardenKey(username)) : Promise.resolve(undefined),
     topTen(date),
     username ? redis.get(sharedKey(date, username)) : Promise.resolve(undefined),
-    username ? redis.get(recapKey(date, username)) : Promise.resolve(undefined),
+    username ? redis.get(recapKey(date, username)).then(photoUrl) : Promise.resolve(undefined),
     redis.get(`day:${today}:post`),
   ]);
   // Posts made before the link was saved: today's post records itself the first time it's opened.
@@ -141,6 +145,8 @@ api.post('/finish', async (c) => {
     coins += earned;
     await redis.zAdd(key, { member: username, score: seconds });
     await redis.set(resultKey(day, username), JSON.stringify({ seconds, earned }));
+    const style = styleOf(body.style, seconds); // untrusted and cosmetic: only the title reads it
+    if (style) await redis.set(styleKey(day, username), JSON.stringify(style), { expiration: new Date(Date.now() + 8 * 86400_000) });
     await redis.hSet(userKey(username), { coins: String(coins) });
   }
   const saved = JSON.parse(existing ?? JSON.stringify({ seconds, earned })) as { seconds: number; earned: number };
@@ -155,11 +161,9 @@ api.post('/finish', async (c) => {
   });
 });
 
-const GIF_MAX = 8 * 1024 * 1024; // data-URL characters; media.upload takes up to 20 MB
-const gifOf = (v: unknown) => (typeof v === 'string' && v.startsWith('data:image/gif;base64,') && v.length < GIF_MAX ? v : null);
-
-// ---- Recap GIF transfer. One request with the whole GIF (~2 MB as text) never reaches the
-// server, so the game sends it in pieces; the server joins them, keeps the file in a public
+const IMAGE_MAX = 4 * 1024 * 1024; // data-URL characters; a card is ~200 KB, media.upload takes up to 20 MB
+// ---- Time card transfer. Big requests may never reach the server, so the game sends the
+// photo in pieces; the server joins them, keeps the file in a public
 // Supabase Storage bucket, and Reddit imports it from there for the comment. With no bucket
 // configured (settings below) it falls back to Reddit's own upload.
 const PART = 512 * 1024; // base64 characters per piece
@@ -175,23 +179,23 @@ api.post('/recap-part', async (c) => {
   await redis.set(partKey(username, id, i), data, { expiration: new Date(Date.now() + 3600_000) });
   return c.json({ type: 'part', ok: true });
 });
-// The joined GIF as a data URL, or null if a piece is missing or it isn't a GIF.
+// The joined photo as a data URL, or null if a piece is missing or it isn't a JPEG.
 async function takeUpload(user: string, id: unknown, n: unknown): Promise<string | null> {
   if (typeof id !== 'string' || typeof n !== 'number' || !Number.isInteger(n) || n < 1 || n > MAX_PARTS) return null;
   const keys = Array.from({ length: n }, (_, i) => partKey(user, id, i));
   const parts = await redis.mGet(keys);
   if (parts.some((p) => p === null || p === undefined)) return null;
   await Promise.all(keys.map((k) => redis.del(k)));
-  const url = gifOf(`data:image/gif;base64,${parts.join('')}`);
-  return url && url.startsWith('data:image/gif;base64,R0lGOD') ? url : null; // "GIF8" magic
+  const b64 = parts.join('');
+  return b64.startsWith('/9j/') && b64.length < IMAGE_MAX ? `data:image/jpeg;base64,${b64}` : null; // JPEG magic FF D8 FF
 }
-// Keeps the GIF and returns its public URL: Supabase Storage when configured, else Reddit media.
-// The key is the project's anon key; a storage policy lets it only add new .gif files to the
+// Keeps the photo and returns its public URL: Supabase Storage when configured, else Reddit media.
+// The key is the project's anon key; a storage policy lets it only add new files to the
 // bucket (no overwrite, read or delete), so each upload gets its own name.
-async function storeGif(dataUrl: string, name: string): Promise<string> {
-  const path = name.replace(/\.gif$/, `-${Date.now().toString(36)}.gif`);
+async function storeImage(dataUrl: string, name: string): Promise<string> {
+  const path = name.replace(/\.jpg$/, `-${Date.now().toString(36)}.jpg`);
   const [base, key, bucket] = await Promise.all([settings.get<string>('supabaseUrl'), settings.get<string>('supabaseKey'), settings.get<string>('supabaseBucket')]);
-  const reddit = async () => (await media.upload({ url: dataUrl, type: 'gif' })).mediaUrl;
+  const reddit = async () => (await media.upload({ url: dataUrl, type: 'image' })).mediaUrl;
   if (!base || !key) return reddit();
   const root = base.replace(/\/+$/, '');
   const b = bucket || 'recaps';
@@ -200,7 +204,7 @@ async function storeGif(dataUrl: string, name: string): Promise<string> {
   try {
     const res = await fetch(`${root}/storage/v1/object/${b}/${path}`, {
       method: 'POST',
-      headers: { authorization: `Bearer ${key}`, apikey: key, 'content-type': 'image/gif', 'cache-control': 'max-age=31536000' },
+      headers: { authorization: `Bearer ${key}`, apikey: key, 'content-type': 'image/jpeg', 'cache-control': 'max-age=31536000' },
       body: Buffer.from(dataUrl.slice(dataUrl.indexOf(',') + 1), 'base64'),
     });
     if (!res.ok) throw new Error(`supabase upload ${res.status}: ${await res.text()}`);
@@ -210,16 +214,16 @@ async function storeGif(dataUrl: string, name: string): Promise<string> {
     return reddit();
   }
 }
-// Reddit-hosted copy for a GIF in a comment (comments only embed Reddit media).
-const redditGif = (url: string) =>
+// Reddit-hosted copy for the photo in a comment (comments only embed Reddit media).
+const redditImage = (url: string) =>
   /^https:\/\/([a-z0-9-]+\.)*redd\.it\//.test(url)
     ? Promise.resolve(url)
     : media
-        .upload({ url, type: 'gif' })
+        .upload({ url, type: 'image' })
         .then((u) => u.mediaUrl)
         .catch((e: unknown) => (console.error('reddit import of recap', e), null));
 
-// Recap GIF, saved as soon as the game has made it (no comment is made here), so Post still
+// Time card photo, saved as soon as the game has made it (no comment is made here), so Post still
 // has it after the player closes and comes back.
 api.post('/recap', async (c) => {
   const { postId } = context;
@@ -227,13 +231,13 @@ api.post('/recap', async (c) => {
   if (!username || !postId) return c.json<ErrorResponse>({ status: 'error', message: 'log in to save your recap' }, 401);
   const date = await postDate(postId);
   if (!(await redis.get(resultKey(date, username)))) return c.json<ErrorResponse>({ status: 'error', message: 'finish the shift first' }, 400);
-  const have = await redis.get(recapKey(date, username));
+  const have = photoUrl(await redis.get(recapKey(date, username)));
   if (have) return c.json<RecapResponse>({ type: 'recap', url: have }); // first one counts, like the time
   const body = await c.req.json<{ upload?: unknown; parts?: unknown }>().catch(() => ({}) as Record<string, unknown>);
-  const gif = await takeUpload(username, body.upload, body.parts);
-  if (!gif) return c.json<ErrorResponse>({ status: 'error', message: 'not a recap gif' }, 400);
+  const photo = await takeUpload(username, body.upload, body.parts);
+  if (!photo) return c.json<ErrorResponse>({ status: 'error', message: 'not a time card photo' }, 400);
   try {
-    const url = await storeGif(gif, `${date}/${username}.gif`);
+    const url = await storeImage(photo, `${date}/${username}.jpg`);
     await redis.set(recapKey(date, username), url, { expiration: new Date(Date.now() + 7 * 86400_000) });
     return c.json<RecapResponse>({ type: 'recap', url });
   } catch (e) {
@@ -243,8 +247,8 @@ api.post('/recap', async (c) => {
 });
 
 // Time card: the player's result as their own comment, only when they press Post, once a day.
-// With the recap GIF the game made (filthy to spotless) above one plain line; text only if
-// there is no GIF or the upload fails.
+// With the card photo the game made above one plain line; text only if there is no photo or
+// the upload fails.
 api.post('/share', async (c) => {
   const { postId } = context;
   const username = await reddit.getCurrentUsername();
@@ -262,18 +266,21 @@ api.post('/share', async (c) => {
     const secs = Number(body.seconds);
     if (shifts < 1 || !(secs > 0 && secs < 3600)) return c.json<ErrorResponse>({ status: 'error', message: 'finish an overtime shift first' }, 400);
     lockKey = `${sharedKey(today, username)}:ot${shifts}`;
-    path = `${today}/${username}-ot${shifts}.gif`;
+    path = `${today}/${username}-ot${shifts}.jpg`;
     line = [`Rinse #${shiftFor(today).day} overtime`, clock(secs), '3 jobs spotless'].join(' · ');
   } else {
     const date = await postDate(postId);
     const saved = await redis.get(resultKey(date, username));
     if (!saved) return c.json<ErrorResponse>({ status: 'error', message: 'finish the shift first' }, 400);
     lockKey = sharedKey(date, username);
-    path = `${date}/${username}.gif`;
-    stored = await redis.get(recapKey(date, username));
+    path = `${date}/${username}.jpg`;
+    stored = photoUrl(await redis.get(recapKey(date, username)));
     const { seconds } = JSON.parse(saved) as { seconds: number };
-    const [rank, n, me] = await Promise.all([redis.zRank(timesKey(date), username), redis.zCard(timesKey(date)), profile(username, dayKey())]);
-    line = [`Rinse #${shiftFor(date).day}`, clock(seconds), `#${(rank ?? 0) + 1} of ${n}${date === dayKey() ? ' today' : ''}`, me.streak > 1 ? `${me.streak}-day streak` : ''].filter(Boolean).join(' · ');
+    const [rank, n, me, rawStyle] = await Promise.all([redis.zRank(timesKey(date), username), redis.zCard(timesKey(date)), profile(username, dayKey()), redis.get(styleKey(date, username))]);
+    // The same title the card shows, picked here from what /finish kept (shared/titles.ts).
+    const style = rawStyle ? styleOf(JSON.parse(rawStyle), seconds) : null;
+    const title = style ? pickTitle(style, seconds, (rank ?? 0) + 1, n).name : '';
+    line = [`Rinse #${shiftFor(date).day}`, clock(seconds), `#${(rank ?? 0) + 1} of ${n}${date === dayKey() ? ' today' : ''}`, title, me.streak > 1 ? `${me.streak}-day streak` : ''].filter(Boolean).join(' · ');
   }
   // One card per shift, even with two taps racing: the lock is taken before posting.
   const lock = await redis.set(lockKey, '1', { nx: true, expiration: new Date(Date.now() + 3 * 86400_000) });
@@ -282,15 +289,15 @@ api.post('/share', async (c) => {
   // As the player when Reddit lets the app (needs the user-actions grant); otherwise the app
   // posts it, naming the player, so Post never just fails.
   const comment = (t: string, mediaUrl: string | null) =>
-    mediaUrl ? { id, richtext: { document: [{ e: 'par' as const, c: [{ e: 'gif' as const, mediaUrl }] }, { e: 'par' as const, c: [{ e: 'text' as const, t }] }] } } : { id, text: t };
+    mediaUrl ? { id, richtext: { document: [{ e: 'par' as const, c: [{ e: 'img' as const, mediaUrl }] }, { e: 'par' as const, c: [{ e: 'text' as const, t }] }] } } : { id, text: t };
   try {
     let url: string | null = stored ?? null;
     if (!url) {
-      const gif = await takeUpload(username, body.upload, body.parts);
-      if (gif) url = await storeGif(gif, path).catch((e: unknown) => (console.error('recap store', e), null));
+      const photo = await takeUpload(username, body.upload, body.parts);
+      if (photo) url = await storeImage(photo, path).catch((e: unknown) => (console.error('card store', e), null));
     }
-    const mediaUrl = url ? await redditGif(url) : null;
-    if (url && !mediaUrl) line += ` · recap: ${url}`; // Reddit wouldn't import it: link the GIF instead
+    const mediaUrl = url ? await redditImage(url) : null;
+    if (url && !mediaUrl) line += ` · card: ${url}`; // Reddit wouldn't import it: link the photo instead
     try {
       await reddit.submitComment({ ...comment(line, mediaUrl), runAs: 'USER' });
     } catch (e) {

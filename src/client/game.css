@@ -1126,7 +1126,7 @@ body.garden-mode .hud, body.garden-mode .edge-knob, body.garden-mode .edge-drawe
 #share { margin-top: 10px; }
 
 
-/* Time card preview: the recap GIF and one line, as the comment will show. */
+/* Time card preview: the card photo and one line, as the comment will show. */
 .timecard {
   margin: 12px 0 0;
   border-radius: var(--r);
@@ -1135,10 +1135,10 @@ body.garden-mode .hud, body.garden-mode .edge-knob, body.garden-mode .edge-drawe
   border: 1px solid var(--line);
   text-align: left;
 }
-.timecard-gif {
+.timecard-img {
   display: block;
   width: 100%;
-  aspect-ratio: 16 / 9;
+  aspect-ratio: 1200 / 758; /* card.ts CARD_W / CARD_H */
   object-fit: cover;
 }
 .timecard figcaption {

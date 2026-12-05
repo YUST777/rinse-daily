@@ -1,5 +1,6 @@
 import type { UpgradeKind } from './daily';
 import type { Garden, GardenAction, SeedKind } from './garden';
+import type { Style } from './titles';
 
 export type Levels = Record<UpgradeKind, number>;
 
@@ -25,12 +26,12 @@ export type InitResponse = {
   result: Result | null; // set once this user has finished this post's shift
   top: Top[]; // this post's fastest ten
   shared: boolean; // already posted a time card today
-  recap: string | null; // Reddit-hosted URL of today's recap GIF, once uploaded
+  recap: string | null; // public URL of today's time card photo, once uploaded
   todayPost: string | null; // on an older post: permalink of today's post (rank, time card)
   garden: Garden;
 };
 
-export type FinishRequest = { date: string; seconds: number };
+export type FinishRequest = { date: string; seconds: number; style?: Style };
 export type FinishResponse = { type: 'finish'; result: Result; coins: number; seed: SeedKind | null; top: Top[] };
 
 // Time card: the player's result posted as their own comment on the post (once a day).

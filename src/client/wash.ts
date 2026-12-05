@@ -502,6 +502,16 @@ export class Washable {
   get strokes() {
     return this.log.length;
   }
+  // Seconds on each tool, for the time card's style title (shared/titles.ts).
+  style() {
+    const s = { jet: 0, soap: 0, rinse: 0 };
+    for (const x of this.log) {
+      if (x.k === 'blast') s.jet += x.dt;
+      else if (x.k === 'soap') s.soap += x.dt;
+      else if (x.k === 'rinse') s.rinse += x.dt;
+    }
+    return s;
+  }
   replayStart() {
     this.replaying = true;
     this.replayAt = 0;

@@ -18,9 +18,10 @@ import { SHARE_BONUS, UPGRADES, dayKey, overtimeShift, shiftFor, type Round, typ
 import { applyGarden, newGarden, readGarden, RIPE, seedDrop, SEEDS, type Garden, type SeedKind } from '../shared/garden';
 import type { GardenRequest, GardenResponse } from '../shared/api';
 import type { RecapResponse, ShareResponse } from '../shared/api';
+import { pickTitle, type Style } from '../shared/titles';
 import type { FinishRequest, FinishResponse, InitResponse, Levels, OvertimeRequest, OvertimeResponse, Result, UpgradeResponse } from '../shared/api';
 import { Fan } from './fan';
-import { Recap } from './recap';
+import { Card, type Badge } from './card';
 import { ADR_SECONDS, SOAP_COUNT, SOAP_STICK, TAU, Washable, type Tool } from './wash';
 import { Spray } from './spray';
 import { Sfx, type Material } from './sfx';
@@ -629,31 +630,31 @@ const partPay = (j: Job) => Math.max(1, Math.floor((j.round.coins * 0.5) / j.was
 // End-of-shift payoff (peak-end rule): every job of the shift goes from filthy to spotless
 // again in turn, its recorded strokes re-run in fast-forward while the camera circles it.
 // Skippable.
-// Recap GIF (recap.ts): RECAP_FRAMES evenly spaced moments of the end-of-shift timelapse.
-// Skipping the timelapse fast-forwards through the moments left, so the GIF is always whole.
-const RECAP_FRAMES = 40;
-let recap: Recap | null = null; // set by finishShift for the shift's own timelapse only
-let recapGif: Promise<Blob | null> = Promise.resolve(null);
+// Time card photo (card.ts): the car mid-wash and spotless from one camera, shot during the
+// end-of-shift replay. Skipping the replay fast-forwards to both moments, so the card is always made.
+const MID_WASH = 0.5; // how clean the car is in the "before" half of the card (overall progress)
+let card: Card | null = null; // set by finishShift / finishOvertime for the shift's own replay only
+let cardImg: Promise<Blob | null> = Promise.resolve(null);
 const dataUrl = (blob: Blob) =>
   new Promise<string>((ok) => {
     const fr = new FileReader();
-    fr.onload = () => ok(fr.result as string);
+    fr.onload = () => ok(String(fr.result));
     fr.readAsDataURL(blob);
   });
 // Saved on the server as soon as it's made (routes/api.ts /recap), so Post still has it
 // after the player closes the game and comes back.
-// The recap also stays on this device (one day kept), so it's still there after closing
+// The card also stays on this device (one day kept), so it's still there after closing
 // the game even when Reddit's upload fails.
-const recapKey = () => `rinse.recap.${shift.date}`;
-function localRecap() {
+const cardKey = () => `rinse.card.${shift.date}`;
+function localCard() {
   try {
-    return localStorage.getItem(recapKey());
+    return localStorage.getItem(cardKey());
   } catch {
     return null;
   }
 }
-// The GIF goes up in pieces (one ~2 MB request never arrives); the server joins them.
-async function sendGif(url: string): Promise<{ upload: string; parts: number } | null> {
+// The image goes up in pieces (one big request may never arrive); the server joins them.
+async function sendImage(url: string): Promise<{ upload: string; parts: number } | null> {
   const b64 = url.slice(url.indexOf(',') + 1);
   const id = crypto.randomUUID().replace(/-/g, '').slice(0, 20);
   const PART = 512 * 1024; // = routes/api.ts PART
@@ -661,45 +662,49 @@ async function sendGif(url: string): Promise<{ upload: string; parts: number } |
   for (let i = 0; i < parts; i++) if (!(await post('/api/recap-part', { id, i, data: b64.slice(i * PART, (i + 1) * PART) }))) return null;
   return { upload: id, parts };
 }
-async function saveRecap(blob: Blob | null) {
+async function saveCard(blob: Blob | null) {
   if (!blob) return;
   const url = await dataUrl(blob);
   try {
-    for (const k of Object.keys(localStorage)) if (k.startsWith('rinse.recap.')) localStorage.removeItem(k);
-    localStorage.setItem(recapKey(), url);
+    for (const k of Object.keys(localStorage)) if (k.startsWith('rinse.card.') || k.startsWith('rinse.recap.')) localStorage.removeItem(k);
+    localStorage.setItem(cardKey(), url);
   } catch {
     // storage full or blocked: the in-memory copy still works this session
   }
   if (!online || !init.username || init.recap) return;
-  const up = await sendGif(url);
+  const up = await sendImage(url);
   const res = up && (await post<RecapResponse>('/api/recap', up));
   if (res) init.recap = res.url;
 }
-function recapAt(j: Job, u: number) {
-  if (!recap) return;
-  // Swing about 50 degrees round the job as it comes clean (u 0..1), pulled back so all of it fits.
+// The card's camera: the job's usual 3/4 view, pulled back so the whole body fits the wide frame.
+function cardShot(j: Job, which: 0 | 1) {
+  if (!card) return;
   const v = overview(j);
-  // j.dist only knows the footprint; a tall job (a trash can) also needs its height in the 34° recap shot.
   const r = new THREE.Box3().setFromObject(j.wash.mesh).getBoundingSphere(new THREE.Sphere()).radius;
-  const off = v.pos.clone().sub(v.target);
-  off.setLength(Math.max(off.length() * 1.25, j.round.kind === 'car' ? 0 : (r * 1.15) / Math.tan(THREE.MathUtils.degToRad(17)))); // the car already fits, and further back is the canopy
-  let eye = safeCam(off.clone().applyAxisAngle(new THREE.Vector3(0, 1, 0), (u - 0.5) * 0.9).add(v.target), v.target, j);
-  // A post in the swing's way would pull the camera into the job: shoot it straight on instead.
-  if (eye.distanceTo(v.target) < off.length() * 0.7) eye = safeCam(off.add(v.target), v.target, j);
-  recap.grab(eye, v.target);
-  composer.render(); // paint the real view back over the corner the recap used
+  const off = v.pos.clone().sub(v.target).setLength((r * 0.68) / Math.tan(THREE.MathUtils.degToRad(15)));
+  card.grab(which, safeCam(off.add(v.target), v.target, j), v.target);
+  composer.render(); // paint the real view back over the corner the shot used
 }
-
+// Wash-style seconds over the whole shift, for the title (shared/titles.ts).
+function shiftStyle(): Style {
+  const s = { jet: 0, soap: 0, rinse: 0 };
+  for (const j of jobs) {
+    const x = j.wash.style();
+    s.jet += x.jet;
+    s.soap += x.soap;
+    s.rinse += x.rinse;
+  }
+  return s;
+}
 async function replayShift() {
   const skip = ui.replay(true);
   let skipped = false;
   void skip.then(() => (skipped = true));
   controls.autoRotateSpeed = 6;
-  const small = jobs.filter((jb) => jb.round.kind !== 'car').length;
   for (const [ix, j] of jobs.entries()) {
     const car = j.round.kind === 'car';
     const T = car ? 7000 : 3200; // the car is the finale
-    const F = car ? RECAP_FRAMES - 10 * small : 10; // recap frames: 10 per small job, the rest the car's
+    const last = ix === jobs.length - 1;
     if (!skipped) {
       const v = overview(j);
       await fly(v.pos.clone().sub(v.target).multiplyScalar(1.15).add(v.target), v.target, 700);
@@ -707,27 +712,36 @@ async function replayShift() {
     }
     const n = j.wash.strokes;
     const start = performance.now();
+    let midShot = false;
+    let frame = 0;
+    // Half clean yet? (tally reads the dirt mask back from the GPU: only every few frames.)
+    const halfClean = () => {
+      j.wash.tally();
+      return j.wash.overall() >= MID_WASH;
+    };
     j.wash.replayStart();
-    let f = 0;
     await new Promise<void>((done) => {
       const step = () => {
         const now = performance.now();
         const u = Math.min(1, (now - start) / T);
         j.wash.replayTo(Math.round(u * n), now / 1000);
         ui.replayProgress((ix + u) / jobs.length);
-        while (recap && f < F && f / (F - 1) <= u) recapAt(j, f++ / (F - 1));
+        if (last && !midShot && frame++ % 4 === 0 && halfClean()) {
+          cardShot(j, 0);
+          midShot = true;
+        }
         if (u < 1 && !skipped) requestAnimationFrame(step);
         else done();
       };
       step();
     });
-    // Skipped: fast-forward the GIF's moments left, so it always shows the whole shift.
-    for (; recap && f < F; f++) {
-      j.wash.replayTo(Math.round((f / (F - 1)) * n), performance.now() / 1000);
-      recapAt(j, f / (F - 1));
+    // Skipped before the mid-wash moment: fast-forward to it, so the card is always whole.
+    if (last && !midShot) {
+      for (let k = 1; k <= 20 && !halfClean(); k++) j.wash.replayTo(Math.round((k / 20) * n), performance.now() / 1000);
+      cardShot(j, 0);
     }
-    if (!car) recap?.hold(650); // a beat on each clean job before the next
     j.wash.replayEnd(performance.now() / 1000);
+    if (last) cardShot(j, 1);
   }
   controls.autoRotateSpeed = 1.2;
   void ui.replay(false);
@@ -1041,7 +1055,8 @@ async function finishShift() {
   playing = false;
   sfx.shiftDone();
   // Server pays the shift; the running total shown so far was only a preview.
-  const res = !init.result ? await post<FinishResponse>('/api/finish', { date: shift.date, seconds } satisfies FinishRequest) : null;
+  const style = shiftStyle();
+  const res = !init.result ? await post<FinishResponse>('/api/finish', { date: shift.date, seconds, style } satisfies FinishRequest) : null;
   let result: Result;
   if (res) {
     result = res.result;
@@ -1058,15 +1073,17 @@ async function finishShift() {
   }
   ui.coins(wallet.coins, 0);
   resultIsOt = false;
-  recap = new Recap(renderer, scene);
+  card = new Card(renderer, scene);
   await replayShift();
-  const made = recap;
-  recap = null;
+  const made = card;
+  card = null;
   const clock = (x: number) => `${Math.floor(x / 60)}:${String(Math.floor(x % 60)).padStart(2, '0')}`;
-  recapGif = made
-    ? made.encode({ day: shift.day, time: clock(result.seconds), rank: result.rank ? `#${result.rank} of ${result.finishers} today` : `${shift.rounds.length} jobs, spotless` }).catch(() => null)
-    : Promise.resolve(null);
-  void recapGif.then(saveRecap);
+  const badge: Badge = result.rank
+    ? { icon: 'trophy', big: `#${result.rank}`, mid: `of ${result.finishers}`, sub: result.rank === 1 ? (init.today ? 'fastest washer today' : 'fastest that day') : init.today ? 'on today’s board' : 'on that day’s board' }
+    : { icon: 'jobs', big: `${shift.rounds.length}`, mid: 'jobs', sub: 'all spotless' };
+  const title = pickTitle(style, result.seconds, result.rank, result.finishers);
+  cardImg = made.draw({ day: shift.day, time: clock(result.seconds), badge, title, streak: result.streak }).catch(() => null);
+  void cardImg.then(saveCard);
   showResult(result);
 }
 
@@ -1081,18 +1098,19 @@ function showResult(r: Result) {
   const shareBtn = document.getElementById('share') as HTMLButtonElement;
   shareBtn.disabled = false;
   shareBtn.textContent = `Post it in the comments · +${SHARE_BONUS}`;
-  // Same line the server posts (routes/api.ts /share) under the recap GIF.
+  // Same line the server posts (routes/api.ts /share) under the card photo.
   const clock = (x: number) => `${Math.floor(x / 60)}:${String(Math.floor(x % 60)).padStart(2, '0')}`;
   document.getElementById('timecard-text')!.textContent = (
     ot ? [`Rinse #${shift.day} overtime`, clock(r.seconds), '3 jobs spotless'] : [`Rinse #${shift.day}`, clock(r.seconds), r.rank ? `#${r.rank} of ${r.finishers} today` : '', r.streak > 1 ? `${r.streak}-day streak` : '']
   )
     .filter(Boolean)
     .join(' · ');
-  const img = document.getElementById('timecard-gif') as HTMLImageElement;
+  const img = document.getElementById('timecard-img');
+  if (!(img instanceof HTMLImageElement)) return;
   img.classList.add('is-hidden');
-  void recapGif.then((blob) => {
-    // Just made, or the one saved earlier today (Reddit-hosted) when coming back later.
-    const src = blob ? URL.createObjectURL(blob) : ot ? null : (localRecap() ?? init.recap);
+  void cardImg.then((blob) => {
+    // Just made, or the one saved earlier today when coming back later.
+    const src = blob ? URL.createObjectURL(blob) : ot ? null : (localCard() ?? init.recap);
     if (!src) return;
     img.src = src;
     img.classList.remove('is-hidden');
@@ -1353,11 +1371,11 @@ document.getElementById('share')!.addEventListener('click', async (e) => {
   const b = e.currentTarget as HTMLButtonElement;
   b.disabled = true;
   b.textContent = 'Posting…';
-  // The server uses the saved recap if it has one; otherwise send it along now.
+  // The server uses the saved card if it has one; otherwise send it along now.
   const ot = resultIsOt;
-  const blob = !ot && init.recap ? null : await recapGif;
-  const gif = !ot && init.recap ? null : blob ? await dataUrl(blob) : ot ? null : localRecap(); // after a reopen: this device's copy
-  const up = gif ? await sendGif(gif) : null; // a failed GIF still posts the line
+  const blob = !ot && init.recap ? null : await cardImg;
+  const photo = !ot && init.recap ? null : blob ? await dataUrl(blob) : ot ? null : localCard(); // after a reopen: this device's copy
+  const up = photo ? await sendImage(photo) : null; // a failed upload still posts the line
   const res = await post<ShareResponse>('/api/share', { ...(up ?? {}), ...(ot ? { overtime: true, seconds: Math.round(lastResult?.seconds ?? 0) } : {}) });
   if (res?.ok) {
     if (ot) otShared = true;
@@ -1383,7 +1401,7 @@ const otSeed = () => (Math.random() * 2 ** 31) | 0;
 
 // Overtime: another full shift (a dish, an object, then a car) after the daily one. Each
 // job is paid as it's done (daily cap on the server); the end replays all three and makes a
-// new recap you can post too.
+// new time card you can post too.
 async function startOvertime() {
   document.getElementById('result')!.classList.add('is-hidden');
   ui.loading('Next shift rolling in…');
@@ -1420,12 +1438,15 @@ async function finishOvertime() {
   playing = false;
   sfx.shiftDone();
   const secs = seconds - otShiftStart;
-  recap = new Recap(renderer, scene);
+  const style = shiftStyle();
+  card = new Card(renderer, scene);
   await replayShift();
-  const made = recap;
-  recap = null;
+  const made = card;
+  card = null;
   const clock = (x: number) => `${Math.floor(x / 60)}:${String(Math.floor(x % 60)).padStart(2, '0')}`;
-  recapGif = made ? made.encode({ day: shift.day, time: clock(secs), rank: 'Overtime · 3 jobs spotless' }).catch(() => null) : Promise.resolve(null);
+  cardImg = made
+    .draw({ day: shift.day, time: clock(secs), badge: { icon: 'overtime', big: 'OT', mid: `${jobs.length} jobs`, sub: 'overtime shift' }, title: pickTitle(style, secs, 0, 0), streak: lastResult?.streak ?? init.streak })
+    .catch(() => null);
   resultIsOt = true;
   showResult({ seconds: secs, rank: 0, finishers: 0, streak: lastResult?.streak ?? init.streak, earned: jobs.reduce((n, jb) => n + jb.round.coins, 0) });
 }
@@ -2227,15 +2248,16 @@ if (DEBUG) {
     rinseFinishOt: () => finishOvertime(),
     rinsePlotXY: (i: number) => { const v = bed.plotTop(i).project(camera); const r = canvas.getBoundingClientRect(); return [r.left + ((v.x + 1) / 2) * r.width, r.top + ((1 - v.y) / 2) * r.height]; },
     rinseResult: () => showResult({ seconds: 180, rank: 1, finishers: 3, streak: 2, earned: 120 }),
-    // Ending replay over every job, as finishShift runs it; returns strokes per job and recap frames.
+    // Ending replay over every job, as finishShift runs it; returns strokes per job and the card photo.
     rinseReplay: async () => {
       playing = false;
-      recap = new Recap(renderer, scene);
+      const style = shiftStyle();
+      card = new Card(renderer, scene);
       await replayShift();
-      const frames = recap.count;
-      const gif = await recap.encode({ day: shift.day, time: '3:42', rank: '#1 of 12 today' });
-      const url = gif ? await new Promise<string>((ok) => { const r = new FileReader(); r.onload = () => ok(r.result as string); r.readAsDataURL(gif); }) : null;
-      return { strokes: jobs.map((j) => j.wash.strokes), frames, gif: url };
+      const made = card;
+      card = null;
+      const photo = await made.draw({ day: shift.day, time: '3:42', badge: { icon: 'trophy', big: '#1', mid: 'of 12', sub: 'fastest washer today' }, title: pickTitle(style, 222, 1, 12), streak: 4 });
+      return { strokes: jobs.map((j) => j.wash.strokes), style, card: photo ? await dataUrl(photo) : null };
     },
     rinseLook: (dx: number, dy: number) => walker.look(dx, dy),
     rinseState: () => ({ roundIx, stage, focus, playing, flying, total: jobs.map((j) => Array.from(j.wash.total)), cover: jobs[roundIx]?.wash.foamCover, feet: walker.pos.toArray().map((v) => +v.toFixed(2)), yaw: +walker.yaw.toFixed(3), lock: !!document.pointerLockElement }),
