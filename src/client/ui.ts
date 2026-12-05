@@ -9,7 +9,16 @@ type PartRow = { name: string; pct: number; done: boolean; active: boolean };
 type ShopRow = { kind: UpgradeKind; label: string; level: number; max: number; cost: number; afford: boolean };
 
 const fmt = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
-const show = (el: HTMLElement, on: boolean) => el.classList.toggle('is-hidden', !on);
+const show = (el: HTMLElement, on: boolean) => {
+  // Sheets fade out quickly (game.css .is-closing) instead of vanishing.
+  if (!on && el.classList.contains('sheet') && !el.classList.contains('is-hidden') && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    el.classList.add('is-closing');
+    setTimeout(() => el.classList.contains('is-closing') && el.classList.replace('is-closing', 'is-hidden'), 160);
+    return;
+  }
+  el.classList.remove('is-closing');
+  el.classList.toggle('is-hidden', !on);
+};
 
 let partCb: (i: number) => void = () => {};
 // Toast kinds pick the icon and accent: coin pay, done, info, problem.
@@ -326,7 +335,10 @@ export const ui = {
       if (!b || b.disabled) return;
       b.disabled = true;
       const kind = b.dataset.kind;
-      if (kind === 'pressure' || kind === 'nozzle') await buy(kind);
+      if (kind !== 'pressure' && kind !== 'nozzle') return;
+      const done = buy(kind); // updates the wallet before its first await
+      drawShop();
+      await done;
       drawShop();
     };
     drawShop();

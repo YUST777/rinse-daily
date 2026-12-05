@@ -106,21 +106,6 @@ button {
   padding: 0 14px;
 }
 
-.brand {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  font-weight: 900;
-  letter-spacing: 0.18em;
-  font-size: 13px;
-  color: var(--aqua);
-}
-
-.brand svg {
-  width: 16px;
-  height: 16px;
-  fill: var(--aqua);
-}
 
 /* ---------------------------------------------------------------- HUD */
 
@@ -141,7 +126,7 @@ button {
   justify-content: space-between;
   align-items: center;
   gap: var(--gap);
-  padding-right: 48px; /* the sound button sits in the top-right corner */
+  padding-right: 40px; /* the sound button sits in the top-right corner */
 }
 
 .status,
@@ -561,7 +546,7 @@ button {
   backdrop-filter: blur(14px);
   -webkit-backdrop-filter: blur(14px);
   box-shadow: 0 18px 50px rgba(0, 0, 0, 0.35);
-  animation: rise 0.45s cubic-bezier(0.2, 1.2, 0.4, 1);
+  animation: panel-in 0.55s var(--spring) both; /* same open as the panel (below) */
   /* A slim dark scrollbar inside the glass, not the browser's white one. */
   scrollbar-width: thin;
   scrollbar-color: rgba(242, 249, 255, 0.22) transparent;
@@ -576,13 +561,6 @@ button {
 .sheet::-webkit-scrollbar-thumb {
   background: rgba(242, 249, 255, 0.22);
   border-radius: 3px;
-}
-
-@keyframes rise {
-  from {
-    opacity: 0;
-    transform: translate(-50%, 30px);
-  }
 }
 
 .sheet h1 {
@@ -1109,7 +1087,7 @@ body.garden-mode .hud, body.garden-mode .edge-knob, body.garden-mode .edge-drawe
 /* Sound button: always reachable, top-right corner (full / low / off), same glass as the HUD. */
 .vol-btn {
   position: fixed; top: max(12px, env(safe-area-inset-top)); right: 14px; z-index: 30;
-  width: 40px; height: 40px; border-radius: 50%; padding: 10px;
+  width: 32px; height: 32px; border-radius: 50%; padding: 7px; opacity: 0.85;
   background: var(--panel); border: 1px solid var(--line); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
   cursor: pointer;
 }
@@ -1183,11 +1161,11 @@ body.garden-mode .hud, body.garden-mode .edge-knob, body.garden-mode .edge-drawe
 #ctl-mode {
   position: fixed;
   top: max(12px, env(safe-area-inset-top));
-  right: 60px;
-  width: 40px;
-  height: 40px;
+  right: 52px;
+  width: 32px;
+  height: 32px;
   min-height: 0;
-  padding: 10px;
+  padding: 7px;
   border-radius: 50%;
   z-index: 30;
 }
@@ -1200,8 +1178,10 @@ body.garden-mode .hud, body.garden-mode .edge-knob, body.garden-mode .edge-drawe
   stroke-linecap: round;
   stroke-linejoin: round;
 }
+.hud-garden { display: inline-grid; place-items: center; width: 26px; height: 26px; padding: 0; margin-left: 2px; border: 0; background: none; cursor: pointer; }
+.hud-garden .ic { width: 22px; height: 22px; }
 body.car-round .hud-top {
-  padding-right: 94px;
+  padding-right: 80px;
 }
 /* Hints: plain small text over the scene, no box; they fade after a few seconds. */
 .hud-bottom .hint {
@@ -1354,7 +1334,7 @@ body.garden-mode .toast { top: calc(max(14px, env(safe-area-inset-top)) + 52px);
   -webkit-backdrop-filter: blur(10px);
   cursor: pointer;
   z-index: 8;
-  transition: left 0.28s cubic-bezier(0.2, 1.2, 0.4, 1);
+  transition: left 0.28s cubic-bezier(0.22, 1, 0.36, 1);
 }
 .edge-knob::after {
   content: '';
@@ -1386,12 +1366,12 @@ body.garden-mode .toast { top: calc(max(14px, env(safe-area-inset-top)) + 52px);
   -webkit-backdrop-filter: blur(14px);
   z-index: 8;
   visibility: hidden;
-  transition: transform 0.28s cubic-bezier(0.2, 1.2, 0.4, 1), visibility 0s 0.28s;
+  transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), visibility 0s 0.28s;
 }
 .edge-drawer.is-open {
   transform: translate(0, -50%);
   visibility: visible;
-  transition: transform 0.28s cubic-bezier(0.2, 1.2, 0.4, 1);
+  transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1);
 }
 .edge-drawer .tile { aspect-ratio: auto; padding: 10px 4px; }
 
@@ -1450,7 +1430,8 @@ body.garden-mode .toast { top: calc(max(14px, env(safe-area-inset-top)) + 52px);
 }
 .panel:not(.is-hidden) .panel-body > :nth-child(2) { animation-delay: 0.05s; }
 .panel:not(.is-hidden) .panel-body > :nth-child(3) { animation-delay: 0.1s; }
-.panel.is-closing { animation: panel-out 0.16s ease-in both; }
+.panel.is-closing,
+.sheet.is-closing { animation: panel-out 0.16s ease-in both; }
 @keyframes panel-in {
   from { opacity: 0; translate: 0 28px; scale: 0.96; }
   30% { opacity: 1; }
@@ -1489,7 +1470,6 @@ body.garden-mode .toast { top: calc(max(14px, env(safe-area-inset-top)) + 52px);
 
 /* Icons cut from the icon sheets (public/icons, tools/cut_icons.py). */
 .ic { display: block; flex-shrink: 0; object-fit: contain; pointer-events: none; -webkit-user-drag: none; }
-.brand .ic { width: 18px; height: 18px; }
 .stages .ic { width: 22px; height: 22px; }
 .tile .ic { width: 36px; height: 36px; }
 .btn .ic { width: 26px; height: 26px; margin-right: 8px; }

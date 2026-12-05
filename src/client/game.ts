@@ -682,7 +682,34 @@ function cardShot(j: Job, which: 0 | 1) {
   const v = overview(j);
   const r = new THREE.Box3().setFromObject(j.wash.mesh).getBoundingSphere(new THREE.Sphere()).radius;
   const off = v.pos.clone().sub(v.target).setLength((r * 0.68) / Math.tan(THREE.MathUtils.degToRad(15)));
-  card.grab(which, safeCam(off.add(v.target), v.target, j), v.target);
+  const eye = safeCam(off.add(v.target), v.target, j);
+  // Mid-wash shot (left of the wipe): the washer in hand, aimed at the car.
+  // The next frame's gun update puts it back on the player's camera.
+  const hold = which === 0 && aim.parent === camera;
+  if (hold) {
+    const fwd = v.target.clone().sub(eye);
+    const D = fwd.length() * 0.22;
+    fwd.normalize();
+    const right = fwd.clone().cross(GUN_UP).normalize();
+    const down = right.clone().cross(fwd).negate();
+    scene.add(aim);
+    aim.position.copy(eye).addScaledVector(fwd, D).addScaledVector(right, -D * 0.3).addScaledVector(down, D * 0.1);
+    aim.scale.setScalar(D * 0.75);
+    aim.lookAt(v.target);
+    aim.visible = true;
+    aim.updateMatrixWorld(true);
+    // A few frames of jet so the water is already in the air.
+    const tip = aim.localToWorld(TIP.clone());
+    for (let k = 0; k < 6; k++) {
+      spray.stream('blast', tip, v.target, r * 0.12, fwd, 1 / 30);
+      spray.step(1 / 30, performance.now() / 1000);
+    }
+  }
+  card.grab(which, eye, v.target);
+  if (hold) {
+    camera.add(aim);
+    spray.stop();
+  }
   composer.render(); // paint the real view back over the corner the shot used
 }
 // Wash-style seconds over the whole shift, for the title (shared/titles.ts).
@@ -1186,7 +1213,7 @@ async function gardenTour() {
       { element: '#garden-seeds', popover: { title: 'Your seeds', description: 'Shifts and overtime drop seeds now and then.', side: 'top', align: 'center' } },
       { popover: { title: 'Plant', description: 'Tap an empty plot in the bed and pick a seed.' } },
       { element: '#garden-status', popover: { title: 'Water and harvest', description: 'Hold the washer on a plant to water it, once a day. After 3 days it’s ripe: tap to harvest. Tomatoes sell for coins.', side: 'bottom', align: 'end' } },
-      { element: '#garden-back', popover: { title: 'Back to work', description: 'Returns to your results.', side: 'bottom', align: 'start' } },
+      { element: '#garden-back', popover: { title: 'Back to work', description: 'Returns to work.', side: 'bottom', align: 'start' } },
     ],
   }).drive();
 }
@@ -1248,8 +1275,29 @@ function leaveGarden() {
   document.body.classList.remove('garden-mode');
   wateringPlot = -1;
   document.getElementById('garden-hud')!.classList.add('is-hidden');
-  if (lastResult) showResult({ ...lastResult });
+  if (paused) {
+    // Back to the shift where you left it; the clock was stopped meanwhile.
+    const v = paused;
+    paused = null;
+    controls.minDistance = v.min;
+    controls.maxDistance = v.max;
+    void fly(v.pos, v.target, 900).then(() => {
+      controls.enabled = !walkMode();
+      playing = true;
+    });
+  } else if (lastResult) showResult({ ...lastResult });
 }
+// Mid-shift: pause and walk over to the garden (Back resumes the shift).
+let paused: { pos: THREE.Vector3; target: THREE.Vector3; min: number; max: number } | null = null;
+document.getElementById('hud-garden')!.addEventListener('click', (e) => {
+  e.stopPropagation();
+  if (!playing || flying) return;
+  playing = false;
+  spray.stop();
+  if (document.pointerLockElement) document.exitPointerLock();
+  paused = { pos: camera.position.clone(), target: controls.target.clone(), min: controls.minDistance, max: controls.maxDistance };
+  void enterGarden();
+});
 
 document.getElementById('garden-go')!.addEventListener('click', () => void enterGarden());
 document.getElementById('garden-back')!.addEventListener('click', leaveGarden);
@@ -1464,21 +1512,27 @@ async function buy(kind: UpgradeKind) {
   const u = UPGRADES[kind];
   const lvl = wallet.levels[kind];
   if (lvl >= u.max || banked < u.cost(lvl)) return;
-  const pending = wallet.coins - banked;
+  const cost = u.cost(lvl);
+  // Shows at once; the server confirms below (or the purchase is undone).
+  banked -= cost;
+  wallet = { coins: wallet.coins - cost, levels: { ...wallet.levels, [kind]: lvl + 1 } };
+  sfx.ui('purchase');
+  ui.coins(wallet.coins, 0);
+  if (!online) {
+    saveLocal({ ...wallet, coins: banked });
+    return;
+  }
   const res = await post<UpgradeResponse>('/api/upgrade', { kind });
+  const pending = wallet.coins - banked; // coins earned this shift, not banked yet
   if (res) {
     banked = res.coins;
     wallet = { coins: banked + pending, levels: res.levels };
-  } else if (!online) {
-    banked -= u.cost(lvl);
-    wallet = { coins: banked + pending, levels: { ...wallet.levels, [kind]: lvl + 1 } };
-    saveLocal({ ...wallet, coins: banked });
   } else {
+    banked += cost;
+    wallet = { coins: wallet.coins + cost, levels: { ...wallet.levels, [kind]: wallet.levels[kind] - 1 } };
     ui.toast('Couldn’t reach the shop. Try again.', 'bad');
     sfx.ui('invalid');
-    return;
   }
-  sfx.ui('purchase');
   ui.coins(wallet.coins, 0);
 }
 

@@ -38,6 +38,7 @@
         <div class="wallet">
           <span class="timer" id="timer">0:00</span>
           <span class="coins"><i class="coin"></i><b id="coins">0</b><span class="coin-pop" id="coin-pop"></span></span>
+          <button class="hud-garden" id="hud-garden" aria-label="Pause and visit the garden" title="Pause: garden"><img class="ic" src="/icons/garden_bed.webp" width="22" height="22" alt="" draggable="false" /></button>
         </div>
       </header>
 
@@ -76,7 +77,6 @@
 
     <!-- Opening: today's shift -->
     <section class="sheet intro is-hidden" id="intro">
-      <div class="brand"><img class="ic" src="/icons/drop.webp" width="18" height="18" alt="" draggable="false" />RINSE</div>
       <h1 id="intro-day">Shift</h1>
       <p class="sheet-sub">Today's jobs</p>
       <ol class="jobs" id="intro-jobs"></ol>
@@ -106,7 +106,6 @@
 
     <!-- End of shift: stats and the gear shop -->
     <section class="sheet is-hidden" id="result">
-      <div class="brand"><img class="ic" src="/icons/drop.webp" width="18" height="18" alt="" draggable="false" />RINSE</div>
       <h2>Shift done</h2>
       <dl class="stats">
         <div><dt>Time</dt><dd id="res-time"></dd></div>
