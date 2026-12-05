@@ -17,7 +17,8 @@ import { navigateTo } from '@devvit/web/client';
 import { SHARE_BONUS, UPGRADES, dayKey, overtimeShift, shiftFor, type Round, type Shift, type UpgradeKind } from '../shared/daily';
 import { applyGarden, newGarden, readGarden, RIPE, seedDrop, SEEDS, type Garden, type SeedKind } from '../shared/garden';
 import type { GardenRequest, GardenResponse } from '../shared/api';
-import type { RecapResponse, ShareResponse } from '../shared/api';
+import type { RecapResponse, ShareResponse, SkinResponse } from '../shared/api';
+import { SKINS, SKIN_IDS, isSkin, ownedSkins, type SkinId } from '../shared/skins';
 import { pickTitle, type Style } from '../shared/titles';
 import type { FinishRequest, FinishResponse, InitResponse, Levels, OvertimeRequest, OvertimeResponse, Result, UpgradeResponse } from '../shared/api';
 import { Fan } from './fan';
@@ -28,7 +29,7 @@ import { Sfx, type Material } from './sfx';
 import { buildEnv, buildSky, buildNature, natureTime, skyEnvironment } from './scenery';
 import { BED_CENTER, GardenBed } from './gardenbed';
 import { Walker } from './walk';
-import { ui } from './ui';
+import { ui, type SkinRow } from './ui';
 import { SEED_ICON } from './seedIcons';
 import { Props } from './props';
 
@@ -51,15 +52,15 @@ const WIDE = { pos: new THREE.Vector3(7.5, 4.6, 9.5), target: new THREE.Vector3(
 // ---------------------------------------------------------------- server (with an offline fallback for local preview)
 
 const LOCAL = 'rinse-wallet';
-type Wallet = { coins: number; levels: Levels };
+type Wallet = { coins: number; levels: Levels; skins: SkinId[]; skin: SkinId };
 const localWallet = (): Wallet => {
   try {
     const w = JSON.parse(localStorage.getItem(LOCAL) ?? '') as Wallet;
-    if (typeof w.coins === 'number') return w;
+    if (typeof w.coins === 'number') return { ...w, skins: ownedSkins((w.skins ?? []).join(',')), skin: isSkin(w.skin) ? w.skin : 'classic' };
   } catch {
     // no storage or nothing saved yet
   }
-  return { coins: 0, levels: { pressure: 0, nozzle: 0 } };
+  return { coins: 0, levels: { pressure: 0, nozzle: 0 }, skins: ['classic'], skin: 'classic' };
 };
 const saveLocal = (w: Wallet) => {
   try {
@@ -78,7 +79,7 @@ async function loadInit(): Promise<InitResponse> {
   } catch {
     online = false; // plain static preview: no Devvit server
     const w = localWallet();
-    return { type: 'init', date: dayKey(), today: true, username: null, streak: 0, finishers: 0, coins: w.coins, levels: w.levels, result: null, garden: localGarden(), top: [], shared: false, recap: null, todayPost: null };
+    return { type: 'init', date: dayKey(), today: true, username: null, streak: 0, finishers: 0, coins: w.coins, levels: w.levels, skins: w.skins, skin: w.skin, result: null, garden: localGarden(), top: [], shared: false, recap: null, todayPost: null };
   }
 }
 
@@ -459,7 +460,7 @@ function safeCam(pos: THREE.Vector3, target: THREE.Vector3, jb: Job | undefined 
 let init: InitResponse;
 let shift: Shift;
 let jobs: Job[] = [];
-let wallet: Wallet = { coins: 0, levels: { pressure: 0, nozzle: 0 } };
+let wallet: Wallet = { coins: 0, levels: { pressure: 0, nozzle: 0 }, skins: ['classic'], skin: 'classic' };
 // Coins the server holds. wallet.coins also counts this shift's part pay, which only
 // banks at clock-out, so the shop (open mid-shift too) spends from this.
 let banked = 0;
@@ -1515,7 +1516,7 @@ async function buy(kind: UpgradeKind) {
   const cost = u.cost(lvl);
   // Shows at once; the server confirms below (or the purchase is undone).
   banked -= cost;
-  wallet = { coins: wallet.coins - cost, levels: { ...wallet.levels, [kind]: lvl + 1 } };
+  wallet = { ...wallet, coins: wallet.coins - cost, levels: { ...wallet.levels, [kind]: lvl + 1 } };
   sfx.ui('purchase');
   ui.coins(wallet.coins, 0);
   if (!online) {
@@ -1526,13 +1527,66 @@ async function buy(kind: UpgradeKind) {
   const pending = wallet.coins - banked; // coins earned this shift, not banked yet
   if (res) {
     banked = res.coins;
-    wallet = { coins: banked + pending, levels: res.levels };
+    wallet = { ...wallet, coins: banked + pending, levels: res.levels };
   } else {
     banked += cost;
-    wallet = { coins: wallet.coins + cost, levels: { ...wallet.levels, [kind]: wallet.levels[kind] - 1 } };
+    wallet = { ...wallet, coins: wallet.coins + cost, levels: { ...wallet.levels, [kind]: wallet.levels[kind] - 1 } };
     ui.toast('Couldn’t reach the shop. Try again.', 'bad');
     sfx.ui('invalid');
   }
+  ui.coins(wallet.coins, 0);
+}
+
+// Washer skins (shared/skins.ts): recolour the gun's shell, bands and trim.
+const gunMats: Record<string, THREE.MeshStandardMaterial> = {};
+function applySkin(id: SkinId) {
+  const k = SKINS[id];
+  const set = (name: string, hex: number) => gunMats[name]?.color.setHex(hex);
+  set('GunShell', k.shell);
+  set('GunAccent', k.accent);
+  set('HiVis', k.trim);
+  set('Cuff', k.trim);
+  const shell = gunMats.GunShell;
+  if (shell) {
+    shell.metalness = k.metal ? 1 : 0;
+    shell.roughness = k.metal ? 0.25 : 0.3;
+  }
+}
+function skinItems(): SkinRow[] {
+  return SKIN_IDS.map((id) => {
+    const k = SKINS[id];
+    const owned = wallet.skins.includes(id);
+    return { id, label: k.label, cost: k.cost, owned, on: wallet.skin === id, afford: owned || banked >= k.cost, colors: [k.shell, k.accent, k.trim] };
+  });
+}
+// Buys (if needed) and equips at once; the server confirms, or it's put back.
+async function pickSkin(id: SkinId) {
+  const k = SKINS[id];
+  const before = wallet;
+  const owned = wallet.skins.includes(id);
+  if (wallet.skin === id || (!owned && banked < k.cost)) return;
+  const cost = owned ? 0 : k.cost;
+  banked -= cost;
+  wallet = { ...wallet, coins: wallet.coins - cost, skins: owned ? wallet.skins : [...wallet.skins, id], skin: id };
+  applySkin(id);
+  sfx.ui(owned ? 'star' : 'purchase');
+  ui.coins(wallet.coins, 0);
+  if (!online) {
+    saveLocal({ ...wallet, coins: banked });
+    return;
+  }
+  const res = await post<SkinResponse>('/api/skin', { skin: id });
+  const pending = wallet.coins - banked;
+  if (res) {
+    banked = res.coins;
+    wallet = { ...wallet, coins: banked + pending, skins: res.skins, skin: res.skin };
+  } else {
+    banked += cost;
+    wallet = { ...wallet, coins: wallet.coins + cost, skins: before.skins, skin: before.skin };
+    ui.toast('Couldn’t reach the shop. Try again.', 'bad');
+    sfx.ui('invalid');
+  }
+  applySkin(wallet.skin);
   ui.coins(wallet.coins, 0);
 }
 
@@ -2062,9 +2116,9 @@ async function boot() {
   const envP = tick(buildEnv(scene, loadGlb));
   init = await loadInit();
   shift = shiftFor((DEBUG && new URLSearchParams(location.search).get('date')) || init.date); // ?debug&date= previews another day
-  wallet = { coins: init.coins, levels: init.levels };
+  wallet = { coins: init.coins, levels: init.levels, skins: init.skins, skin: init.skin };
   banked = init.coins;
-  ui.shop(shopItems, buy);
+  ui.shop(shopItems, buy, skinItems, pickSkin);
   ui.board(init.top, init.username, false);
   ui.coins(wallet.coins, 0);
   ui.loading('Filling the tank…', (loaded / TOTAL) * 100);
@@ -2093,10 +2147,12 @@ async function boot() {
     if (o instanceof THREE.Mesh) {
       const m = o.material as THREE.MeshStandardMaterial;
       if (m.name === 'Nozzle') nozzleMat = m;
+      gunMats[m.name] = m;
       if (m.name === 'Hose') o.visible = false; // swings across the view when aiming down
     }
   });
   aim.add(gun.scene);
+  applySkin(wallet.skin);
 
   jobs = await jobsP;
   // Toys ring the pad and bounce off the vehicle rather than passing through it.

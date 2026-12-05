@@ -13,6 +13,9 @@ MODELS = {
     "dish_plate.glb": 0x2F6FD6, "dish_bowl.glb": 0xD94F3D, "dish_mug.glb": 0x2E9E6A, "toy_bear.glb": 0xFFFFFF,
     "obj_toaster.glb": 0xFFFFFF, "obj_radio.glb": 0xFFFFFF, "obj_blender.glb": 0xFFFFFF, "obj_coffee_machine.glb": 0xFFFFFF, "obj_microwave.glb": 0xFFFFFF, "obj_lamp.glb": 0xFFFFFF, "obj_trash_can.glb": 0xFFFFFF, "obj_plant_pot.glb": 0xFFFFFF, "obj_tv.glb": 0xFFFFFF, "obj_laptop.glb": 0xFFFFFF, "obj_speaker.glb": 0xFFFFFF, "obj_chest.glb": 0xFFFFFF, "obj_crate.glb": 0xFFFFFF, "obj_anvil.glb": 0xFFFFFF, "obj_barrel.glb": 0xFFFFFF,
     "car_sedan.glb": 0xC8302B, "car_suv.glb": 0x1F6FB2, "car_coupe.glb": 0xF2B705, "car_compact.glb": 0x20B2AA, "car_gt.glb": 0xE46A1F,
+    # December (tools/make_xmas.py)
+    **{f"obj_{k}.glb": 0xFFFFFF for k in ("gingerbread_house", "candy_cane", "snow_globe", "gingerbread_man", "stocking", "snowman", "bell", "cocoa_mug", "xmas_tree", "nutcracker", "wreath", "lantern")},
+    "obj_ornament.glb": 0xD94F3D, "obj_gift_box.glb": 0x2E9E6A, "car_sleigh.glb": 0xB81E25,
 }
 SIZE = 240  # shown at 120 CSS px, so 2x for phones
 

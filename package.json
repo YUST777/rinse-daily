@@ -28,11 +28,11 @@
     "hono": "4.13.23",
     "n8ao": "^2.1.1",
     "three": "0.187.0",
-    "three-mesh-bvh": "^0.9.18"
+    "three-mesh-bvh": "^0.10.0"
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",
-    "@types/node": "^24.13.3",
+    "@types/node": "26.6.11",
     "@types/three": "^0.187.0",
     "eslint": "10.16.0",
     "globals": "17.15.0",

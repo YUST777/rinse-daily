@@ -1,12 +1,15 @@
 // Every DOM touch for the game screen lives here, so game.ts stays about the game.
 import type { Result, Top } from '../shared/api';
 import type { UpgradeKind } from '../shared/daily';
+import type { SkinId } from '../shared/skins';
 
 let hintFade = 0;
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 
 type PartRow = { name: string; pct: number; done: boolean; active: boolean };
 type ShopRow = { kind: UpgradeKind; label: string; level: number; max: number; cost: number; afford: boolean };
+export type SkinRow = { id: SkinId; label: string; cost: number; owned: boolean; on: boolean; afford: boolean; colors: readonly [number, number, number] };
+const hex = (c: number) => `#${c.toString(16).padStart(6, '0')}`;
 
 const fmt = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 const show = (el: HTMLElement, on: boolean) => {
@@ -315,7 +318,7 @@ export const ui = {
   },
 
   // Gear shop rows, drawn into the panel whenever it opens (from the results or mid-shift).
-  shop(shop: () => ShopRow[], buy: (k: UpgradeKind) => Promise<void>) {
+  shop(shop: () => ShopRow[], buy: (k: UpgradeKind) => Promise<void>, skins: () => SkinRow[], pick: (id: SkinId) => Promise<void>) {
     drawShop = () => {
       const rows = shop();
       $('shop').innerHTML = rows
@@ -326,11 +329,28 @@ export const ui = {
   <span class="up-cost">${s.level >= s.max ? 'Maxed' : `<i class="coin"></i>${s.cost}`}</span>
 </button>`
         )
-        .join('');
+        .join('') +
+        `<h3 class="skins-title">Washer skins</h3><div class="skins">${skins()
+          .map(
+            (k) => `<button class="skin${k.on ? ' is-on' : ''}" data-skin="${k.id}" ${k.afford && !k.on ? '' : 'disabled'} aria-pressed="${k.on}">
+  <i class="swatch" style="--a:${hex(k.colors[0])};--b:${hex(k.colors[1])};--c:${hex(k.colors[2])}"></i>
+  <b>${k.label}</b>
+  <small>${k.on ? 'In hand' : k.owned ? 'Owned' : `<i class="coin"></i>${k.cost}`}</small>
+</button>`
+          )
+          .join('')}</div>`;
       const n = rows.filter((s) => s.afford).length;
       $('tile-shop').textContent = n ? `${n} upgrade${n === 1 ? '' : 's'} ready` : 'Save up';
     };
     $('shop').onclick = async (e) => {
+      const sk = (e.target as HTMLElement).closest<HTMLButtonElement>('[data-skin]');
+      if (sk && !sk.disabled) {
+        const done = pick(sk.dataset.skin as SkinId);
+        drawShop();
+        await done;
+        drawShop();
+        return;
+      }
       const b = (e.target as HTMLElement).closest<HTMLButtonElement>('[data-kind]');
       if (!b || b.disabled) return;
       b.disabled = true;

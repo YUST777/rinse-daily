@@ -1,5 +1,6 @@
 import type { UpgradeKind } from './daily';
 import type { Garden, GardenAction, SeedKind } from './garden';
+import type { SkinId } from './skins';
 import type { Style } from './titles';
 
 export type Levels = Record<UpgradeKind, number>;
@@ -23,6 +24,8 @@ export type InitResponse = {
   finishers: number;
   coins: number;
   levels: Levels;
+  skins: SkinId[]; // owned washer skins
+  skin: SkinId; // the one in hand
   result: Result | null; // set once this user has finished this post's shift
   top: Top[]; // this post's fastest ten
   shared: boolean; // already posted a time card today
@@ -48,3 +51,7 @@ export type GardenResponse = { type: 'garden'; garden: Garden; coins: number; no
 
 export type UpgradeRequest = { kind: UpgradeKind };
 export type UpgradeResponse = { type: 'upgrade'; coins: number; levels: Levels };
+
+// Washer skin: buys it if not owned yet, then puts it in hand.
+export type SkinRequest = { skin: SkinId };
+export type SkinResponse = { type: 'skin'; coins: number; skins: SkinId[]; skin: SkinId };

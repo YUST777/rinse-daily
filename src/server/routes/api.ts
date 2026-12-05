@@ -1,10 +1,11 @@
 import { Hono } from 'hono';
 import { context, media, redis, reddit, settings } from '@devvit/web/server';
-import type { FinishRequest, FinishResponse, RecapResponse, ShareResponse, Top, GardenRequest, GardenResponse, InitResponse, Levels, OvertimeRequest, OvertimeResponse, Result, UpgradeRequest, UpgradeResponse } from '../../shared/api';
+import type { FinishRequest, FinishResponse, RecapResponse, ShareResponse, Top, GardenRequest, GardenResponse, InitResponse, Levels, OvertimeRequest, OvertimeResponse, Result, UpgradeRequest, UpgradeResponse, SkinRequest, SkinResponse } from '../../shared/api';
 import { applyGarden, readGarden, seedDrop, type SeedKind } from '../../shared/garden';
 import { OVERTIME_CAP, OVERTIME_MODELS, SHARE_BONUS, UPGRADES, dayKey, overtimePay, shiftFor } from '../../shared/daily';
 import { postDate } from '../core/post';
 import { pickTitle, styleOf } from '../../shared/titles';
+import { SKINS, isSkin, ownedSkins } from '../../shared/skins';
 
 type ErrorResponse = { status: 'error'; message: string };
 
@@ -70,7 +71,9 @@ async function profile(user: string, today: string) {
   const h = await redis.hGetAll(userKey(user));
   const alive = h.last === today || h.last === yesterday(today);
   const levels: Levels = { pressure: Number(h.pressure ?? 0), nozzle: Number(h.nozzle ?? 0) };
-  return { streak: alive ? Number(h.streak ?? 0) : 0, coins: Number(h.coins ?? 0), levels, last: h.last };
+  const skins = ownedSkins(h.skins);
+  const skin = isSkin(h.skin) && skins.includes(h.skin) ? h.skin : 'classic';
+  return { streak: alive ? Number(h.streak ?? 0) : 0, coins: Number(h.coins ?? 0), levels, skins, skin, last: h.last };
 }
 
 api.get('/init', async (c) => {
@@ -105,6 +108,8 @@ api.get('/init', async (c) => {
     finishers,
     coins: me?.coins ?? 0,
     levels: me?.levels ?? { pressure: 0, nozzle: 0 },
+    skins: me?.skins ?? ['classic'],
+    skin: me?.skin ?? 'classic',
     result,
     garden: readGarden(garden),
     top,
@@ -361,4 +366,22 @@ api.post('/upgrade', async (c) => {
   const coins = me.coins - cost;
   await redis.hSet(userKey(username), { coins: String(coins), [kind]: String(lvl + 1) });
   return c.json<UpgradeResponse>({ type: 'upgrade', coins, levels });
+});
+
+api.post('/skin', async (c) => {
+  const username = await reddit.getCurrentUsername();
+  if (!username) return c.json<ErrorResponse>({ status: 'error', message: 'log in to buy skins' }, 401);
+  const { skin } = await c.req.json<SkinRequest>();
+  if (!isSkin(skin)) return c.json<ErrorResponse>({ status: 'error', message: 'unknown skin' }, 400);
+  const me = await profile(username, dayKey());
+  if (me.skins.includes(skin)) {
+    await redis.hSet(userKey(username), { skin });
+    return c.json<SkinResponse>({ type: 'skin', coins: me.coins, skins: me.skins, skin });
+  }
+  const cost = SKINS[skin].cost;
+  if (me.coins < cost) return c.json<ErrorResponse>({ status: 'error', message: 'not enough coins' }, 400);
+  const skins = [...me.skins, skin];
+  const coins = me.coins - cost;
+  await redis.hSet(userKey(username), { coins: String(coins), skins: skins.join(','), skin });
+  return c.json<SkinResponse>({ type: 'skin', coins, skins, skin });
 });

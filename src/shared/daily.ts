@@ -48,6 +48,26 @@ const CARS = [
   { model: 'car_compact.glb', title: 'City Compact' },
   { model: 'car_gt.glb', title: 'Street GT' },
 ];
+// December: both small jobs come from the Christmas set (tools/make_xmas.py), and Santa's
+// sleigh is the car every other day and every day from the 24th.
+const XMAS = [
+  { model: 'obj_gingerbread_house.glb', title: 'Gingerbread House' },
+  { model: 'obj_candy_cane.glb', title: 'Candy Cane' },
+  { model: 'obj_snow_globe.glb', title: 'Snow Globe' },
+  { model: 'obj_ornament.glb', title: 'Ornament' },
+  { model: 'obj_gift_box.glb', title: 'Gift Box' },
+  { model: 'obj_gingerbread_man.glb', title: 'Gingerbread Man' },
+  { model: 'obj_stocking.glb', title: 'Stocking' },
+  { model: 'obj_snowman.glb', title: 'Snowman' },
+  { model: 'obj_bell.glb', title: 'Sleigh Bell' },
+  { model: 'obj_cocoa_mug.glb', title: 'Cocoa Mug' },
+  { model: 'obj_xmas_tree.glb', title: 'Christmas Tree' },
+  { model: 'obj_nutcracker.glb', title: 'Nutcracker' },
+  { model: 'obj_wreath.glb', title: 'Wreath' },
+  { model: 'obj_lantern.glb', title: 'Lantern' },
+];
+const SLEIGH = { model: 'car_sleigh.glb', title: 'Santa’s Sleigh' };
+const SLEIGH_RED = 0xb81e25; // the sleigh has no Paint material; this only names its splash picture
 export const PAINTS = [0x1f6fb2, 0xc8302b, 0xf2b705, 0x2e8b57, 0xf5f1e8, 0xe46a1f, 0x5b3fa8, 0x20b2aa];
 export const GLAZES = [0x2f6fd6, 0xd94f3d, 0x2e9e6a, 0xe0a72e, 0x7a4fc9];
 
@@ -77,8 +97,10 @@ export const shiftFor = (date: string): Shift => {
   const n = t / 86400000;
   const r = rng(Math.imul(n, 0x9e3779b1) ^ 0x5bd1e995); // hashed: neighbouring days share nothing
   // Every slot takes turns by day number, so nothing repeats on two days in a row.
-  const dishes = [DISHES[n % DISHES.length]!, ITEMS[n % ITEMS.length]!];
-  const car = CARS[n % CARS.length]!; // vehicles take turns, so tomorrow is always a different one
+  const dec = date.slice(5, 7) === '12';
+  const dishes = dec ? [XMAS[(n * 2) % XMAS.length]!, XMAS[(n * 2 + 1) % XMAS.length]!] : [DISHES[n % DISHES.length]!, ITEMS[n % ITEMS.length]!];
+  const sleigh = dec && (n % 2 === 0 || Number(date.slice(8)) >= 24);
+  const car = sleigh ? SLEIGH : CARS[n % CARS.length]!; // vehicles take turns, so tomorrow is always a different one
   const grime = (): [number, number, number] => [0.8 + r() * 0.2, 0.4 + r() * 0.5, 0.2 + r() * 0.6];
   return {
     day: Math.floor((t - LAUNCH) / 86400000) + 1,
@@ -86,7 +108,7 @@ export const shiftFor = (date: string): Shift => {
     rounds: [
       ...dishes.map((d) => ({ kind: 'dish' as const, ...d, paint: rgb(GLAZES[(n * 2) % GLAZES.length]!), seed: Math.floor(r() * 1000), grime: grime(), coins: 15 })),
       // Colour steps of 2 and 3 never land on the same colour two days running.
-      { kind: 'car' as const, ...car, paint: rgb(PAINTS[(n * 3) % PAINTS.length]!), seed: Math.floor(r() * 1000), grime: grime(), coins: 60 },
+      { kind: 'car' as const, ...car, paint: rgb(sleigh ? SLEIGH_RED : PAINTS[(n * 3) % PAINTS.length]!), seed: Math.floor(r() * 1000), grime: grime(), coins: 60 },
     ],
   };
 };
