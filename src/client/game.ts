@@ -1519,6 +1519,7 @@ async function buy(kind: UpgradeKind) {
   wallet = { ...wallet, coins: wallet.coins - cost, levels: { ...wallet.levels, [kind]: lvl + 1 } };
   sfx.ui('purchase');
   ui.coins(wallet.coins, 0);
+  showGear();
   if (!online) {
     saveLocal({ ...wallet, coins: banked });
     return;
@@ -1535,10 +1536,16 @@ async function buy(kind: UpgradeKind) {
     sfx.ui('invalid');
   }
   ui.coins(wallet.coins, 0);
+  showGear();
 }
 
 // Washer skins (shared/skins.ts): recolour the gun's shell, bands and trim.
 const gunMats: Record<string, THREE.MeshStandardMaterial> = {};
+// Gear on the gun (tools/make_assets.py Up_<kind>_<n>): shown once that upgrade reaches level n.
+const gearParts: { o: THREE.Object3D; kind: UpgradeKind; n: number }[] = [];
+function showGear() {
+  for (const g of gearParts) g.o.visible = wallet.levels[g.kind] >= g.n;
+}
 function applySkin(id: SkinId) {
   const k = SKINS[id];
   const set = (name: string, hex: number) => gunMats[name]?.color.setHex(hex);
@@ -2150,9 +2157,12 @@ async function boot() {
       gunMats[m.name] = m;
       if (m.name === 'Hose') o.visible = false; // swings across the view when aiming down
     }
+    const up = /^Up_(pressure|nozzle)_(\d)/.exec(o.name);
+    if (up) gearParts.push({ o, kind: up[1] as UpgradeKind, n: Number(up[2]) });
   });
   aim.add(gun.scene);
   applySkin(wallet.skin);
+  showGear();
 
   jobs = await jobsP;
   // Toys ring the pad and bounce off the vehicle rather than passing through it.

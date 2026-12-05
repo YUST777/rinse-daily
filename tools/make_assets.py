@@ -1558,12 +1558,17 @@ def build_gun():
     """Pressure-washer trigger gun held in two gloved hands.
     Points down -Y in Blender (= +Z in three.js) so lookAt() aims it. Nozzle mouth at y = -0.72, z = 0.01."""
     reset()
-    shell = mat("GunShell", (0.93, 0.94, 0.95), 0.3)
-    accent = mat("GunAccent", (0.02, 0.32, 0.42), 0.45)
-    trig = mat("HiVis", (1.0, 0.68, 0.02), 0.4)
+    # Blue housing, white side panels (reference sheet). Skins recolour GunShell, GunAccent,
+    # HiVis and Cuff in game (shared/skins.ts).
+    shell = mat("GunShell", (0.06, 0.25, 0.85), 0.35)
+    accent = mat("GunAccent", (0.92, 0.93, 0.95), 0.4)
+    trig = mat("HiVis", (0.04, 0.16, 0.6), 0.35)
     metal = mat("Metal", (0.78, 0.79, 0.81), 0.22, 1.0)
     brass = mat("Brass", (0.85, 0.65, 0.3), 0.3, 1.0)
     tip = mat("Nozzle", (0.3, 0.8, 0.4), 0.35)
+    rubber = mat("Rubber", (0.025, 0.027, 0.03), 0.6)
+    dial = mat("Dial", (0.95, 0.95, 0.92), 0.4)
+    needle = mat("Needle", (0.85, 0.08, 0.05), 0.4)
     glove = mat("Glove", (0.16, 0.19, 0.22), 0.7)
     palmm = mat("GlovePalm", (0.95, 0.62, 0.05), 0.75)
     cuff = mat("Cuff", (1.0, 0.68, 0.02), 0.55)
@@ -1579,26 +1584,50 @@ def build_gun():
     hose = mat("Hose", (0.04, 0.045, 0.05), 0.5)
 
     Z = 0.01  # lance axis height
-    # Body: side profile, a long rounded housing that drops into an angled grip.
-    slab("Body", [(0.11, 0.055), (-0.02, 0.06), (-0.15, 0.05), (-0.16, -0.02), (-0.03, -0.03), (0.03, -0.035),
-                  (0.07, -0.2), (0.135, -0.2), (0.11, -0.03), (0.13, 0.01)], -0.03, 0.03, shell, bevel=0.016)
-    # Rubber over-mould on the grip and a top stripe.
-    slab("GripRubber", [(0.04, -0.06), (0.068, -0.19), (0.128, -0.19), (0.112, -0.05)], -0.034, 0.034, accent, bevel=0.012)
-    slab("Stripe", [(0.09, 0.062), (-0.12, 0.054), (-0.12, 0.04), (0.09, 0.05)], -0.018, 0.018, accent, bevel=0.006, seg=2)
-    # Trigger (curved blade) and its guard loop.
-    slab("Trigger", [(-0.005, -0.03), (0.022, -0.03), (0.04, -0.1), (0.028, -0.125), (0.012, -0.1)], -0.009, 0.009, trig, bevel=0.006, seg=3)
-    tube("Guard", [(0, -0.06, -0.03), (0, -0.065, -0.1), (0, -0.02, -0.165), (0, 0.065, -0.18)], 0.007, shell)
-    # Inlet swivel and hose out of the grip bottom.
-    cyl("Inlet", 0.017, 0.05, Vector((0, 0.1, -0.215)), "z", brass, verts=20, bevel=0.004)
-    tube("Hose", [(0, 0.1, -0.24), (0.01, 0.12, -0.36), (0.08, 0.25, -0.55), (0.2, 0.45, -0.7)], 0.015, hose)
-    # Lance: coupler, steel tube, ribbed foregrip, quick-connect and the tool-coloured tip.
-    cyl("LanceNut", 0.023, 0.05, Vector((0, -0.165, Z)), "y", brass, verts=6, bevel=0.003)
-    cyl("Lance", 0.009, 0.6, Vector((0, -0.44, Z)), "y", metal, verts=16)  # ends tucked into nut and coupler
-    cyl("Foregrip", 0.024, 0.13, Vector((0, -0.36, Z)), "y", accent, verts=24, bevel=0.01)
-    for i in range(5):
-        cyl("Rib", 0.026, 0.008, Vector((0, -0.31 - i * 0.025, Z)), "y", accent, verts=24, bevel=0.003)
-    cyl("Coupler", 0.016, 0.045, Vector((0, -0.68, Z)), "y", metal, verts=20, bevel=0.004)
-    cyl("Nozzle", 0.015, 0.03, Vector((0, -0.715, Z)), "y", tip, verts=20, bevel=0.004, r2=0.011)
+    # Body: one side profile, a rounded housing that drops into a raked pistol grip.
+    slab("Body", [(0.145, 0.03), (0.125, 0.072), (-0.11, 0.068), (-0.165, 0.048), (-0.175, -0.008), (-0.13, -0.036), (0.02, -0.036),
+                  (0.062, -0.215), (0.138, -0.215), (0.116, -0.04), (0.152, 0.0)], -0.032, 0.032, shell, bevel=0.017)
+    # White side panels: a band along the housing that sweeps down the grip, with vent slots.
+    for sx in (-1, 1):
+        x0, x1 = (0.029, 0.037) if sx > 0 else (-0.037, -0.029)
+        slab("Panel", [(0.1, 0.052), (-0.075, 0.048), (-0.105, 0.022), (-0.03, 0.004), (0.035, -0.02), (0.074, -0.16), (0.106, -0.16), (0.092, -0.012), (0.118, 0.03)],
+             x0, x1, accent, bevel=0.005, seg=2)
+        for k in range(3):
+            z = 0.038 - k * 0.011
+            xa, xb = (0.036, 0.04) if sx > 0 else (-0.04, -0.036)
+            slab("Vent", [(-0.005 + k * 0.004, z + 0.003), (-0.06 + k * 0.004, z + 0.003), (-0.06 + k * 0.004, z - 0.003), (-0.005 + k * 0.004, z - 0.003)], xa, xb, shell, bevel=0.002, seg=1)
+    # Closed trigger guard loop in front of the grip, and the trigger inside it.
+    tube("Guard", [(0, -0.115, -0.03), (0, -0.112, -0.1), (0, -0.075, -0.17), (0, 0.0, -0.195), (0, 0.06, -0.19)], 0.011, shell)
+    slab("Trigger", [(-0.03, -0.034), (-0.005, -0.034), (0.012, -0.1), (0.002, -0.125), (-0.012, -0.11), (-0.016, -0.06)], -0.01, 0.01, trig, bevel=0.006, seg=3)
+    # Hose coupler under the grip: blue ring, black collar, hose.
+    cyl("Coupler1", 0.022, 0.03, Vector((0, 0.103, -0.232)), "z", trig, verts=24, bevel=0.005)
+    cyl("Coupler2", 0.018, 0.035, Vector((0, 0.106, -0.262)), "z", rubber, verts=20, bevel=0.004)
+    tube("Hose", [(0, 0.108, -0.28), (0.01, 0.12, -0.38), (0.08, 0.25, -0.55), (0.2, 0.45, -0.7)], 0.015, hose)
+    # Lance: black tube from the nose, black collar, blue ring and the tool-coloured tip.
+    cyl("LanceNut", 0.024, 0.04, Vector((0, -0.178, Z)), "y", rubber, verts=24, bevel=0.005)
+    cyl("Lance", 0.011, 0.47, Vector((0, -0.42, Z)), "y", rubber, verts=16)
+    cyl("Collar", 0.022, 0.06, Vector((0, -0.66, Z)), "y", rubber, verts=24, bevel=0.006)
+    cyl("Ring", 0.024, 0.02, Vector((0, -0.695, Z)), "y", trig, verts=24, bevel=0.004)
+    cyl("Nozzle", 0.017, 0.022, Vector((0, -0.715, Z)), "y", tip, verts=20, bevel=0.004, r2=0.013)
+
+    # Upgrades (game.ts shows Up_<kind>_<n> once that upgrade reaches level n).
+    # Pressure 1: gauge on top. 3: braided steel sleeve on the lance. 5: a booster tank under it.
+    cyl("Up_pressure_1_case", 0.022, 0.016, Vector((0, -0.03, 0.08)), "z", metal, verts=24, bevel=0.004)
+    cyl("Up_pressure_1_face", 0.018, 0.004, Vector((0, -0.03, 0.089)), "z", dial, verts=24)
+    o = box("Up_pressure_1_needle", -0.002, 0.002, -0.014, 0.0, 0.0905, 0.0925, needle, bevel=0.0)
+    o.rotation_euler = (0, 0, 0.7)
+    o.location = (0, -0.03, 0)
+    o["nosub"] = 1
+    for i in range(7):
+        cyl(f"Up_pressure_3_band{i}", 0.0145, 0.012, Vector((0, -0.24 - i * 0.05, Z)), "y", metal, verts=16, bevel=0.003)
+    cyl("Up_pressure_5_tank", 0.019, 0.13, Vector((0, -0.27, Z - 0.034)), "y", metal, verts=20, bevel=0.008)
+    cyl("Up_pressure_5_capA", 0.021, 0.012, Vector((0, -0.205, Z - 0.034)), "y", brass, verts=20, bevel=0.003)
+    cyl("Up_pressure_5_capB", 0.021, 0.012, Vector((0, -0.335, Z - 0.034)), "y", brass, verts=20, bevel=0.003)
+    # Nozzle 1: brass quick-connect. 3: flared fan tip. 5: big turbo head.
+    cyl("Up_nozzle_1_qc", 0.026, 0.018, Vector((0, -0.622, Z)), "y", brass, verts=24, bevel=0.004)
+    cyl("Up_nozzle_3_fan", 0.019, 0.03, Vector((0, -0.72, Z)), "y", tip, verts=24, bevel=0.003, r2=0.03)
+    cyl("Up_nozzle_5_turbo", 0.034, 0.05, Vector((0, -0.715, Z)), "y", rubber, verts=28, bevel=0.01)
+    cyl("Up_nozzle_5_face", 0.028, 0.012, Vector((0, -0.742, Z)), "y", tip, verts=28, bevel=0.003)
 
     if HANDS:  # gloved hands + sleeves (off: the gun floats on its own)
         # Right hand round the grip. Grip frame: top g0, axis a (down the grip),
