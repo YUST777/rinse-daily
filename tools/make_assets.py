@@ -1605,10 +1605,12 @@ def build_gun():
     tube("Hose", [(0, 0.108, -0.28), (0.01, 0.12, -0.38), (0.08, 0.25, -0.55), (0.2, 0.45, -0.7)], 0.015, hose)
     # Lance: black tube from the nose, black collar, blue ring and the tool-coloured tip.
     cyl("LanceNut", 0.024, 0.04, Vector((0, -0.178, Z)), "y", rubber, verts=24, bevel=0.005)
-    cyl("Lance", 0.011, 0.47, Vector((0, -0.42, Z)), "y", rubber, verts=16)
-    cyl("Collar", 0.022, 0.06, Vector((0, -0.66, Z)), "y", rubber, verts=24, bevel=0.006)
-    cyl("Ring", 0.024, 0.02, Vector((0, -0.695, Z)), "y", trig, verts=24, bevel=0.004)
-    cyl("Nozzle", 0.017, 0.022, Vector((0, -0.715, Z)), "y", tip, verts=20, bevel=0.004, r2=0.013)
+    cyl("Lance", 0.012, 0.44, Vector((0, -0.41, Z)), "y", metal, verts=20, bevel=0.002)
+    cyl("LanceGrip", 0.02, 0.1, Vector((0, -0.25, Z)), "y", rubber, verts=24, bevel=0.008)
+    cyl("Collar", 0.021, 0.05, Vector((0, -0.655, Z)), "y", rubber, verts=24, bevel=0.006)
+    cyl("Ring", 0.023, 0.018, Vector((0, -0.687, Z)), "y", trig, verts=24, bevel=0.004)
+    cyl("Nozzle", 0.019, 0.026, Vector((0, -0.708, Z)), "y", tip, verts=24, bevel=0.004, r2=0.014)
+    cyl("Orifice", 0.006, 0.004, Vector((0, -0.7215, Z)), "y", rubber, verts=12)
 
     # Upgrades (game.ts shows Up_<kind>_<n> once that upgrade reaches level n).
     # Pressure 1: gauge on top. 3: braided steel sleeve on the lance. 5: a booster tank under it.
@@ -1618,11 +1620,11 @@ def build_gun():
     o.rotation_euler = (0, 0, 0.7)
     o.location = (0, -0.03, 0)
     o["nosub"] = 1
-    for i in range(7):
-        cyl(f"Up_pressure_3_band{i}", 0.0145, 0.012, Vector((0, -0.24 - i * 0.05, Z)), "y", metal, verts=16, bevel=0.003)
-    cyl("Up_pressure_5_tank", 0.019, 0.13, Vector((0, -0.27, Z - 0.034)), "y", metal, verts=20, bevel=0.008)
-    cyl("Up_pressure_5_capA", 0.021, 0.012, Vector((0, -0.205, Z - 0.034)), "y", brass, verts=20, bevel=0.003)
-    cyl("Up_pressure_5_capB", 0.021, 0.012, Vector((0, -0.335, Z - 0.034)), "y", brass, verts=20, bevel=0.003)
+    for i in range(6):
+        cyl(f"Up_pressure_3_band{i}", 0.0155, 0.012, Vector((0, -0.33 - i * 0.045, Z)), "y", metal, verts=16, bevel=0.003)
+    cyl("Up_pressure_5_tank", 0.019, 0.13, Vector((0, -0.43, Z - 0.034)), "y", metal, verts=20, bevel=0.008)
+    cyl("Up_pressure_5_capA", 0.021, 0.012, Vector((0, -0.365, Z - 0.034)), "y", brass, verts=20, bevel=0.003)
+    cyl("Up_pressure_5_capB", 0.021, 0.012, Vector((0, -0.495, Z - 0.034)), "y", brass, verts=20, bevel=0.003)
     # Nozzle 1: brass quick-connect. 3: flared fan tip. 5: big turbo head.
     cyl("Up_nozzle_1_qc", 0.026, 0.018, Vector((0, -0.622, Z)), "y", brass, verts=24, bevel=0.004)
     cyl("Up_nozzle_3_fan", 0.019, 0.03, Vector((0, -0.72, Z)), "y", tip, verts=24, bevel=0.003, r2=0.03)
@@ -1690,7 +1692,8 @@ def build_gun():
             m.ratio = 0.35
             bpy.ops.object.modifier_apply(modifier=m.name)
             bpy.ops.object.shade_smooth()
-        elif o.get("nosub"):
+        elif o.get("nosub") or o.name.split("_")[0] in ("LanceNut", "Lance", "LanceGrip", "Collar", "Ring", "Nozzle", "Orifice", "Coupler1", "Coupler2", "Up"):
+            # Lathe-like parts keep their real ends; a subsurf pass would cone them to points.
             bpy.ops.object.shade_smooth_by_angle(angle=math.radians(40))
         else:
             m = o.modifiers.new("smooth", "SUBSURF")
