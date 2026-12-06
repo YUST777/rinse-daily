@@ -1766,32 +1766,39 @@ function pickTile(i: number) {
 $p('pz-info').addEventListener('click', () => {
   const i = plazaPick;
   if (i < 0) return;
-  if (!isClean(plazaTiles, i)) return void ui.toast(`Muddy tile · wash it for +${TILE_PAY} coins`, 'info');
-  if (!online) return void ui.toast('Clean tile', 'info');
+  const card = (name: string, sub: string, who: boolean) => {
+    const av = $p('washer-av');
+    av.textContent = name[0] === 'u' ? name[2]!.toUpperCase() : '?';
+    $p('washer-name').textContent = name;
+    $p('washer-sub').textContent = sub;
+    $p('washer-at').parentElement!.hidden = !who;
+    $p('washer-tiles').parentElement!.hidden = !who;
+    $p('washer-xy').textContent = `${(i % PLAZA_N) + 1}, ${Math.floor(i / PLAZA_N) + 1}`;
+    $p('washer').classList.remove('is-hidden');
+  };
+  if (!isClean(plazaTiles, i)) return card('Still muddy', `Wash it for +${TILE_PAY} coins`, false);
+  if (!online) return card('Clean tile', 'Washer unknown offline', false);
   void fetch(`/api/plaza/tile?i=${i}`)
     .then((r) => (r.ok ? (r.json() as Promise<TileInfo>) : null))
     .catch(() => null)
     .then((t) => {
-      if (!t?.who) return void ui.toast('Clean tile', 'info');
+      if (!t?.who) return card('Clean tile', 'Washer not recorded', false);
+      card(`u/${t.who}`, '', true);
       const ago = (ms: number) => {
         const m = Math.round((Date.now() - ms) / 60000);
         return m < 1 ? 'just now' : m < 60 ? `${m} min ago` : m < 1440 ? `${Math.round(m / 60)} h ago` : `${Math.round(m / 1440)} days ago`;
       };
       const av = $p('washer-av');
-      av.textContent = t.who[0]!.toUpperCase();
       if (t.avatar) {
         const img = new Image();
         img.alt = '';
         img.onload = () => av.replaceChildren(img);
         img.src = t.avatar;
       }
-      $p('washer-name').textContent = `u/${t.who}`;
       const bits = [t.since ? `Redditor since ${new Date(t.since).getFullYear()}` : '', t.karma !== null ? `${t.karma.toLocaleString()} karma` : ''].filter(Boolean);
       $p('washer-sub').textContent = bits.join(' · ');
       $p('washer-at').textContent = t.at ? ago(t.at) : 'Earlier this week';
       $p('washer-tiles').textContent = String(t.tiles);
-      $p('washer-xy').textContent = `${(i % PLAZA_N) + 1}, ${Math.floor(i / PLAZA_N) + 1}`;
-      $p('washer').classList.remove('is-hidden');
     });
 });
 $p('washer-x').addEventListener('click', () => $p('washer').classList.add('is-hidden'));

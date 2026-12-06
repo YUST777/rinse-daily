@@ -1228,6 +1228,8 @@ body.car-round .hud-top {
 .toast { z-index: 40; }
 body:has(.sheet:not(.is-hidden)) .toast { top: max(8px, env(safe-area-inset-top)); left: 50%; translate: -50% -14px; max-width: min(340px, calc(100% - 28px)); }
 body:has(.sheet:not(.is-hidden)) .toast.is-on, body.garden-mode .toast.is-on { translate: -50% 0; }
+body.plaza-mode .toast { top: auto; bottom: calc(max(12px, env(safe-area-inset-bottom)) + 136px); left: 50%; translate: -50% 14px; max-width: min(340px, calc(100% - 28px)); } /* just above the square's bottom bar */
+body.plaza-mode .toast.is-on { translate: -50% 0; }
 body.garden-mode .toast { top: calc(max(14px, env(safe-area-inset-top)) + 52px); left: 50%; translate: -50% -14px; max-width: min(340px, calc(100% - 28px)); } /* no clean meter to clear */
 /* ---- Result tiles: four square buttons, each opens one panel. */
 .tiles {
@@ -1651,6 +1653,7 @@ body.plaza-tile .hud-garden, body.plaza-tile .edge-knob { display: none !importa
 .washer-sub { font-size: 13px; font-weight: 600; color: var(--mute); }
 .washer-rows { width: 100%; margin: 16px 0 0; padding-top: 8px; border-top: 1px solid var(--line); }
 .washer-rows div { display: flex; justify-content: space-between; padding: 8px 0; font-size: 15px; }
+.washer-rows div[hidden] { display: none; }
 .washer-rows dt { color: var(--mute); font-weight: 600; }
 .washer-rows dd { margin: 0; color: var(--foam); font-weight: 800; font-variant-numeric: tabular-nums; }
 
