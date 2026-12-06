@@ -1543,7 +1543,7 @@ body.plaza-tile .hud-garden, body.plaza-tile .edge-knob { display: none !importa
   position: fixed;
   inset: 0;
   z-index: 50;
-  background: radial-gradient(circle at 50% 50%, #1b2430 0%, #0c1218 75%);
+  background: linear-gradient(#24527c, #3f7fb3 55%, #6aa6d4); /* deep sky: you pass up through it, no flash */
   opacity: 0;
   pointer-events: none;
   transition: opacity 700ms cubic-bezier(0.2, 0.7, 0.2, 1);

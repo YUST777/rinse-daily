@@ -1569,6 +1569,38 @@ const curtain = (on: boolean) => {
   return new Promise((r) => setTimeout(r, on ? 470 : 0));
 };
 let plazaFrom: { pos: THREE.Vector3; target: THREE.Vector3 } | null = null;
+// Way out of a place: rise and tip the view up into the sky, speeding up into the fade.
+function skyward(ms = 700) {
+  const p0 = camera.position.clone();
+  const t0 = controls.target.clone();
+  const p1 = p0.clone().setY(p0.y + 5);
+  const t1 = p1.clone().add(new THREE.Vector3(t0.x - p0.x, 0, t0.z - p0.z).setLength(2)).setY(p1.y + 6);
+  sfx.whoosh(ms);
+  flying = true; // the orbit controls keep their hands off meanwhile
+  controls.autoRotate = false;
+  const start = performance.now();
+  return new Promise<void>((done) => {
+    const step = () => {
+      const k = Math.min(1, (performance.now() - start) / ms);
+      camera.position.lerpVectors(p0, p1, k * k);
+      controls.target.lerpVectors(t0, t1, k * k);
+      camera.lookAt(controls.target);
+      if (k < 1) requestAnimationFrame(step);
+      else {
+        flying = false;
+        done();
+      }
+    };
+    step();
+  });
+}
+// Leave through the sky: the rise runs, the sky-blue fade closes over its last part.
+async function outThroughSky() {
+  const up = skyward();
+  await new Promise((r) => setTimeout(r, 250));
+  await curtain(true);
+  await up;
+}
 
 async function enterPlaza() {
   if (plazaMode) return;
@@ -1577,7 +1609,7 @@ async function enterPlaza() {
   plazaMode = true;
   controls.enabled = false;
   plazaFrom = { pos: camera.position.clone(), target: controls.target.clone() };
-  await curtain(true);
+  await outThroughSky();
   try {
     $p('result').classList.add('is-hidden');
     document.body.classList.add('garden-mode', 'plaza-mode'); // same HUD swap as the garden
@@ -1591,8 +1623,8 @@ async function enterPlaza() {
     }
     hideWorld(true);
     plazaLight(true);
-    // Start high over the square and settle down into the overview as the fade clears.
-    camera.position.copy(PLAZA_VIEW.pos).add(new THREE.Vector3(0, 6, -6));
+    // Start high over the square, looking down, and drop into the overview as the fade clears.
+    camera.position.copy(PLAZA_VIEW.pos).add(new THREE.Vector3(0, 16, -3));
     controls.target.copy(PLAZA_VIEW.target);
     controls.update();
     $p('plaza-hud').classList.remove('is-hidden');
@@ -1603,7 +1635,7 @@ async function enterPlaza() {
   } finally {
     void curtain(false); // the fade always lifts, even if something above threw
   }
-  await fly(PLAZA_VIEW.pos, PLAZA_VIEW.target, 1500);
+  await fly(PLAZA_VIEW.pos, PLAZA_VIEW.target, 1900);
   syncPick();
   controls.enabled = true;
 }
@@ -1614,7 +1646,7 @@ async function leavePlaza(to?: () => Promise<void>) {
   pickTile(-1);
   controls.enabled = false;
   clearInterval(plazaPoll);
-  await curtain(true);
+  await outThroughSky();
   try {
     plazaMode = false;
     hideWorld(false);
@@ -1624,9 +1656,9 @@ async function leavePlaza(to?: () => Promise<void>) {
     $p('plaza-hud').classList.add('is-hidden');
     $p('plaza-who').classList.add('is-hidden');
     if (plazaFrom) {
-      camera.position.copy(plazaFrom.pos);
+      camera.position.copy(plazaFrom.pos).add(new THREE.Vector3(0, 9, 0)); // come back down out of the sky
       controls.target.copy(plazaFrom.target);
-      controls.update();
+      camera.lookAt(controls.target);
     }
   } finally {
     void curtain(false); // the fade always lifts, even if something above threw
@@ -1636,6 +1668,7 @@ async function leavePlaza(to?: () => Promise<void>) {
     return void to();
   }
   if (!resumeShift()) {
+    if (plazaFrom) await fly(plazaFrom.pos, plazaFrom.target, 1300);
     controls.enabled = true;
     if (lastResult) showResult({ ...lastResult });
   }
