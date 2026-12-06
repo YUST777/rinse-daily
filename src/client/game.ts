@@ -1538,10 +1538,21 @@ function hideWorld(on: boolean) {
     }
 }
 
+// Scene swaps happen behind a quick warm fade, so the bay never pops out mid-flight.
+const curtain = (on: boolean) => {
+  $p('curtain').classList.toggle('is-on', on);
+  return new Promise((r) => setTimeout(r, 320));
+};
+let plazaFrom: { pos: THREE.Vector3; target: THREE.Vector3 } | null = null;
+
 async function enterPlaza() {
+  if (plazaMode || flying) return;
+  plazaMode = true;
+  controls.enabled = false;
+  plazaFrom = { pos: camera.position.clone(), target: controls.target.clone() };
+  await curtain(true);
   $p('result').classList.add('is-hidden');
   document.body.classList.add('garden-mode', 'plaza-mode'); // same HUD swap as the garden
-  plazaMode = true;
   controls.autoRotate = false;
   plazaControls(true);
   controls.minDistance = 8;
@@ -1552,28 +1563,45 @@ async function enterPlaza() {
   }
   hideWorld(true);
   plazaLight(true);
+  // Start high over the square and settle down into the overview as the fade clears.
+  camera.position.copy(PLAZA_VIEW.pos).add(new THREE.Vector3(0, 9, -9));
+  controls.target.copy(PLAZA_VIEW.target);
+  controls.update();
   $p('plaza-hud').classList.remove('is-hidden');
   drawPlazaHud();
   void plazaFetch().then((r) => r && plazaApply(r));
   plazaPoll = window.setInterval(() => void plazaFetch().then((r) => r && plazaMode && plazaApply(r)), 5000);
-  await fly(PLAZA_VIEW.pos, PLAZA_VIEW.target, 1300);
+  void curtain(false);
+  await fly(PLAZA_VIEW.pos, PLAZA_VIEW.target, 1100);
   controls.enabled = true;
 }
 
-function leavePlaza() {
+async function leavePlaza() {
   if (plazaTile >= 0) return void endTile(false); // Back from a close-up returns to the square
-  plazaMode = false;
+  if (!plazaMode || flying) return;
+  controls.enabled = false;
   clearInterval(plazaPoll);
+  await curtain(true);
+  plazaMode = false;
   hideWorld(false);
   plazaLight(false);
   plazaControls(false);
   document.body.classList.remove('garden-mode', 'plaza-mode');
   $p('plaza-hud').classList.add('is-hidden');
   $p('plaza-who').classList.add('is-hidden');
-  if (!resumeShift() && lastResult) showResult({ ...lastResult });
+  if (plazaFrom) {
+    camera.position.copy(plazaFrom.pos);
+    controls.target.copy(plazaFrom.target);
+    controls.update();
+  }
+  void curtain(false);
+  if (!resumeShift()) {
+    controls.enabled = true;
+    if (lastResult) showResult({ ...lastResult });
+  }
 }
 $p('square-go').addEventListener('click', () => void enterPlaza());
-$p('plaza-back').addEventListener('click', leavePlaza);
+$p('plaza-back').addEventListener('click', () => void leavePlaza());
 
 // The tile as a job: its own washable slab painted the mural's color, set over the tile.
 function tileJob(i: number): Job {

@@ -1521,3 +1521,18 @@ body.plaza-tile .hud-garden, body.plaza-tile .edge-knob { display: none !importa
   position: absolute; transform: translate(-50%, -130%); padding: 8px 12px; border-radius: 12px; pointer-events: none;
   background: var(--panel-solid); border: 1px solid var(--line); font-size: 13px; font-weight: 800; white-space: nowrap;
 }
+
+/* Scene-swap fade (bay <-> Town Square). */
+.curtain {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  background: #f3d9b8;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 300ms ease;
+}
+.curtain.is-on {
+  opacity: 1;
+  pointer-events: auto;
+}
