@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { PLAZA_N, REFILL_S, TANK, isClean, isTile, plazaWeek, tankNow, washTile } from './plaza.ts';
+import { PLAZA_N, hourRate, isClean, isTile, plazaWeek, washTile } from './plaza.ts';
 
 test('wash cleans one tile, the rest stays mud', () => {
   const t = washTile('', 5);
@@ -13,11 +13,10 @@ test('weeks roll over on Monday UTC', () => {
   assert.equal(plazaWeek(Date.UTC(2026, 11, 7, 1)), plazaWeek(Date.UTC(2026, 11, 6, 23)) + 1);
 });
 
-test('tank refills over time and caps', () => {
-  assert.equal(tankNow(null), TANK);
-  assert.equal(tankNow(`0,1000`, 1000 + REFILL_S * 3000), 3);
-  assert.equal(tankNow(`5,0`, 1e12), TANK);
-  assert.equal(tankNow('junk'), TANK);
+test('hour rate blends the last hour out as this one fills', () => {
+  assert.equal(hourRate(10, 60, 0), 70);
+  assert.equal(hourRate(10, 60, 30), 40);
+  assert.equal(hourRate(10, 60, 60), 10);
 });
 
 test('rejects bad tiles', () => {

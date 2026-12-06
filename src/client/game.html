@@ -108,10 +108,16 @@
     <div class="garden-hud plaza-hud is-hidden" id="plaza-hud">
       <button class="garden-back" id="plaza-back" aria-label="Back to results"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7" /></svg>Back</button>
       <div class="plaza-title"><b>Town Square · this week</b><small id="plaza-count">Mural 0% revealed</small></div>
-      <div class="plaza-bar">
-        <p class="plaza-hint">Hold on the mud to blast it off</p>
-        <div class="plaza-tank" id="plaza-tank"><i></i><span id="plaza-tank-n"></span></div>
+      <div class="plaza-stats" aria-live="polite">
+        <div class="plaza-live"><i class="dot"></i><b id="plaza-online">1</b> cleaning now</div>
+        <dl>
+          <div><dt>Pace</dt><dd id="plaza-rate">0/h</dd></div>
+          <div><dt>Done in</dt><dd id="plaza-eta">–</dd></div>
+          <div><dt>Yours</dt><dd id="plaza-mine">0</dd></div>
+        </dl>
+        <small id="plaza-pace"></small>
       </div>
+      <p class="plaza-hint">Tap a muddy tile to wash it</p>
       <div class="plaza-who is-hidden" id="plaza-who"></div>
     </div>
 

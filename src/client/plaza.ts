@@ -7,6 +7,34 @@ import type { GLTF } from 'three/addons/loaders/GLTFLoader.js';
 import { PLAZA_N, isClean } from '../shared/plaza';
 
 export const PLAZA_CENTER = new THREE.Vector3(0, 0, 60);
+
+// One tile as a washable job mesh (wash.ts): a slab with its own mask layout in uv1
+// (the top gets most of the texture; the sides share a strip) and part 0 in the vertex
+// color red channel, the way the Blender pipeline tags parts.
+export function tileGeometry() {
+  const g = new THREE.BoxGeometry(TILE * 0.92, 0.1, TILE * 0.92);
+  const uv = g.getAttribute('uv');
+  const uv1 = new Float32Array(uv.count * 2);
+  // Box faces in order: +x, -x, +y (top), -y, +z, -z; four corners each.
+  const rects = [
+    [0.02, 0.02, 0.18, 0.2],
+    [0.21, 0.02, 0.18, 0.2],
+    [0.02, 0.25, 0.96, 0.73],
+    [0.4, 0.02, 0.18, 0.2],
+    [0.59, 0.02, 0.18, 0.2],
+    [0.78, 0.02, 0.18, 0.2],
+  ];
+  for (let v = 0; v < uv.count; v++) {
+    const [x, y, w, h] = rects[Math.floor(v / 4)]!;
+    uv1[v * 2] = x! + uv.getX(v) * w!;
+    uv1[v * 2 + 1] = y! + uv.getY(v) * h!;
+  }
+  g.setAttribute('uv1', new THREE.BufferAttribute(uv1, 2));
+  g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(uv.count * 3).map((_, k) => (k % 3 === 0 ? 0.5 / 16 : 0)), 3));
+  g.clearGroups();
+  g.addGroup(0, g.index!.count, 0);
+  return g;
+}
 const TILE = 0.5;
 const SIZE = PLAZA_N * TILE;
 const TOP = 0.08; // tile top above the ground
@@ -18,6 +46,16 @@ const M = {
   stone: mat(0x6d6a66, 0.9),
   grout: mat(0x3a3029, 1),
   roof: mat(0xf6f8fb, 0.8),
+  brick: mat(0xa9573f),
+  stoneW: mat(0xcfc6b8),
+  clock: mat(0xfff6dc, 0.5, 0.35),
+  hand: mat(0x2a2522),
+  pine: mat(0x2f6b43),
+  trunk: mat(0x6a4529),
+  wood: mat(0x9a6a40),
+  red: mat(0xd23b34, 0.6),
+  white: mat(0xf7f3ea, 0.7),
+  wreath: mat(0x2f7a3c),
   door: mat(0x6b3f22),
   window: mat(0xffd27a, 0.6, 1.6),
   post: mat(0x2f3338, 0.5),
@@ -89,10 +127,15 @@ export class Plaza {
         const along = k * 5.2 + ((h * 37) % 5) * 0.2;
         const x = side === 0 ? along : side === 1 ? R : -R;
         const z = side === 0 ? R : along;
+        if (side === 0 && k === 0) {
+          g.add(clockTower(x, z + 0.6));
+          continue;
+        }
         g.add(house(x, z, rot, 4 + (h % 3) * 0.5, 3.4 + ((h * 5) % 3) * 0.9, WALLS[h % WALLS.length]!));
         h++;
       }
     }
+    decorate(g, SIZE / 2);
     // Lamp posts at the corners.
     for (const [x, z] of [
       [-1, -1],
@@ -176,29 +219,15 @@ export class Plaza {
     return d[i]!;
   }
 
-  dirtAt(i: number) {
-    return (this.dirt.array as Float32Array)[i]!;
-  }
-
   // Put the crust back (a wash the server refused).
   muddy(i: number) {
     (this.dirt.array as Float32Array)[i] = 1;
     this.dirt.needsUpdate = true;
   }
 
-  // Tiles near a world point with how close each is (1 at the center, 0 at radius r).
-  near(p: THREE.Vector3, r: number): [number, number][] {
-    const out: [number, number][] = [];
-    const cx = (p.x - PLAZA_CENTER.x + SIZE / 2) / TILE;
-    const cz = (p.z - PLAZA_CENTER.z + SIZE / 2) / TILE;
-    const k = Math.ceil(r / TILE);
-    for (let z = Math.floor(cz) - k; z <= Math.floor(cz) + k; z++)
-      for (let x = Math.floor(cx) - k; x <= Math.floor(cx) + k; x++) {
-        if (x < 0 || z < 0 || x >= PLAZA_N || z >= PLAZA_N) continue;
-        const w = 1 - (Math.hypot(x + 0.5 - cx, z + 0.5 - cz) * TILE) / r;
-        if (w > 0) out.push([z * PLAZA_N + x, w]);
-      }
-    return out;
+  // The mural color under tile i (linear), the paint for its close-up wash.
+  colorOf(i: number) {
+    return this.art.getColorAt(i, new THREE.Color());
   }
 
   // The tile under a ray, or -1.
@@ -239,4 +268,144 @@ function house(x: number, z: number, ry: number, w: number, h: number, wall: num
     }
   body.castShadow = roof.castShadow = true;
   return g;
+}
+
+// A clock tower behind the middle of the far side: tall enough to read over the houses.
+function clockTower(x: number, z: number) {
+  const g = new THREE.Group();
+  g.position.set(x, 0, z);
+  const shaft = new THREE.Mesh(new THREE.BoxGeometry(3.4, 10, 3.4), M.brick);
+  shaft.position.y = 5;
+  const band = new THREE.Mesh(new THREE.BoxGeometry(3.7, 0.4, 3.7), M.stoneW);
+  band.position.y = 7.6;
+  const top = new THREE.Mesh(new THREE.BoxGeometry(3.7, 0.3, 3.7), M.stoneW);
+  top.position.y = 10.1;
+  const roof = new THREE.Mesh(new THREE.ConeGeometry(2.8, 3.6, 4), M.roof);
+  roof.position.y = 12;
+  roof.rotation.y = Math.PI / 4;
+  const face = new THREE.Mesh(new THREE.CylinderGeometry(1.05, 1.05, 0.12, 32), M.clock);
+  face.rotation.x = Math.PI / 2;
+  face.position.set(0, 8.9, -1.76);
+  const h1 = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.65, 0.06), M.hand);
+  h1.position.set(0, 9.15, -1.85);
+  const h2 = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.1, 0.06), M.hand);
+  h2.position.set(0.22, 8.9, -1.85);
+  const door = new THREE.Mesh(new THREE.BoxGeometry(1.1, 2, 0.1), M.door);
+  door.position.set(0, 1, -1.72);
+  const wreath = new THREE.Mesh(new THREE.TorusGeometry(0.55, 0.16, 8, 20), M.wreath);
+  wreath.position.set(0, 3, -1.78);
+  for (const m of [shaft, roof]) m.castShadow = true;
+  g.add(shaft, band, top, roof, face, h1, h2, door, wreath);
+  for (const s of [-1, 1]) {
+    const w = new THREE.Mesh(new THREE.BoxGeometry(0.6, 1, 0.06), M.window);
+    w.position.set(s * 0.9, 5, -1.73);
+    g.add(w);
+  }
+  return g;
+}
+
+// A snowy pine: three stacked cones, each with a white cap.
+function pine(x: number, z: number, s: number) {
+  const g = new THREE.Group();
+  g.position.set(x, 0, z);
+  g.scale.setScalar(s);
+  const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.2, 0.8, 6), M.trunk);
+  trunk.position.y = 0.4;
+  g.add(trunk);
+  for (let k = 0; k < 3; k++) {
+    const r = 1.3 - k * 0.32;
+    const cone = new THREE.Mesh(new THREE.ConeGeometry(r, 1.5, 9), M.pine);
+    cone.position.y = 1.2 + k * 0.85;
+    cone.castShadow = true;
+    const cap = new THREE.Mesh(new THREE.ConeGeometry(r * 0.55, 0.6, 9), M.snow);
+    cap.position.y = 1.7 + k * 0.85;
+    g.add(cone, cap);
+  }
+  return g;
+}
+
+// A market stall: a counter, posts and a red-and-white striped awning.
+function stall(x: number, z: number, ry: number) {
+  const g = new THREE.Group();
+  g.position.set(x, 0, z);
+  g.rotation.y = ry;
+  const counter = new THREE.Mesh(new THREE.BoxGeometry(2.6, 1, 1), M.wood);
+  counter.position.y = 0.5;
+  g.add(counter);
+  for (const sx of [-1.2, 1.2])
+    for (const sz of [-0.45, 0.45]) {
+      const post = new THREE.Mesh(new THREE.BoxGeometry(0.1, 2.3, 0.1), M.wood);
+      post.position.set(sx, 1.15, sz);
+      g.add(post);
+    }
+  for (let k = 0; k < 6; k++) {
+    const stripe = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.08, 1.5), k % 2 ? M.white : M.red);
+    stripe.position.set(-1.15 + k * 0.46, 2.4, -0.15);
+    stripe.rotation.x = -0.25;
+    g.add(stripe);
+  }
+  for (let k = 0; k < 4; k++) {
+    const goods = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.3, 0.4), [M.red, M.white, M.wreath, M.clock][k]!);
+    goods.position.set(-0.9 + k * 0.6, 1.15, 0);
+    g.add(goods);
+  }
+  return g;
+}
+
+function bench(x: number, z: number, ry: number) {
+  const g = new THREE.Group();
+  g.position.set(x, 0, z);
+  g.rotation.y = ry;
+  const seat = new THREE.Mesh(new THREE.BoxGeometry(1.8, 0.08, 0.5), M.wood);
+  seat.position.y = 0.45;
+  const back = new THREE.Mesh(new THREE.BoxGeometry(1.8, 0.4, 0.06), M.wood);
+  back.position.set(0, 0.75, 0.24);
+  const snow = new THREE.Mesh(new THREE.BoxGeometry(1.7, 0.05, 0.44), M.snow);
+  snow.position.y = 0.51;
+  g.add(seat, back, snow);
+  for (const s of [-0.75, 0.75]) {
+    const leg = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.45, 0.45), M.post);
+    leg.position.set(s, 0.22, 0);
+    g.add(leg);
+  }
+  return g;
+}
+
+// Around the square: pines, stalls, benches, and strings of colored bulbs that sag
+// between the corners over the far and side edges.
+function decorate(g: THREE.Group, e: number) {
+  for (const [x, z, s] of [
+    [e + 2.5, e + 2.5, 1.4],
+    [-e - 2.5, e + 2.5, 1.5],
+    [e + 3.5, -e + 2, 1.2],
+    [-e - 3.5, -e + 2, 1.3],
+    [e + 2.2, -e - 2.5, 1.1],
+    [-e - 2.2, -e - 2.5, 1.2],
+    [8, e + 7.5, 1.8],
+    [-9, e + 7.5, 1.7],
+  ] as const)
+    g.add(pine(x, z, s));
+  g.add(stall(e + 1.6, -4, -Math.PI / 2), stall(-e - 1.6, 4, Math.PI / 2));
+  g.add(bench(e + 1.3, 5, -Math.PI / 2), bench(-e - 1.3, -5, Math.PI / 2), bench(-5, e + 1.3, 0), bench(5, e + 1.3, 0));
+  const colors = [0xff5a4f, 0xffd24a, 0x5aa8ff, 0x6fe08a, 0xff8fd0];
+  const pts: THREE.Vector3[] = [];
+  const run = (a: THREE.Vector3, b: THREE.Vector3) => {
+    const n = Math.round(a.distanceTo(b) / 0.7);
+    for (let k = 0; k <= n; k++) {
+      const t = k / n;
+      pts.push(a.clone().lerp(b, t).setY(THREE.MathUtils.lerp(a.y, b.y, t) - Math.sin(t * Math.PI) * 1.1));
+    }
+  };
+  const c = (x: number, z: number) => new THREE.Vector3(x * (e + 0.5), 3.4, z * (e + 0.5));
+  run(c(-1, 1), c(1, 1));
+  run(c(1, 1), c(1, -1));
+  run(c(-1, -1), c(-1, 1));
+  const bulb = new THREE.InstancedMesh(new THREE.SphereGeometry(0.09, 8, 6), new THREE.MeshBasicMaterial({ color: 0xffffff }), pts.length);
+  const m = new THREE.Matrix4();
+  const col = new THREE.Color();
+  pts.forEach((p, k) => {
+    bulb.setMatrixAt(k, m.makeTranslation(p.x, p.y, p.z));
+    bulb.setColorAt(k, col.set(colors[k % colors.length]!));
+  });
+  g.add(bulb);
 }

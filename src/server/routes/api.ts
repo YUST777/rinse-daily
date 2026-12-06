@@ -1,7 +1,7 @@
 import { Hono } from 'hono';
 import { context, media, redis, reddit, settings } from '@devvit/web/server';
 import type { FinishRequest, FinishResponse, RecapResponse, ShareResponse, Top, GardenRequest, GardenResponse, InitResponse, Levels, OvertimeRequest, OvertimeResponse, Result, UpgradeRequest, UpgradeResponse, SkinRequest, SkinResponse, PlazaRequest, PlazaResponse } from '../../shared/api';
-import { TANK, isClean, isTile, plazaWeek, tankNow } from '../../shared/plaza';
+import { MIN_TILE_S, ONLINE_S, TILE_PAY, hourRate, isClean, isTile, plazaWeek } from '../../shared/plaza';
 import { applyGarden, readGarden, seedDrop, type SeedKind } from '../../shared/garden';
 import { OVERTIME_CAP, OVERTIME_MODELS, SHARE_BONUS, UPGRADES, dayKey, overtimePay, shiftFor } from '../../shared/daily';
 import { postDate } from '../core/post';
@@ -388,17 +388,34 @@ api.post('/skin', async (c) => {
 });
 
 // Town Square: setRange writes one tile in place, so two players washing at once never
-// overwrite each other's tiles.
+// overwrite each other's tiles. Presence is a sorted set of who polled lately.
 const plazaKey = (w: number) => `plaza:${w}`;
 async function plazaState(username: string | undefined, who?: number): Promise<PlazaResponse> {
   const w = plazaWeek();
-  const [tiles, count, tank, by] = await Promise.all([
+  const now = Date.now();
+  const hour = Math.floor(now / 3600_000);
+  if (username) {
+    await redis.zAdd('plaza:online', { member: username, score: now });
+    void redis.zRemRangeByScore('plaza:online', 0, now - ONLINE_S * 1000);
+  }
+  const [tiles, count, online, h0, h1, mine, by] = await Promise.all([
     redis.get(plazaKey(w)),
     redis.get(`${plazaKey(w)}:n`),
-    username ? redis.get(`plaza:tank:${username}`) : Promise.resolve(undefined),
+    redis.zCard('plaza:online'),
+    redis.get(`plaza:h:${hour}`),
+    redis.get(`plaza:h:${hour - 1}`),
+    username ? redis.hGet(`${plazaKey(w)}:by`, username) : Promise.resolve(undefined),
     who !== undefined ? redis.hGet(`${plazaKey(w)}:who`, String(who)) : Promise.resolve(undefined),
   ]);
-  return { type: 'plaza', tiles: tiles ?? '', count: Number(count ?? 0), tank: tankNow(tank), ...(who !== undefined ? { who: by ?? null } : {}) };
+  return {
+    type: 'plaza',
+    tiles: tiles ?? '',
+    count: Number(count ?? 0),
+    online: Math.max(online, username ? 1 : 0),
+    rate: Math.round(hourRate(Number(h0 ?? 0), Number(h1 ?? 0), (now / 60_000) % 60)),
+    mine: Number(mine ?? 0),
+    ...(who !== undefined ? { who: by ?? null } : {}),
+  };
 }
 
 api.get('/plaza', async (c) => {
@@ -410,19 +427,23 @@ api.get('/plaza', async (c) => {
 api.post('/plaza', async (c) => {
   const username = await reddit.getCurrentUsername();
   if (!username) return c.json<ErrorResponse>({ status: 'error', message: 'log in to wash the square' }, 401);
-  const body = await c.req.json<PlazaRequest>();
-  const asked = Array.isArray(body.tiles) ? [...new Set(body.tiles.filter(isTile))].slice(0, TANK) : [];
-  if (!asked.length) return c.json<ErrorResponse>({ status: 'error', message: 'bad tiles' }, 400);
+  const { i } = await c.req.json<PlazaRequest>();
+  if (!isTile(i)) return c.json<ErrorResponse>({ status: 'error', message: 'bad tile' }, 400);
+  const now = Date.now();
+  const last = Number((await redis.get(`plaza:last:${username}`)) ?? 0);
   const before = await plazaState(username);
-  // Only muddy tiles, and only as many as the tank holds.
-  const wash = asked.filter((i) => !isClean(before.tiles, i)).slice(0, Math.floor(before.tank));
-  if (!wash.length) return c.json<PlazaResponse>(before);
+  if (now - last < MIN_TILE_S * 1000 || isClean(before.tiles, i)) return c.json<PlazaResponse>(before);
   const w = plazaWeek();
-  await redis.set(`plaza:tank:${username}`, `${before.tank - wash.length},${Date.now()}`);
-  await Promise.all([
-    ...wash.map((i) => redis.setRange(plazaKey(w), i, '1')),
-    redis.incrBy(`${plazaKey(w)}:n`, wash.length),
-    redis.hSet(`${plazaKey(w)}:who`, Object.fromEntries(wash.map((i) => [String(i), username]))),
+  const hourKey = `plaza:h:${Math.floor(now / 3600_000)}`;
+  await redis.set(`plaza:last:${username}`, String(now));
+  const [, , , , , , coins] = await Promise.all([
+    redis.setRange(plazaKey(w), i, '1'),
+    redis.incrBy(`${plazaKey(w)}:n`, 1),
+    redis.hSet(`${plazaKey(w)}:who`, { [String(i)]: username }),
+    redis.hIncrBy(`${plazaKey(w)}:by`, username, 1),
+    redis.incrBy(hourKey, 1),
+    redis.expire(hourKey, 3 * 3600),
+    redis.hIncrBy(userKey(username), 'coins', TILE_PAY),
   ]);
-  return c.json<PlazaResponse>(await plazaState(username));
+  return c.json<PlazaResponse>({ ...(await plazaState(username)), coins });
 });
