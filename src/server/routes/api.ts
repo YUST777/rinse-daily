@@ -1,6 +1,7 @@
 import { Hono } from 'hono';
 import { context, media, redis, reddit, settings } from '@devvit/web/server';
-import type { FinishRequest, FinishResponse, RecapResponse, ShareResponse, Top, GardenRequest, GardenResponse, InitResponse, Levels, OvertimeRequest, OvertimeResponse, Result, UpgradeRequest, UpgradeResponse, SkinRequest, SkinResponse } from '../../shared/api';
+import type { FinishRequest, FinishResponse, RecapResponse, ShareResponse, Top, GardenRequest, GardenResponse, InitResponse, Levels, OvertimeRequest, OvertimeResponse, Result, UpgradeRequest, UpgradeResponse, SkinRequest, SkinResponse, PlazaRequest, PlazaResponse } from '../../shared/api';
+import { PLAZA_COOLDOWN_S, isPaint, isTile, plazaWeek } from '../../shared/plaza';
 import { applyGarden, readGarden, seedDrop, type SeedKind } from '../../shared/garden';
 import { OVERTIME_CAP, OVERTIME_MODELS, SHARE_BONUS, UPGRADES, dayKey, overtimePay, shiftFor } from '../../shared/daily';
 import { postDate } from '../core/post';
@@ -384,4 +385,43 @@ api.post('/skin', async (c) => {
   const coins = me.coins - cost;
   await redis.hSet(userKey(username), { coins: String(coins), skins: skins.join(','), skin });
   return c.json<SkinResponse>({ type: 'skin', coins, skins, skin });
+});
+
+// Town Square: setRange writes one tile in place, so two players washing at once never
+// overwrite each other's tiles.
+const plazaKey = (w: number) => `plaza:${w}`;
+async function plazaState(username: string | undefined, who?: number): Promise<PlazaResponse> {
+  const w = plazaWeek();
+  const [tiles, count, cd, by] = await Promise.all([
+    redis.get(plazaKey(w)),
+    redis.get(`${plazaKey(w)}:n`),
+    username ? redis.get(`plaza:cd:${username}`) : Promise.resolve(undefined),
+    who !== undefined ? redis.hGet(`${plazaKey(w)}:who`, String(who)) : Promise.resolve(undefined),
+  ]);
+  const wait = cd ? Math.max(0, Math.ceil((Number(cd) - Date.now()) / 1000)) : 0;
+  return { type: 'plaza', tiles: tiles ?? '', count: Number(count ?? 0), wait, ...(who !== undefined ? { who: by ?? null } : {}) };
+}
+
+api.get('/plaza', async (c) => {
+  const username = await reddit.getCurrentUsername();
+  const i = Number(c.req.query('who'));
+  return c.json<PlazaResponse>(await plazaState(username, isTile(i) ? i : undefined));
+});
+
+api.post('/plaza', async (c) => {
+  const username = await reddit.getCurrentUsername();
+  if (!username) return c.json<ErrorResponse>({ status: 'error', message: 'log in to wash the square' }, 401);
+  const { i, c: paint } = await c.req.json<PlazaRequest>();
+  if (!isTile(i) || !isPaint(paint)) return c.json<ErrorResponse>({ status: 'error', message: 'bad tile' }, 400);
+  const before = await plazaState(username);
+  if (before.wait > 0) return c.json<PlazaResponse>(before);
+  const w = plazaWeek();
+  const until = Date.now() + PLAZA_COOLDOWN_S * 1000;
+  await redis.set(`plaza:cd:${username}`, String(until), { expiration: new Date(until) });
+  await Promise.all([
+    redis.setRange(plazaKey(w), i, String(paint + 1)),
+    redis.incrBy(`${plazaKey(w)}:n`, 1),
+    redis.hSet(`${plazaKey(w)}:who`, { [String(i)]: username }),
+  ]);
+  return c.json<PlazaResponse>(await plazaState(username));
 });

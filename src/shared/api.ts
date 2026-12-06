@@ -55,3 +55,8 @@ export type UpgradeResponse = { type: 'upgrade'; coins: number; levels: Levels }
 // Washer skin: buys it if not owned yet, then puts it in hand.
 export type SkinRequest = { skin: SkinId };
 export type SkinResponse = { type: 'skin'; coins: number; skins: SkinId[]; skin: SkinId };
+
+// Town Square (shared/plaza.ts): the week's tiles, how many washes so far, and how many
+// seconds until you may wash again. who: the last washer of the tile asked about.
+export type PlazaResponse = { type: 'plaza'; tiles: string; count: number; wait: number; who?: string | null };
+export type PlazaRequest = { i: number; c: number };
