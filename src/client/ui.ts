@@ -1,3 +1,4 @@
+import { crewGoal } from '../shared/daily';
 // Every DOM touch for the game screen lives here, so game.ts stays about the game.
 import type { Result, Top } from '../shared/api';
 import type { UpgradeKind } from '../shared/daily';
@@ -7,7 +8,7 @@ let hintFade = 0;
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 
 type PartRow = { name: string; pct: number; done: boolean; active: boolean };
-type ShopRow = { kind: UpgradeKind; label: string; level: number; max: number; cost: number; afford: boolean };
+type ShopRow = { kind: UpgradeKind; label: string; level: number; max: number; cost: number; was: number; afford: boolean };
 export type SkinRow = { id: SkinId; label: string; cost: number; owned: boolean; on: boolean; afford: boolean; colors: readonly [number, number, number] };
 const hex = (c: number) => `#${c.toString(16).padStart(6, '0')}`;
 
@@ -261,11 +262,13 @@ export const ui = {
   // Shift preview shown during the opening fly-through.
   // Daily crew goal (intro and results): today's finishers toward the next milestone.
   crew(n: number) {
-    const goal = [10, 25, 50, 100, 250, 500].find((g) => g > n) ?? Math.ceil((n + 1) / 1000) * 1000;
+    const { goal, off, next } = crewGoal(n);
+    const sale = off === 25 ? 'Gear 25% off today' : off ? `Gear ${off}% off · next goal ${next}%` : `Goal unlocks ${next}% off gear`;
     document.querySelectorAll<HTMLElement>('.crew-goal').forEach((el) => {
       el.querySelector('.crew-n')!.textContent = n.toLocaleString();
       el.querySelector('.crew-of')!.textContent = goal.toLocaleString();
       el.querySelector<HTMLElement>('.crew-fill')!.style.width = `${(n / goal) * 100}%`;
+      el.querySelector('.crew-sale')!.textContent = sale;
     });
   },
 
@@ -336,7 +339,7 @@ export const ui = {
           (s) => `<button class="upgrade" data-kind="${s.kind}" ${s.afford ? '' : 'disabled'}>
   <span class="up-name"><img class="ic" src="/icons/${s.kind}.webp" width="30" height="30" alt="" />${s.label}</span>
   <span class="up-pips">${Array.from({ length: s.max }, (_, i) => `<i class="${i < s.level ? 'on' : ''}"></i>`).join('')}</span>
-  <span class="up-cost">${s.level >= s.max ? 'Maxed' : `<i class="coin"></i>${s.cost}`}</span>
+  <span class="up-cost">${s.level >= s.max ? 'Maxed' : `${s.was > s.cost ? `<s>${s.was}</s>` : ''}<i class="coin"></i>${s.cost}`}</span>
 </button>`
         )
         .join('') +

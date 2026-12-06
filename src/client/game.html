@@ -41,6 +41,13 @@
         </div>
       </header>
 
+      <!-- Crew goal, stream-goal style: today's finishers; every goal reached puts gear on sale. -->
+      <div class="crew-goal crew-hud">
+        <span>Crew goal</span><span><b class="crew-n">0</b> / <span class="crew-of">10</span></span>
+        <div class="plaza-bar crew" aria-hidden="true"><i class="crew-fill"></i></div>
+        <small class="crew-sale"></small>
+      </div>
+
       <div class="stars is-hidden" id="stars"></div>
 
       <div class="meter" id="meter">
@@ -82,6 +89,7 @@
       <div class="crew-goal">
         <span>Today’s crew goal</span><span><b class="crew-n">0</b> / <span class="crew-of">10</span> cleaners</span>
         <div class="plaza-bar crew" aria-hidden="true"><i class="crew-fill"></i></div>
+        <small class="crew-sale"></small>
       </div>
       <button class="btn btn-main is-hidden" id="intro-go">Start shift</button>
     </section>
@@ -140,6 +148,7 @@
       <div class="crew-goal">
         <span>Today’s crew goal</span><span><b class="crew-n">0</b> / <span class="crew-of">10</span> cleaners</span>
         <div class="plaza-bar crew" aria-hidden="true"><i class="crew-fill"></i></div>
+        <small class="crew-sale"></small>
       </div>
       <!-- The comment the Share button posts, shown as it will read under the post -->
       <figure class="timecard" id="timecard">

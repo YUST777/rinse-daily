@@ -14,7 +14,7 @@ import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { acceleratedRaycast, computeBoundsTree } from 'three-mesh-bvh';
 import { navigateTo } from '@devvit/web/client';
-import { SHARE_BONUS, UPGRADES, dayKey, overtimeShift, shiftFor, type Round, type Shift, type UpgradeKind } from '../shared/daily';
+import { SHARE_BONUS, UPGRADES, crewGoal, dayKey, saleCost, overtimeShift, shiftFor, type Round, type Shift, type UpgradeKind } from '../shared/daily';
 import { applyGarden, newGarden, readGarden, RIPE, seedDrop, SEEDS, type Garden, type SeedKind } from '../shared/garden';
 import type { GardenRequest, GardenResponse, PlazaRequest, PlazaResponse } from '../shared/api';
 import type { RecapResponse, ShareResponse, SkinResponse } from '../shared/api';
@@ -1123,6 +1123,7 @@ async function finishShift() {
 
 function showResult(r: Result) {
   lastResult = r;
+  if (r.finishers) setCrew(r.finishers);
   ui.result(r, init.today);
   const ot = resultIsOt;
   const shared = ot ? otShared : init.shared;
@@ -1812,19 +1813,34 @@ async function finishOvertime() {
 }
 document.getElementById('ot-go')!.addEventListener('click', () => void startOvertime());
 
+// Today's finishers drive the crew goal; each goal reached puts gear on sale (the server prices it the same way).
+let crew = 0;
+const price = (k: UpgradeKind) => saleCost(UPGRADES[k].cost(wallet.levels[k]), crewGoal(crew).off);
+function setCrew(n: number) {
+  crew = n;
+  ui.crew(n);
+  const { off } = crewGoal(n);
+  const key = `rinse.crewOff.${dayKey()}`;
+  if (off > Number(localStorage.getItem(key) ?? 0)) {
+    localStorage.setItem(key, String(off));
+    ui.toast(`Crew goal hit · gear ${off}% off today`, 'good');
+  }
+}
+
 function shopItems() {
   return (Object.keys(UPGRADES) as UpgradeKind[]).map((k) => {
     const u = UPGRADES[k];
     const lvl = wallet.levels[k];
-    return { kind: k, label: u.label, level: lvl, max: u.max, cost: u.cost(lvl), afford: banked >= u.cost(lvl) && lvl < u.max };
+    const cost = price(k);
+    return { kind: k, label: u.label, level: lvl, max: u.max, cost, was: u.cost(lvl), afford: banked >= cost && lvl < u.max };
   });
 }
 
 async function buy(kind: UpgradeKind) {
   const u = UPGRADES[kind];
   const lvl = wallet.levels[kind];
-  if (lvl >= u.max || banked < u.cost(lvl)) return;
-  const cost = u.cost(lvl);
+  const cost = price(kind);
+  if (lvl >= u.max || banked < cost) return;
   // Shows at once; the server confirms below (or the purchase is undone).
   banked -= cost;
   wallet = { ...wallet, coins: wallet.coins - cost, levels: { ...wallet.levels, [kind]: lvl + 1 } };
@@ -2510,7 +2526,7 @@ async function boot() {
   // Intro: sweep past every job so the player sees the whole shift ahead. Start is
   // there from the first frame; pressing it cuts the tour short at the next stop.
   ui.intro(shift.day, shift.rounds.map((r) => ({ title: r.title, coins: r.coins })));
-  ui.crew(init.finishers);
+  setCrew(init.finishers);
   let go = false;
   const ready = ui.introReady().then(() => (go = true));
   await fly(WIDE.pos, WIDE.target, 900);

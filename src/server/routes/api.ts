@@ -3,7 +3,7 @@ import { context, media, redis, reddit, settings } from '@devvit/web/server';
 import type { FinishRequest, FinishResponse, RecapResponse, ShareResponse, Top, GardenRequest, GardenResponse, InitResponse, Levels, OvertimeRequest, OvertimeResponse, Result, UpgradeRequest, UpgradeResponse, SkinRequest, SkinResponse, PlazaRequest, PlazaResponse } from '../../shared/api';
 import { MIN_TILE_S, ONLINE_S, TILE_PAY, hourRate, isClean, isTile, plazaWeek } from '../../shared/plaza';
 import { applyGarden, readGarden, seedDrop, type SeedKind } from '../../shared/garden';
-import { OVERTIME_CAP, OVERTIME_MODELS, SHARE_BONUS, UPGRADES, dayKey, overtimePay, shiftFor } from '../../shared/daily';
+import { OVERTIME_CAP, OVERTIME_MODELS, SHARE_BONUS, UPGRADES, crewGoal, dayKey, saleCost, overtimePay, shiftFor } from '../../shared/daily';
 import { postDate } from '../core/post';
 import { pickTitle, styleOf } from '../../shared/titles';
 import { SKINS, isSkin, ownedSkins } from '../../shared/skins';
@@ -358,10 +358,10 @@ api.post('/upgrade', async (c) => {
   if (!username) return c.json<ErrorResponse>({ status: 'error', message: 'log in to upgrade' }, 401);
   const { kind } = await c.req.json<UpgradeRequest>();
   if (kind !== 'pressure' && kind !== 'nozzle') return c.json<ErrorResponse>({ status: 'error', message: 'unknown upgrade' }, 400);
-  const me = await profile(username, dayKey());
+  const [me, crew] = await Promise.all([profile(username, dayKey()), redis.zCard(timesKey(dayKey()))]);
   const up = UPGRADES[kind];
   const lvl = me.levels[kind];
-  const cost = up.cost(lvl);
+  const cost = saleCost(up.cost(lvl), crewGoal(crew).off); // crew goal sale
   if (lvl >= up.max || me.coins < cost) return c.json<ErrorResponse>({ status: 'error', message: 'not enough coins' }, 400);
   const levels = { ...me.levels, [kind]: lvl + 1 };
   const coins = me.coins - cost;

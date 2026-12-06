@@ -135,6 +135,16 @@ export const overtimeShift = (seed: number): Round[] => {
   return [job(pick(DISHES), false), job(pick(ITEMS), false), job(pick(CARS), true)];
 };
 
+// Daily crew goal, like a stream goal: milestones of today's finishers. Each one reached
+// takes 5% more off gear for everyone today (up to 25%).
+export function crewGoal(n: number) {
+  const steps = [10, 25, 50, 100, 250, 500];
+  const goal = steps.find((g) => g > n) ?? Math.ceil((n + 1) / 1000) * 1000;
+  const reached = steps.filter((g) => g <= n).length + Math.floor(n / 1000);
+  return { goal, off: Math.min(25, reached * 5), next: Math.min(25, (reached + 1) * 5) };
+}
+export const saleCost = (cost: number, off: number) => Math.round((cost * (100 - off)) / 100);
+
 // Upgrades bought with coins. Each level: cost grows, effect stacks.
 export const UPGRADES = {
   pressure: { label: 'Pressure', max: 5, cost: (lvl: number) => 40 + lvl * 40, effect: (lvl: number) => 1 + lvl * 0.25 },
