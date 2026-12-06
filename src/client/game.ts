@@ -1462,7 +1462,7 @@ let plazaSaved: { jobs: Job[]; roundIx: number; overtime: number; seconds: numbe
 let tileStart = 0;
 const tileTimes: number[] = []; // your last tiles' wash times, seconds
 const plazaHidden: THREE.Object3D[] = [];
-const PLAZA_VIEW = { pos: PLAZA_CENTER.clone().add(new THREE.Vector3(0, 19, -2)), target: PLAZA_CENTER.clone().add(new THREE.Vector3(0, 0, 5)) };
+const PLAZA_VIEW = { pos: PLAZA_CENTER.clone().add(new THREE.Vector3(0, 7.5, -1.5)), target: PLAZA_CENTER.clone().add(new THREE.Vector3(0, 0, 2)) }; // close enough to pick a tile; drag to pan
 const TILE_GUESS_S = 30; // a tile's wash time before you've timed any
 const $p = (id: string) => document.getElementById(id)!;
 const plazaKey = () => `rinse.plaza.${plazaWeek()}`;
@@ -1585,7 +1585,7 @@ async function enterPlaza() {
   document.body.classList.add('garden-mode', 'plaza-mode'); // same HUD swap as the garden
   controls.autoRotate = false;
   plazaControls(true);
-  controls.minDistance = 8;
+  controls.minDistance = 3;
   controls.maxDistance = 30;
   if (!plaza) {
     plaza = new Plaza(scene, mudTexture);
@@ -1610,6 +1610,7 @@ async function enterPlaza() {
 async function leavePlaza() {
   if (plazaTile >= 0) return void endTile(false); // Back from a close-up returns to the square
   if (!plazaMode || flying) return;
+  pickTile(-1);
   controls.enabled = false;
   clearInterval(plazaPoll);
   await curtain(true);
@@ -1655,6 +1656,7 @@ function tileJob(i: number): Job {
 
 async function startTile(i: number) {
   if (!plaza || plazaTile >= 0 || flying) return;
+  pickTile(-1);
   plazaTile = i;
   plazaSaved = { jobs, roundIx, overtime, seconds };
   jobs = [tileJob(i)];
@@ -1693,7 +1695,7 @@ async function endTile(done: boolean) {
     void plazaCommit(i);
   }
   drawPlazaHud();
-  controls.minDistance = 8;
+  controls.minDistance = 3;
   controls.maxDistance = 30;
   await fly(PLAZA_VIEW.pos, PLAZA_VIEW.target, 1100);
   controls.enabled = true;
@@ -1720,6 +1722,41 @@ async function plazaCommit(i: number) {
   if (!isClean(r.tiles, i)) plaza?.muddy(i);
 }
 
+// Tile picker: guide lines along the picked tile's row and column, and a frame on the tile.
+const SIDE = PLAZA_N * 0.5; // the square's width (tiles are 0.5)
+const pickLine = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.45, depthTest: false, depthWrite: false });
+const pickRow = new THREE.Mesh(new THREE.PlaneGeometry(SIDE, 0.05).rotateX(-Math.PI / 2), pickLine);
+const pickCol = new THREE.Mesh(new THREE.PlaneGeometry(0.05, SIDE).rotateX(-Math.PI / 2), pickLine);
+const frameShape = new THREE.Shape().moveTo(-0.3, -0.3).lineTo(0.3, -0.3).lineTo(0.3, 0.3).lineTo(-0.3, 0.3);
+frameShape.holes.push(new THREE.Path().moveTo(-0.24, -0.24).lineTo(-0.24, 0.24).lineTo(0.24, 0.24).lineTo(0.24, -0.24));
+const pickFrame = new THREE.Mesh(new THREE.ShapeGeometry(frameShape).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xffc83d, depthTest: false, depthWrite: false }));
+const picker = new THREE.Group().add(pickRow, pickCol, pickFrame);
+picker.renderOrder = 10;
+picker.traverse((o) => (o.renderOrder = 10));
+picker.visible = false;
+scene.add(picker);
+let plazaPick = -1;
+function pickTile(i: number, hover = false) {
+  if (!hover) plazaPick = i;
+  picker.visible = i >= 0;
+  const muddy = !hover && i >= 0 && !isClean(plazaTiles, i);
+  $p('plaza-wash').classList.toggle('is-hidden', !muddy);
+  if (i < 0 || !plaza) return;
+  const p = plaza.top(i);
+  const y = TILE_TOP + 0.02;
+  pickRow.position.set(PLAZA_CENTER.x, y, p.z);
+  pickCol.position.set(p.x, y, PLAZA_CENTER.z);
+  pickFrame.position.set(p.x, y + 0.005, p.z);
+}
+$p('plaza-wash').addEventListener('click', () => plazaPick >= 0 && void startTile(plazaPick));
+// Mouse: the lines follow the cursor until you pick.
+canvas.addEventListener('pointermove', (e) => {
+  if (e.pointerType !== 'mouse' || e.buttons || !plazaMode || plazaTile >= 0 || plazaPick >= 0 || !plaza || flying) return;
+  setPointer(e);
+  ray.setFromCamera(pointer, camera);
+  pickTile(plaza.tileAt(ray.ray), true);
+});
+
 // In the overview a tap (not a pinch) picks a tile: muddy dives in, clean says who washed it.
 let plazaDown: { x: number; y: number } | null = null;
 function plazaPress(e: PointerEvent) {
@@ -1734,8 +1771,10 @@ canvas.addEventListener('pointerup', (e) => {
   setPointer(e);
   ray.setFromCamera(pointer, camera);
   const i = plaza.tileAt(ray.ray);
-  if (i < 0) return;
-  if (!isClean(plazaTiles, i)) return void startTile(i);
+  // First tap picks (row and column lines show where it is), a second tap on it washes.
+  if (i < 0) return void pickTile(-1);
+  if (!isClean(plazaTiles, i)) return void (i === plazaPick ? startTile(i) : pickTile(i));
+  pickTile(i);
   const who = $p('plaza-who');
   if (!online) return;
   void plazaFetch(i).then((r) => {
@@ -2349,7 +2388,7 @@ function frame() {
   // touch screens: the phone already vibrates, and a shaking gun up close feels jittery.
   const kick = (spraying ? (stage === 'blast' ? (hitDirty ? 0.014 : 0.009) : 0.004) : 0) * (COARSE ? 0.5 : 1);
   aim.position.set((gunX + (pz ? 0.02 : 0) + (Math.random() - 0.5) * kick * 0.5) * gs, (-0.175 + (pz ? 0.05 : 0) + Math.sin(t * 1.6) * 0.004 + (Math.random() - 0.5) * kick) * gs, (-0.26 + Math.random() * kick * 0.6) * gs);
-  aim.visible = playing || gardenMode || (plazaMode && plazaTile < 0);
+  aim.visible = playing || gardenMode; // no washer in the square overview until you pick a tile
 
   if (jobs.length && playing) {
     const j = job();
