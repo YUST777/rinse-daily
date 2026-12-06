@@ -1033,7 +1033,7 @@ body.car-round #ctl-mode { display: inline-flex; }
 .garden-status .coins { display: inline-flex; align-items: center; gap: 4px; color: var(--coin); font-size: 15px; font-weight: 800; }
 #garden-todo { color: var(--foam); opacity: 0.85; }
 /* In the garden the washing HUD (step pill, timer, clean meter, side knob) steps aside. */
-body.garden-mode .hud, body.garden-mode .edge-knob, body.garden-mode .edge-drawer, body.garden-mode #reticle { display: none !important; }
+body.garden-mode .hud, body.garden-mode .edge-knob, body.garden-mode #reticle { display: none !important; }
 
 /* One-time tours (driver.js) in the game's glass style. */
 .driver-popover.rinse-tour {
@@ -1674,8 +1674,8 @@ body.garden-mode:not(.plaza-mode) #scene { cursor: url('/cursors/hand.svg') 13 4
 }
 .modes-menu { flex: none; width: 40px; height: 40px; border-radius: 12px; padding: 10px; }
 .modes-menu svg { width: 100%; height: 100%; fill: none; stroke: var(--foam); stroke-width: 2.2; stroke-linecap: round; }
-.modes-tabs { flex: 1; display: flex; justify-content: center; gap: 4px; }
-.modes-tabs button { height: 36px; padding: 0 12px; border-radius: 10px; color: var(--mute); font-size: 15px; font-weight: 800; }
+.modes-tabs { flex: 1; min-width: 0; display: flex; justify-content: center; gap: 2px; }
+.modes-tabs button { min-width: 0; height: 36px; padding: 0 10px; border-radius: 10px; color: var(--mute); font-size: 14px; font-weight: 800; }
 body:not(.garden-mode) .modes [data-mode='wash'],
 body.garden-mode:not(.plaza-mode) .modes [data-mode='garden'],
 body.plaza-mode .modes [data-mode='square'] { color: var(--foam); background: rgba(255, 255, 255, 0.1); }
@@ -1685,11 +1685,15 @@ body.garden-mode .garden-back, body.garden-mode #garden-status .coins { display:
 body.garden-mode .garden-status { right: 12px; top: calc(max(12px, env(safe-area-inset-top)) + 56px); }
 body.garden-mode .plaza-title { left: 12px; right: 12px; top: calc(max(12px, env(safe-area-inset-top)) + 56px); }
 body.garden-mode:not(.plaza-mode) .toast { top: calc(max(12px, env(safe-area-inset-top)) + 108px); }
-.modes .vol-btn { position: static; flex: none; }
+.edge-drawer .vol-btn { position: relative; top: auto; right: auto; z-index: auto; width: auto; height: auto; padding: 12px 4px; opacity: 1; }
+.edge-drawer .vol-btn svg { width: 36px; height: 36px; padding: 6px; }
 /* Mid-shift the washing HUD sits under the header; its coins live in the header now. */
 .hud { top: 56px; }
 .hud .wallet .coins { display: none; }
-.hud-top { padding-right: 40px; } /* the walk/fixed toggle sits in the top-right corner */
+.hud { padding-left: 12px; padding-right: 12px; }
+.hud-top { padding-right: 0; }
+.meter { right: 12px; }
+.crew-hud { left: 12px; }
 #ctl-mode { top: calc(max(12px, env(safe-area-inset-top)) + 60px); right: 14px; }
 .toast { top: calc(max(12px, env(safe-area-inset-top)) + 113px); }
 body:has(.sheet:not(.is-hidden)) .toast { top: calc(max(12px, env(safe-area-inset-top)) + 56px); }
