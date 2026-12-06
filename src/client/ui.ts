@@ -163,6 +163,7 @@ export const ui = {
     show($('hud'), true);
     show($('edge-knob'), true);
     $('nudge').classList.remove('is-on'); // nudges never stay on into washing
+    $('intro').classList.add('is-hidden'); // the shift card can never sit over a job
   },
 
   stage(s: 'soap' | 'blast' | 'rinse') {
