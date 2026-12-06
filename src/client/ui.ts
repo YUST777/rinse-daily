@@ -282,19 +282,34 @@ export const ui = {
     $('nudge-s').textContent = o.sub;
     $('nudge-go').textContent = o.cta;
     const off = () => {
-      el.classList.remove('is-on');
+      el.classList.remove('is-on', 'is-drag');
+      el.style.removeProperty('--dx');
       clearTimeout(timer);
     };
-    const timer = window.setTimeout(off, 5000);
-    el.onclick = (e) => {
-      if ((e.target as HTMLElement).closest('#nudge-go')) {
-        off();
-        o.go();
-      } else off();
+    const timer = window.setTimeout(off, 6000);
+    $('nudge-go').onclick = (e) => {
+      e.stopPropagation();
+      off();
+      o.go();
     };
-    let x0 = 0;
-    el.onpointerdown = (e) => (x0 = e.clientX);
-    el.onpointerup = (e) => e.clientX - x0 > 40 && off();
+    // Drag it right to throw it off screen; a short drag springs back.
+    let x0 = -1;
+    el.onpointerdown = (e) => {
+      if ((e.target as HTMLElement).closest('#nudge-go')) return;
+      e.stopPropagation();
+      x0 = e.clientX;
+      el.setPointerCapture(e.pointerId);
+      el.classList.add('is-drag');
+    };
+    el.onpointermove = (e) => x0 >= 0 && el.style.setProperty('--dx', `${Math.max(0, e.clientX - x0)}px`);
+    el.onpointerup = el.onpointercancel = (e) => {
+      if (x0 < 0) return;
+      const dx = e.clientX - x0;
+      x0 = -1;
+      el.classList.remove('is-drag');
+      el.style.removeProperty('--dx');
+      if (dx > 50) off();
+    };
     requestAnimationFrame(() => el.classList.add('is-on'));
     return true;
   },

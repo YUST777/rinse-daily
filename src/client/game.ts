@@ -1125,7 +1125,7 @@ async function finishShift() {
 // Slide-in nudges (never mid-wash): each shows once a day, one at a time.
 function nudgeOnce(id: string, show: () => boolean): boolean {
   const key = `rinse.nudge.${id}.${dayKey()}`;
-  if (localStorage.getItem(key)) return false;
+  if (playing || localStorage.getItem(key)) return false; // a delayed nudge never lands mid-wash
   if (!show()) return false;
   localStorage.setItem(key, '1');
   return true;
@@ -1137,7 +1137,7 @@ const nudgeSale = () => {
 const nudgeSquare = () =>
   nudgeOnce('square', () => {
     const m = plazaLast?.online ?? init.plaza.online;
-    return ui.nudge({ kind: 'square', title: 'Don’t forget the Town Square', sub: m ? `${m} washing now` : 'Help reveal the mural', cta: 'Go', go: () => void enterPlaza() });
+    return ui.nudge({ kind: 'square', title: 'Town Square', sub: m ? `${m} washing the mural now` : 'Help reveal the mural', cta: 'Go', go: () => void enterPlaza() });
   });
 
 const plazaPct = () => Math.min(100, Math.round(((plazaLast?.count ?? init.plaza.count) / (PLAZA_N * PLAZA_N)) * 100));
@@ -1569,7 +1569,9 @@ const curtain = (on: boolean) => {
 let plazaFrom: { pos: THREE.Vector3; target: THREE.Vector3 } | null = null;
 
 async function enterPlaza() {
-  if (plazaMode || flying) return;
+  if (plazaMode) return;
+  while (flying) await new Promise((r) => setTimeout(r, 100)); // the results camera glide may still be running
+  if (plazaMode) return;
   plazaMode = true;
   controls.enabled = false;
   plazaFrom = { pos: camera.position.clone(), target: controls.target.clone() };
