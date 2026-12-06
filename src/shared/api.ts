@@ -32,6 +32,7 @@ export type InitResponse = {
   recap: string | null; // public URL of today's time card photo, once uploaded
   todayPost: string | null; // on an older post: permalink of today's post (rank, time card)
   garden: Garden;
+  plaza: { count: number; online: number }; // Town Square: tiles washed this week, washers there now
 };
 
 export type FinishRequest = { date: string; seconds: number; style?: Style };

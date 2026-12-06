@@ -82,7 +82,7 @@ api.get('/init', async (c) => {
   if (!postId) return c.json<ErrorResponse>({ status: 'error', message: 'postId missing' }, 400);
   const [date, username] = await Promise.all([postDate(postId), reddit.getCurrentUsername()]);
   const today = dayKey();
-  const [finishers, saved, me, garden, top, shared, recap, todayPost] = await Promise.all([
+  const [finishers, saved, me, garden, top, shared, recap, todayPost, plazaN, plazaOnline] = await Promise.all([
     redis.zCard(timesKey(date)),
     username ? redis.get(resultKey(date, username)) : Promise.resolve(undefined),
     username ? profile(username, today) : Promise.resolve(null),
@@ -91,6 +91,8 @@ api.get('/init', async (c) => {
     username ? redis.get(sharedKey(date, username)) : Promise.resolve(undefined),
     username ? redis.get(recapKey(date, username)).then(photoUrl) : Promise.resolve(undefined),
     redis.get(`day:${today}:post`),
+    redis.get(`${plazaKey(plazaWeek())}:n`),
+    redis.zCard('plaza:online'),
   ]);
   // Posts made before the link was saved: today's post records itself the first time it's opened.
   if (date === today && !todayPost) void reddit.getPostById(postId).then((p) => redis.set(`day:${today}:post`, p.permalink)).catch(() => {});
@@ -117,6 +119,7 @@ api.get('/init', async (c) => {
     shared: !!shared,
     recap: recap ?? null,
     todayPost: date === today ? null : (todayPost ?? null),
+    plaza: { count: Number(plazaN ?? 0), online: plazaOnline },
   });
 });
 

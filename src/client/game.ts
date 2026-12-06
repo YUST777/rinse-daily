@@ -81,7 +81,7 @@ async function loadInit(): Promise<InitResponse> {
   } catch {
     online = false; // plain static preview: no Devvit server
     const w = localWallet();
-    return { type: 'init', date: dayKey(), today: true, username: null, streak: 0, finishers: 0, coins: w.coins, levels: w.levels, skins: w.skins, skin: w.skin, result: null, garden: localGarden(), top: [], shared: false, recap: null, todayPost: null };
+    return { type: 'init', date: dayKey(), today: true, username: null, streak: 0, finishers: 0, coins: w.coins, levels: w.levels, skins: w.skins, skin: w.skin, result: null, garden: localGarden(), top: [], shared: false, recap: null, todayPost: null, plaza: { count: 0, online: 0 } };
   }
 }
 

@@ -1,5 +1,6 @@
 import { context, requestExpandedMode } from '@devvit/web/client';
 import { dayKey, paintHex, shiftFor } from '../shared/daily';
+import { PLAZA_N } from '../shared/plaza';
 import type { InitResponse } from '../shared/api';
 
 const $ = (id: string) => document.getElementById(id)!;
@@ -31,6 +32,9 @@ function render(date: string, d: InitResponse | null) {
       : 'Be the first to finish today';
   const best = d.top[0];
   $('best').textContent = best ? `Fastest today: ${Math.floor(best.seconds / 60)}:${String(Math.floor(best.seconds % 60)).padStart(2, '0')} by ${best.user}` : '';
+  const pct = Math.min(100, Math.round((d.plaza.count / (PLAZA_N * PLAZA_N)) * 100));
+  $('square').lastElementChild!.textContent = `Town Square ${pct}% revealed · ${d.plaza.online} washing now`;
+  $('square').classList.remove('is-off');
   $('start').textContent = d.result ? 'See your shift' : 'Start shift';
 }
 
