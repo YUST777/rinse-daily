@@ -2527,12 +2527,8 @@ async function boot() {
   // there from the first frame; pressing it cuts the tour short at the next stop.
   ui.intro(shift.day, shift.rounds.map((r) => ({ title: r.title, coins: r.coins })));
   setCrew(init.finishers);
-  // Crew goal is step 1 of the card, once a day (goal and sale change daily); camera stays put until Next.
-  const seen = `rinse.crewSeen.${dayKey()}`;
-  if (!localStorage.getItem(seen)) {
-    localStorage.setItem(seen, '1');
-    await ui.crewStep(crew);
-  }
+  // Crew goal is step 1 of the card, every shift; camera stays put until Next.
+  await ui.crewStep(crew);
   let go = false;
   const ready = ui.introReady().then(() => (go = true));
   await fly(WIDE.pos, WIDE.target, 900);
