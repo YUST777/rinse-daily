@@ -1758,3 +1758,6 @@ body:has(.sheet:not(.is-hidden)) .toast { top: calc(max(12px, env(safe-area-inse
 .pz-xy { flex: 1; text-align: left; padding-left: 4px; color: var(--foam); }
 .pz-xy::before { content: 'Tile  '; white-space: pre; color: var(--mute); font-size: 13px; font-weight: 700; }
 .pz-wash:disabled .pz-pill { display: none; }
+/* Tile close-up: Back sits under the header, clear of the bottom shift card. */
+body.plaza-tile .plaza-hud .garden-back { top: calc(max(12px, env(safe-area-inset-top)) + 60px); bottom: auto; left: 12px; }
+body.plaza-mode .modes [data-mode='wash'] { color: var(--mute); background: none; } /* washing a square tile is still the square */
