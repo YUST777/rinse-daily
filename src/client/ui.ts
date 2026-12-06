@@ -370,6 +370,7 @@ export const ui = {
         'click',
         () => {
           show(go, false);
+          show($('intro'), false); // the shift card leaves when washing starts
           done();
         },
         { once: true }

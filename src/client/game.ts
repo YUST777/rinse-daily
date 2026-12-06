@@ -1472,6 +1472,7 @@ function plazaApply(r: PlazaResponse) {
   plazaTiles = r.tiles;
   plaza?.sync(r.tiles);
   drawPlazaHud();
+  syncPick(); // someone may have just washed the framed tile
 }
 
 async function plazaFetch(who?: number): Promise<PlazaResponse | null> {
@@ -1551,6 +1552,7 @@ controls.addEventListener('change', () => {
     camera.position.x += dx;
     camera.position.z += dz;
   }
+  syncPick();
 });
 
 function hideWorld(on: boolean) {
@@ -1604,6 +1606,7 @@ async function enterPlaza() {
   plazaPoll = window.setInterval(() => void plazaFetch().then((r) => r && plazaMode && plazaApply(r)), 5000);
   void curtain(false);
   await fly(PLAZA_VIEW.pos, PLAZA_VIEW.target, 1500);
+  syncPick();
   controls.enabled = true;
 }
 
@@ -1698,6 +1701,7 @@ async function endTile(done: boolean) {
   controls.minDistance = 3;
   controls.maxDistance = 30;
   await fly(PLAZA_VIEW.pos, PLAZA_VIEW.target, 1100);
+  syncPick();
   controls.enabled = true;
 }
 
@@ -1735,12 +1739,17 @@ picker.renderOrder = 10;
 picker.traverse((o) => (o.renderOrder = 10));
 picker.visible = false;
 scene.add(picker);
+// Picking works like a map pin: the frame sits on the tile at the middle of the view; drag the
+// square under it (or tap a tile to glide it there), then press Wash.
 let plazaPick = -1;
-function pickTile(i: number, hover = false) {
-  if (!hover) plazaPick = i;
+function pickTile(i: number) {
+  plazaPick = i;
   picker.visible = i >= 0;
-  const muddy = !hover && i >= 0 && !isClean(plazaTiles, i);
-  $p('plaza-wash').classList.toggle('is-hidden', !muddy);
+  const wash = $p('plaza-wash') as HTMLButtonElement;
+  wash.classList.toggle('is-hidden', i < 0);
+  const muddy = i >= 0 && !isClean(plazaTiles, i);
+  wash.disabled = !muddy;
+  wash.textContent = muddy ? 'Wash this tile' : 'Already clean';
   if (i < 0 || !plaza) return;
   const p = plaza.top(i);
   const y = TILE_TOP + 0.02;
@@ -1748,14 +1757,33 @@ function pickTile(i: number, hover = false) {
   pickCol.position.set(p.x, y, PLAZA_CENTER.z);
   pickFrame.position.set(p.x, y + 0.005, p.z);
 }
-$p('plaza-wash').addEventListener('click', () => plazaPick >= 0 && void startTile(plazaPick));
-// Mouse: the lines follow the cursor until you pick.
-canvas.addEventListener('pointermove', (e) => {
-  if (e.pointerType !== 'mouse' || e.buttons || !plazaMode || plazaTile >= 0 || plazaPick >= 0 || !plaza || flying) return;
-  setPointer(e);
-  ray.setFromCamera(pointer, camera);
-  pickTile(plaza.tileAt(ray.ray), true);
-});
+$p('plaza-wash').addEventListener('click', () => plazaPick >= 0 && !isClean(plazaTiles, plazaPick) && void startTile(plazaPick));
+// The tile under the view's centre (the orbit target).
+function syncPick() {
+  if (!plazaMode || plazaTile >= 0) return;
+  const t = controls.target;
+  const x = Math.floor((t.x - PLAZA_CENTER.x + SIDE / 2) / 0.5);
+  const z = Math.floor((t.z - PLAZA_CENTER.z + SIDE / 2) / 0.5);
+  const i = x >= 0 && x < PLAZA_N && z >= 0 && z < PLAZA_N ? z * PLAZA_N + x : -1;
+  if (i !== plazaPick || (i >= 0 && ($p('plaza-wash') as HTMLButtonElement).disabled !== isClean(plazaTiles, i))) pickTile(i);
+}
+// Tap a tile: glide the view so it lands in the frame.
+function glideTo(i: number) {
+  if (!plaza) return;
+  const from = controls.target.clone();
+  const to = plaza.top(i).setY(from.y);
+  const t0 = performance.now();
+  const step = () => {
+    const k = Math.min(1, (performance.now() - t0) / 240);
+    const e = 1 - (1 - k) ** 3;
+    const p = from.clone().lerp(to, e);
+    camera.position.add(p.clone().sub(controls.target));
+    controls.target.copy(p);
+    controls.update();
+    if (k < 1) requestAnimationFrame(step);
+  };
+  requestAnimationFrame(step);
+}
 
 // In the overview a tap (not a pinch) picks a tile: muddy dives in, clean says who washed it.
 let plazaDown: { x: number; y: number } | null = null;
@@ -1771,10 +1799,9 @@ canvas.addEventListener('pointerup', (e) => {
   setPointer(e);
   ray.setFromCamera(pointer, camera);
   const i = plaza.tileAt(ray.ray);
-  // First tap picks (row and column lines show where it is), a second tap on it washes.
-  if (i < 0) return void pickTile(-1);
-  if (!isClean(plazaTiles, i)) return void (i === plazaPick ? startTile(i) : pickTile(i));
-  pickTile(i);
+  if (i < 0) return;
+  glideTo(i);
+  if (!isClean(plazaTiles, i)) return;
   const who = $p('plaza-who');
   if (!online) return;
   void plazaFetch(i).then((r) => {
