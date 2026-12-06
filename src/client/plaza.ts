@@ -76,21 +76,47 @@ export class Plaza {
     const n = PLAZA_N * PLAZA_N;
     const tile = new RoundedBoxGeometry(TILE * 0.9, TOP + 0.04, TILE * 0.9, 1, 0.04).translate(0, TOP / 2 - 0.02, 0);
     // Rounded and a little narrower than the grid, so dark grout lines show between tiles.
-    const crust = new RoundedBoxGeometry(TILE * 0.92, CRUST + 0.07, TILE * 0.92, 3, 0.07).translate(0, TOP + CRUST / 2 - 0.01, 0); // a soft pillow of mud
-    // Not every tile is caked solid: a little colour peeks through, a hint of what's under there.
+    // A slab of mud a little narrower than the grid, so dark grout lines show between tiles.
+    const crust = new RoundedBoxGeometry(TILE * 0.93, CRUST + 0.05, TILE * 0.93, 3, 0.03).translate(0, TOP + CRUST / 2 - 0.005, 0);
     this.dirt = new THREE.InstancedBufferAttribute(new Float32Array(n).fill(1), 1); // caked solid until washed
     crust.setAttribute('dirt', this.dirt);
     void mudTex; // shortcut: the photo texture shrank to noise at tile size; mud is shaded procedurally below
-    const mudMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.5 }); // wet mud: a soft sheen
+    // Mud, not bread: a lumpy surface from bumped normals, matte where dry, glossy dark puddles where wet.
+    const mudMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.92 });
     mudMat.onBeforeCompile = (sh) => {
       sh.vertexShader = sh.vertexShader
-        .replace('#include <common>', '#include <common>\nattribute float dirt;\nvarying float vDirt;\nvarying vec2 vWp;')
-        .replace('#include <begin_vertex>', '#include <begin_vertex>\nvDirt = dirt;\nvWp = (modelMatrix * instanceMatrix * vec4(position, 1.0)).xz;');
+        .replace('#include <common>', '#include <common>\nattribute float dirt;\nvarying float vDirt;\nvarying vec2 vWp;\nvarying float vUp;')
+        .replace('#include <begin_vertex>', '#include <begin_vertex>\nvDirt = dirt;\nvUp = normal.y;\nvWp = (modelMatrix * instanceMatrix * vec4(position, 1.0)).xz;');
       sh.fragmentShader = sh.fragmentShader
-        .replace('#include <common>', '#include <common>\nvarying float vDirt;\nvarying vec2 vWp;\nfloat h2(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }\nfloat vn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(h2(i), h2(i + vec2(1, 0)), f.x), mix(h2(i + vec2(0, 1)), h2(i + vec2(1, 1)), f.x), f.y); }')
+        .replace(
+          '#include <common>',
+          `#include <common>
+varying float vDirt;
+varying vec2 vWp;
+varying float vUp;
+float h2(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+float vn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(h2(i), h2(i + vec2(1, 0)), f.x), mix(h2(i + vec2(0, 1)), h2(i + vec2(1, 1)), f.x), f.y); }
+float lumps(vec2 p) { return 0.6 * vn(p * 9.0) + 0.3 * vn(p * 23.0) + 0.1 * vn(p * 61.0); }
+float wetAt(vec2 p) { return smoothstep(0.6, 0.72, vn(p * 4.0 + 3.0)); }`
+        )
         .replace('void main() {', 'void main() {\n  if (0.65 * vn(vWp * 18.0) + 0.35 * vn(vWp * 47.0) > vDirt * 1.02) discard; // the jet eats the crust in blotches')
-        // Clumpy mud: soft light and dark patches, darker pits, a few lighter dried flecks.
-        .replace('#include <color_fragment>', '#include <color_fragment>\n  float mn = vn(vWp * 7.0);\n  diffuseColor.rgb *= 0.8 + 0.35 * mn;\n  diffuseColor.rgb *= 1.0 - 0.35 * smoothstep(0.7, 0.85, vn(vWp * 31.0));\n  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.42, 0.33, 0.24), 0.6 * smoothstep(0.8, 0.9, vn(vWp * 23.0 + 7.0)));');
+        .replace(
+          '#include <color_fragment>',
+          `#include <color_fragment>
+  float wet = wetAt(vWp);
+  diffuseColor.rgb *= (0.7 + 0.45 * lumps(vWp)) * (1.0 - 0.35 * wet);`
+        )
+        .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n  roughnessFactor = mix(roughnessFactor, 0.5, wet);')
+        .replace(
+          '#include <normal_fragment_maps>',
+          `#include <normal_fragment_maps>
+  {
+    float e = 0.01, h0 = lumps(vWp);
+    vec2 g = vec2(lumps(vWp + vec2(e, 0.0)) - h0, lumps(vWp + vec2(0.0, e)) - h0) / e;
+    vec3 nw = normalize(vec3(-g.x * 0.035, 1.0, -g.y * 0.035));
+    normal = normalize(mix(normal, normalize((viewMatrix * vec4(nw, 0.0)).xyz), smoothstep(0.6, 0.95, vUp) * (1.0 - wet)));
+  }`
+        );
     };
     const artMat = new THREE.MeshPhysicalMaterial({ color: 0xffffff, roughness: 0.25, clearcoat: 0.7, clearcoatRoughness: 0.15 });
     this.art = new THREE.InstancedMesh(tile, artMat, n);
@@ -103,7 +129,7 @@ export class Plaza {
       this.art.setColorAt(i, this.c.set(0xd6c2a0));
       // Mud varies tile to tile so the grid doesn't read as one flat brown sheet.
       const k = ((i * 7919) % 23) / 22;
-      this.mud.setColorAt(i, this.c.setHSL(0.07 + 0.02 * k, 0.38, 0.1 + 0.05 * k));
+      this.mud.setColorAt(i, this.c.setHSL(0.07 + 0.02 * k, 0.36, 0.08 + 0.04 * k));
     }
     for (const im of [this.art, this.mud]) {
       im.receiveShadow = true;
