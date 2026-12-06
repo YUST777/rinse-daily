@@ -162,6 +162,7 @@ export const ui = {
     $('round-title').textContent = title;
     show($('hud'), true);
     show($('edge-knob'), true);
+    $('nudge').classList.remove('is-on'); // nudges never stay on into washing
   },
 
   stage(s: 'soap' | 'blast' | 'rinse') {

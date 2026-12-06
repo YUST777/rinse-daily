@@ -1550,7 +1550,7 @@ body.plaza-tile .hud-garden, body.plaza-tile .edge-knob { display: none !importa
 }
 
 /* Crew goal in the washing HUD: a small stream-goal card under the step pill. */
-.nudge { position: fixed; z-index: 30; right: 12px; top: calc(max(12px, env(safe-area-inset-top)) + 64px); display: flex; align-items: center; gap: 12px; width: min(300px, calc(100% - 24px)); padding: 12px; border-radius: 12px; background: var(--panel); border: 1px solid var(--line); border-left: 3px solid var(--coin); box-shadow: 0 8px 24px rgba(0, 0, 0, 0.3); transform: translateX(calc(100% + 16px)); transition: transform 0.5s var(--spring); touch-action: pan-y; }
+.nudge { position: fixed; z-index: 30; right: 12px; top: calc(max(12px, env(safe-area-inset-top)) + 120px); /* below the crew card and % meter */ display: flex; align-items: center; gap: 12px; width: min(300px, calc(100% - 24px)); padding: 12px; border-radius: 12px; background: var(--panel); border: 1px solid var(--line); border-left: 3px solid var(--coin); box-shadow: 0 8px 24px rgba(0, 0, 0, 0.3); transform: translateX(calc(100% + 16px)); transition: transform 0.5s var(--spring); touch-action: pan-y; }
 .nudge.is-on { transform: none; }
 .nudge[data-kind='square'] { border-left-color: #3ddc6b; }
 .nudge-txt { flex: 1; min-width: 0; display: grid; gap: 4px; }
