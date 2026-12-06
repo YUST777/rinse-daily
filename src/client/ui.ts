@@ -290,6 +290,7 @@ export const ui = {
       $('crew-next').addEventListener(
         'click',
         () => {
+          show($('intro'), false);
           show($('intro-crew'), false);
           show($('intro-shift'), true);
           done();
@@ -319,7 +320,7 @@ export const ui = {
       go.addEventListener(
         'click',
         () => {
-          show($('intro'), false);
+          show(go, false);
           done();
         },
         { once: true }
