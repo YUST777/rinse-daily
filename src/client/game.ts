@@ -29,7 +29,7 @@ import { Sfx, type Material } from './sfx';
 import { buildEnv, buildSky, buildNature, natureTime, skyEnvironment } from './scenery';
 import { BED_CENTER, GardenBed } from './gardenbed';
 import { PLAZA_CENTER, Plaza } from './plaza';
-import { PAINTS, PLAZA_COOLDOWN_S, PLAZA_N, plazaWeek, tileAt, washTile } from '../shared/plaza';
+import { PLAZA_N, REFILL_S, TANK, isClean, plazaWeek, washTile } from '../shared/plaza';
 import { Walker } from './walk';
 import { ui, type SkinRow } from './ui';
 import { SEED_ICON } from './seedIcons';
@@ -1410,44 +1410,39 @@ function gardenFrame(dt: number) {
   sfx.spray(on, on, { tool: 'rinse', dirty: false, material: 'rubber' }, dt);
 }
 
-// ---- Town Square (plaza.ts scene, shared/plaza.ts rules): the subreddit's muddy plaza.
-// Tap a tile, pick a soap color, wash it; then wait out the cooldown. Others' tiles
-// stream in every few seconds.
+// ---- Town Square (plaza.ts scene, shared/plaza.ts rules): the subreddit's muddy plaza
+// with a picture under it. Hold on the mud to blast it off, tile by tile; each washed tile
+// costs a tile of water from your tank, which refills over time. Others' tiles stream in.
 let plaza: Plaza | null = null;
 let plazaMode = false;
-let plazaSel = -1;
-let plazaPaint = 2;
-let plazaReady = 0; // performance.now() when you may wash again
-let plazaWashing: { i: number; c: number; t0: number } | null = null;
+let plazaSpraying = false;
 let plazaPoll = 0;
+let plazaTiles = '';
+let tankLvl: number = TANK;
+let tankAt = performance.now();
+let tankWarned = false;
 const plazaHidden: THREE.Object3D[] = [];
+const plazaPending = new Set<number>();
+const plazaQueue: number[] = [];
+let plazaSendT = 0;
 const PLAZA_VIEW = { pos: PLAZA_CENTER.clone().add(new THREE.Vector3(0, 17, -19)), target: PLAZA_CENTER.clone().add(new THREE.Vector3(0, 0, 1)) };
-const WASH_TIME = 0.7;
+const SCRUB_TIME = 0.3; // seconds of full jet to wash one tile
+const SCRUB_R = 0.6; // jet patch radius, meters (tiles are 0.5)
 const $p = (id: string) => document.getElementById(id)!;
-
-// Offline preview keeps the square in this browser.
-function localPlaza(): PlazaResponse {
-  const key = `rinse.plaza.${plazaWeek()}`;
-  let tiles = localStorage.getItem(key) ?? '';
-  if (!tiles) {
-    // A little starter art so the preview isn't one brown sheet.
-    const heart = ['0110110', '1111111', '1111111', '0111110', '0011100', '0001000'];
-    heart.forEach((row, y) => [...row].forEach((v, x) => v === '1' && (tiles = washTile(tiles, (8 + y) * PLAZA_N + 6 + x, 0))));
-    for (let y = 0; y < 9; y++) for (let x = -y >> 1; x <= y >> 1; x++) tiles = washTile(tiles, (26 + y) * PLAZA_N + 34 + x, 3);
-    localStorage.setItem(key, tiles);
-  }
-  return { type: 'plaza', tiles, count: [...tiles].filter((_, i) => tileAt(tiles, i) >= 0).length, wait: 0 };
-}
+const tankNowLocal = () => Math.min(TANK, tankLvl + (performance.now() - tankAt) / 1000 / REFILL_S);
+const plazaKey = () => `rinse.plaza.${plazaWeek()}`;
 
 function plazaApply(r: PlazaResponse) {
+  plazaTiles = r.tiles;
   plaza?.sync(r.tiles);
-  if (plazaWashing) plaza?.paint(plazaWashing.i, plazaWashing.c); // keep your own tile mid-spray
-  $p('plaza-count').textContent = `${r.count.toLocaleString()} tiles washed by everyone`;
-  plazaReady = Math.max(plazaReady, performance.now() + r.wait * 1000);
+  for (const i of plazaPending) plaza?.scrub(i, 1); // still on its way to the server
+  tankLvl = r.tank;
+  tankAt = performance.now();
+  drawPlazaHud();
 }
 
-async function plazaFetch(who?: number) {
-  if (!online) return localPlaza();
+async function plazaFetch(who?: number): Promise<PlazaResponse | null> {
+  if (!online) return { type: 'plaza', tiles: localStorage.getItem(plazaKey()) ?? '', count: 0, tank: tankNowLocal() };
   try {
     const r = await fetch(`/api/plaza${who !== undefined ? `?who=${who}` : ''}`);
     return r.ok ? ((await r.json()) as PlazaResponse) : null;
@@ -1457,31 +1452,23 @@ async function plazaFetch(who?: number) {
 }
 
 function drawPlazaHud() {
-  const wait = Math.ceil((plazaReady - performance.now()) / 1000);
-  const btn = $p('plaza-wash') as HTMLButtonElement;
-  btn.disabled = wait > 0 || plazaSel < 0 || !!plazaWashing;
-  $p('plaza-wash-label').textContent = plazaSel < 0 ? 'Tap a muddy tile' : 'Wash tile';
-  $p('plaza-wait').textContent = wait > 0 ? `next wash in 0:${String(wait).padStart(2, '0')}` : '';
+  let clean = 0;
+  for (let i = 0; i < PLAZA_N * PLAZA_N; i++) if (isClean(plazaTiles, i)) clean++;
+  const pct = (clean / (PLAZA_N * PLAZA_N)) * 100;
+  $p('plaza-count').textContent = `Mural ${pct < 1 ? pct.toFixed(2) : Math.floor(pct)}% revealed · ${clean.toLocaleString()} tiles`;
+  const t = tankNowLocal();
+  $p('plaza-tank').style.setProperty('--f', (t / TANK).toFixed(3));
+  $p('plaza-tank-n').textContent = t >= 1 ? `${Math.floor(t)} tiles of water` : `refilling… ${Math.ceil((1 - t) * REFILL_S)}s`;
 }
-
-$p('plaza-paints').innerHTML = PAINTS.map((c, i) => `<button role="radio" aria-label="Soap ${i + 1}" data-paint="${i}" style="--c:#${c.toString(16).padStart(6, '0')}"></button>`).join('');
-const markPaint = () => $p('plaza-paints').querySelectorAll<HTMLElement>('[data-paint]').forEach((b) => b.setAttribute('aria-checked', String(Number(b.dataset.paint) === plazaPaint)));
-markPaint();
-$p('plaza-paints').addEventListener('click', (e) => {
-  const b = (e.target as HTMLElement).closest<HTMLElement>('[data-paint]');
-  if (!b) return;
-  plazaPaint = Number(b.dataset.paint);
-  markPaint();
-  sfx.play('popup', 0.4);
-});
 
 async function enterPlaza() {
   $p('result').classList.add('is-hidden');
   document.body.classList.add('garden-mode'); // same HUD swap as the garden
   plazaMode = true;
   controls.autoRotate = false;
-  controls.minDistance = 5;
-  controls.maxDistance = 34;
+  controls.enableRotate = false; // one finger washes; pinch still zooms
+  controls.minDistance = 8;
+  controls.maxDistance = 30;
   if (!plaza) {
     plaza = new Plaza(scene, mudTexture);
     void plaza.dress(loadGlb).then(() => renderer.compileAsync(scene, camera));
@@ -1496,18 +1483,17 @@ async function enterPlaza() {
   $p('plaza-hud').classList.remove('is-hidden');
   drawPlazaHud();
   void plazaFetch().then((r) => r && plazaApply(r));
-  plazaPoll = window.setInterval(() => void plazaFetch().then((r) => r && plazaMode && plazaApply(r)), 5000);
+  plazaPoll = window.setInterval(() => void plazaFetch().then((r) => r && plazaMode && !plazaSpraying && plazaApply(r)), 5000);
   await fly(PLAZA_VIEW.pos, PLAZA_VIEW.target, 1300);
   controls.enabled = true;
 }
 
 function leavePlaza() {
   plazaMode = false;
-  plazaWashing = null;
-  plazaSel = -1;
-  plaza?.select(-1);
+  plazaSpraying = false;
   clearInterval(plazaPoll);
   for (const o of plazaHidden.splice(0)) o.visible = true;
+  controls.enableRotate = true;
   spray.stop();
   document.body.classList.remove('garden-mode');
   $p('plaza-hud').classList.add('is-hidden');
@@ -1517,82 +1503,100 @@ function leavePlaza() {
 $p('square-go').addEventListener('click', () => void enterPlaza());
 $p('plaza-back').addEventListener('click', leavePlaza);
 
-// A tap (not a drag) picks a tile; tapping a washed one says who washed it.
-let plazaDown: { x: number; y: number } | null = null;
-canvas.addEventListener('pointerdown', (e) => {
-  if (plazaMode) plazaDown = { x: e.clientX, y: e.clientY };
-});
-canvas.addEventListener('pointerup', (e) => {
-  if (!plazaMode || !plaza || !plazaDown || flying) return;
-  const moved = Math.hypot(e.clientX - plazaDown.x, e.clientY - plazaDown.y);
-  plazaDown = null;
-  if (moved > 8) return;
+// Press on the square: start the jet. On an already clean tile, also say who washed it.
+function plazaPress(e: PointerEvent) {
+  if (!plaza) return false;
   setPointer(e);
   ray.setFromCamera(pointer, camera);
   const i = plaza.tileAt(ray.ray);
-  plazaSel = i;
-  plaza.select(i);
-  drawPlazaHud();
+  if (i < 0) return false;
+  plazaSpraying = true;
+  controls.enabled = false;
+  tankWarned = false;
   const who = $p('plaza-who');
   who.classList.add('is-hidden');
-  if (i >= 0 && online) {
+  if (online && isClean(plazaTiles, i))
     void plazaFetch(i).then((r) => {
-      if (!r?.who || plazaSel !== i) return;
+      if (!r?.who) return;
       who.textContent = `u/${r.who} washed this`;
       who.style.left = `${e.clientX}px`;
       who.style.top = `${e.clientY}px`;
       who.classList.remove('is-hidden');
+      setTimeout(() => who.classList.add('is-hidden'), 2000);
     });
+  return true;
+}
+
+function plazaRelease() {
+  plazaSpraying = false;
+  controls.enabled = true;
+}
+
+// A tile scrubbed to nothing: spend the water and tell the server.
+function plazaCommit(i: number) {
+  tankLvl = tankNowLocal() - 1;
+  tankAt = performance.now();
+  sfx.play('sparkle', 0.25);
+  if (!online) {
+    plazaTiles = washTile(plazaTiles, i);
+    localStorage.setItem(plazaKey(), plazaTiles);
+    drawPlazaHud();
+    return;
   }
-});
+  plazaPending.add(i);
+  plazaQueue.push(i);
+  if (!plazaSendT) plazaSendT = window.setTimeout(plazaSend, 400);
+}
 
-$p('plaza-wash').addEventListener('click', () => {
-  if (plazaSel < 0 || plazaWashing || performance.now() < plazaReady) return;
-  plazaWashing = { i: plazaSel, c: plazaPaint, t0: performance.now() };
-  $p('plaza-who').classList.add('is-hidden');
-  drawPlazaHud();
-});
+// Washed tiles go to the server in batches: a stroke can wash a dozen a second.
+function plazaSend() {
+  plazaSendT = 0;
+  const sent = plazaQueue.splice(0);
+  if (!sent.length) return;
+  void post<PlazaResponse>('/api/plaza', { tiles: sent } satisfies PlazaRequest).then((r) => {
+    for (const i of sent) plazaPending.delete(i);
+    if (!r) {
+      for (const i of sent) plaza?.muddy(i);
+      return ui.toast('Couldn’t reach the square. Try again.', 'bad');
+    }
+    plazaApply(r); // tiles the server refused (tank, or already washed) come back as they really are
+    for (const i of sent) if (!isClean(r.tiles, i)) plaza?.muddy(i);
+  });
+}
 
-const plazaNdc = new THREE.Vector3();
-function plazaFrame(dt: number, t: number) {
-  plaza?.update(t);
+const plazaHit = new THREE.Vector3();
+const plazaFloor = new THREE.Plane(new THREE.Vector3(0, 1, 0), -0.17);
+function plazaFrame(dt: number) {
   drawPlazaHud();
-  const w = plazaWashing;
-  if (!w || !plaza) {
+  let on = plazaSpraying && !!plaza;
+  if (on && tankNowLocal() < 1) {
+    on = false;
+    if (!tankWarned) ui.toast(`Tank empty. It refills a tile every ${REFILL_S}s.`);
+    tankWarned = true;
+  }
+  if (!on || !plaza) {
     spray.stop();
     sfx.spray(false, false, { tool: 'blast', dirty: false, material: 'ceramic' }, dt);
     return;
   }
-  const at = plaza.top(w.i);
-  plazaNdc.copy(at).project(camera);
-  pointer.set(plazaNdc.x, plazaNdc.y); // the gun swings to the tile
+  ray.setFromCamera(pointer, camera);
+  if (!ray.ray.intersectPlane(plazaFloor, plazaHit)) return;
   tip.copy(TIP);
   aim.localToWorld(tip);
-  const d = at.clone().sub(tip).normalize();
-  spray.stream('blast', tip, at, 0.22, camera.getWorldDirection(new THREE.Vector3()), dt, 1, camVel);
-  spray.hit(at, new THREE.Vector3(0, 1, 0), d, 'blast', dt, 0.3, 1);
-  hitPos.copy(at);
-  sfx.spray(true, true, { tool: 'blast', dirty: true, material: 'ceramic' }, dt);
-  if ((performance.now() - w.t0) / 1000 < WASH_TIME) return;
-  plazaWashing = null;
-  plaza.paint(w.i, w.c);
-  plaza.select(-1);
-  plazaSel = -1;
-  spray.burst(at, new THREE.Vector3(0, 1, 0), 'rinse');
-  sfx.play('sparkle', 0.6);
-  plazaReady = performance.now() + PLAZA_COOLDOWN_S * 1000;
-  if (!online) {
-    const r = localPlaza();
-    const tiles = washTile(r.tiles, w.i, w.c);
-    localStorage.setItem(`rinse.plaza.${plazaWeek()}`, tiles);
-    plazaApply({ ...r, tiles, count: r.count + (tileAt(r.tiles, w.i) < 0 ? 1 : 0) });
-    return;
+  const d = plazaHit.clone().sub(tip).normalize();
+  spray.stream('blast', tip, plazaHit, 0.2, camera.getWorldDirection(new THREE.Vector3()), dt, 1, camVel);
+  spray.hit(plazaHit, new THREE.Vector3(0, 1, 0), d, 'blast', dt, 0.3, 1);
+  hitPos.copy(plazaHit);
+  // The jet scrubs a small round patch, hardest in the middle.
+  let dirty = false;
+  for (const [i, w] of plaza.near(plazaHit, SCRUB_R)) {
+    if (plaza.dirtAt(i) <= 0 || plazaPending.has(i)) continue;
+    dirty = true;
+    if (plaza.scrub(i, (dt / SCRUB_TIME) * w) > 0) continue;
+    if (tankNowLocal() >= 1) plazaCommit(i);
+    else plaza.scrub(i, -0.05); // out of water: the last scrap of mud stays
   }
-  void post<PlazaResponse>('/api/plaza', { i: w.i, c: w.c } satisfies PlazaRequest).then((r) => {
-    if (!r) return ui.toast('Couldn’t reach the square. Try again.', 'bad');
-    plazaReady = performance.now() + r.wait * 1000;
-    plazaApply(r);
-  });
+  sfx.spray(true, true, { tool: 'blast', dirty, material: 'ceramic' }, dt);
 }
 
 // ---- Overtime: after the shift, an endless queue of random jobs, paid per job by the
@@ -1846,6 +1850,10 @@ canvas.addEventListener(
   (e) => {
     touches.add(e.pointerId);
     sfx.unlock();
+    if (plazaMode && !flying && e.button === 0 && touches.size === 1) {
+      if (plazaPress(e)) e.stopImmediatePropagation();
+      return;
+    }
     if (gardenMode && !flying && e.button === 0 && touches.size === 1) {
       if (gardenPress(e)) e.stopImmediatePropagation();
       return;
@@ -2052,6 +2060,7 @@ canvas.addEventListener('pointerleave', () => (reticle.style.opacity = '0'));
 canvas.addEventListener('pointerenter', () => (reticle.style.opacity = ''));
 const release = (e: PointerEvent) => {
   touches.delete(e.pointerId);
+  if (plazaSpraying) plazaRelease();
   if (wateringPlot >= 0) {
     // Let go too early: the soil dries back, nothing counted.
     bed.soak(wateringPlot, 0);
@@ -2286,7 +2295,7 @@ function frame() {
   props.update(dt); // toys keep rolling whether or not you spray
   bed?.update(dt, t);
   if (gardenMode) gardenFrame(dt);
-  if (plazaMode) plazaFrame(dt, t);
+  if (plazaMode) plazaFrame(dt);
   blingStep(dt);
   for (const jb of jobs) jb.wash.uniforms.time.value = t;
   spray.step(dt, t);

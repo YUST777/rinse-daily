@@ -107,10 +107,10 @@
     <!-- Town Square: the whole subreddit's muddy plaza; every washed tile is a pixel. -->
     <div class="garden-hud plaza-hud is-hidden" id="plaza-hud">
       <button class="garden-back" id="plaza-back" aria-label="Back to results"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7" /></svg>Back</button>
-      <div class="plaza-title"><b>Town Square · this week</b><small id="plaza-count">0 tiles washed</small></div>
+      <div class="plaza-title"><b>Town Square · this week</b><small id="plaza-count">Mural 0% revealed</small></div>
       <div class="plaza-bar">
-        <div class="plaza-paints" id="plaza-paints" role="radiogroup" aria-label="Soap color"></div>
-        <button class="btn btn-main plaza-wash" id="plaza-wash"><span id="plaza-wash-label">Tap a muddy tile</span><small id="plaza-wait"></small></button>
+        <p class="plaza-hint">Hold on the mud to blast it off</p>
+        <div class="plaza-tank" id="plaza-tank"><i></i><span id="plaza-tank-n"></span></div>
       </div>
       <div class="plaza-who is-hidden" id="plaza-who"></div>
     </div>
@@ -135,7 +135,7 @@
       <nav class="tiles" aria-label="More">
         <button class="tile" data-open="board"><img class="ic" src="/icons/leaderboard.webp" width="36" height="36" alt="" draggable="false" /><b>Fastest</b><small id="tile-board"></small></button>
         <button class="tile" data-open="shop"><img class="ic" src="/icons/gear.webp" width="36" height="36" alt="" draggable="false" /><b>Gear</b><small id="tile-shop"></small></button>
-        <button class="tile" id="square-go"><img class="ic" src="/icons/sparkle.webp" width="36" height="36" alt="" draggable="false" /><b>Town Square</b><small>Wash a tile</small></button>
+        <button class="tile" id="square-go"><img class="ic" src="/icons/sparkle.webp" width="36" height="36" alt="" draggable="false" /><b>Town Square</b><small>Reveal the mural</small></button>
         <button class="tile" data-open="garden"><img class="ic" src="/icons/garden_bed.webp" width="36" height="36" alt="" draggable="false" /><b>Garden</b><small>Plant seeds</small></button>
       </nav>
       <button class="btn btn-main" id="ot-go"><img class="ic" src="/icons/overtime.webp" width="26" height="26" alt="" draggable="false" />Keep working: 3 more jobs</button>

@@ -1,14 +1,16 @@
 // Town Square scene (shared/plaza.ts rules): a muddy tiled plaza out past the back of the
-// bay, ringed by snowy houses and Christmas props. Tiles are two instanced meshes, mud and
-// washed paint; a tile moves from one to the other by scaling its slot to zero.
+// bay, ringed by snowy houses and Christmas props. Two instanced meshes: the mural tiles
+// (wet, glossy, colored from public/plaza/mural.png) and a mud crust over each, which
+// erodes in a noisy pattern as its per-tile dirt drops from 1 to 0 under the jet.
 import * as THREE from 'three';
 import type { GLTF } from 'three/addons/loaders/GLTFLoader.js';
-import { PAINTS, PLAZA_N, tileAt } from '../shared/plaza';
+import { PLAZA_N, isClean } from '../shared/plaza';
 
 export const PLAZA_CENTER = new THREE.Vector3(0, 0, 60);
 const TILE = 0.5;
 const SIZE = PLAZA_N * TILE;
 const TOP = 0.08; // tile top above the ground
+const CRUST = 0.03; // mud on top of a tile
 
 const mat = (c: number, r = 0.85, e = 0) => new THREE.MeshStandardMaterial({ color: c, roughness: r, emissive: e ? c : 0, emissiveIntensity: e });
 const M = {
@@ -25,34 +27,47 @@ const WALLS = [0xc8714a, 0xe3c48f, 0x9c5a3c, 0xd9a066, 0xb8b0a0, 0xa14b3b];
 
 export class Plaza {
   readonly group = new THREE.Group();
+  private art: THREE.InstancedMesh;
   private mud: THREE.InstancedMesh;
-  private clean: THREE.InstancedMesh;
-  private sel: THREE.LineSegments;
-  private tiles = '';
-  private m = new THREE.Matrix4();
+  private dirt: THREE.InstancedBufferAttribute;
   private c = new THREE.Color();
 
   constructor(scene: THREE.Scene, mudTex: THREE.Texture | null) {
     const g = this.group;
     g.position.copy(PLAZA_CENTER);
     const n = PLAZA_N * PLAZA_N;
-    const box = new THREE.BoxGeometry(TILE * 0.92, TOP, TILE * 0.92).translate(0, TOP / 2, 0);
+    const tile = new THREE.BoxGeometry(TILE * 0.92, TOP, TILE * 0.92).translate(0, TOP / 2, 0);
+    const crust = new THREE.BoxGeometry(TILE * 0.96, CRUST, TILE * 0.96).translate(0, TOP + CRUST / 2 - 0.005, 0);
+    this.dirt = new THREE.InstancedBufferAttribute(new Float32Array(n).fill(1), 1);
+    crust.setAttribute('dirt', this.dirt);
     const mudMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.95, map: mudTex });
-    const cleanMat = new THREE.MeshPhysicalMaterial({ color: 0xffffff, roughness: 0.28, clearcoat: 0.6, clearcoatRoughness: 0.2 });
-    this.mud = new THREE.InstancedMesh(box, mudMat, n);
-    this.clean = new THREE.InstancedMesh(box, cleanMat, n);
-    for (const im of [this.mud, this.clean]) {
+    mudMat.onBeforeCompile = (sh) => {
+      sh.vertexShader = sh.vertexShader
+        .replace('#include <common>', '#include <common>\nattribute float dirt;\nvarying float vDirt;\nvarying vec2 vWp;')
+        .replace('#include <begin_vertex>', '#include <begin_vertex>\nvDirt = dirt;\nvWp = (modelMatrix * instanceMatrix * vec4(position, 1.0)).xz;');
+      sh.fragmentShader = sh.fragmentShader
+        .replace('#include <common>', '#include <common>\nvarying float vDirt;\nvarying vec2 vWp;\nfloat h2(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }\nfloat vn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(h2(i), h2(i + vec2(1, 0)), f.x), mix(h2(i + vec2(0, 1)), h2(i + vec2(1, 1)), f.x), f.y); }')
+        .replace('void main() {', 'void main() {\n  if (0.65 * vn(vWp * 18.0) + 0.35 * vn(vWp * 47.0) > vDirt * 1.02) discard; // the jet eats the crust in blotches');
+    };
+    const artMat = new THREE.MeshPhysicalMaterial({ color: 0xffffff, roughness: 0.25, clearcoat: 0.7, clearcoatRoughness: 0.15 });
+    this.art = new THREE.InstancedMesh(tile, artMat, n);
+    this.mud = new THREE.InstancedMesh(crust, mudMat, n);
+    const m = new THREE.Matrix4();
+    for (let i = 0; i < n; i++) {
+      m.makeTranslation(((i % PLAZA_N) + 0.5) * TILE - SIZE / 2, 0.06, (Math.floor(i / PLAZA_N) + 0.5) * TILE - SIZE / 2);
+      this.art.setMatrixAt(i, m);
+      this.mud.setMatrixAt(i, m);
+      this.art.setColorAt(i, this.c.set(0x8a8580));
+      // Mud varies tile to tile so the grid doesn't read as one flat brown sheet.
+      const k = 0.8 + ((i * 7919) % 23) / 70;
+      this.mud.setColorAt(i, this.c.setRGB(1.7 * k, 1.35 * k, 1.0 * k));
+    }
+    for (const im of [this.art, this.mud]) {
       im.receiveShadow = true;
       im.frustumCulled = false; // bounds would cover the whole square anyway
       g.add(im);
     }
-    // Mud varies tile to tile so the grid doesn't read as one flat brown sheet.
-    for (let i = 0; i < n; i++) {
-      const k = 0.8 + ((i * 7919) % 23) / 70;
-      this.mud.setColorAt(i, this.c.setRGB(1.7 * k, 1.35 * k, 1.0 * k));
-      this.clean.setColorAt(i, this.c.set(PAINTS[0]));
-    }
-    this.sync('');
+    void this.loadMural();
 
     const add = (o: THREE.Object3D) => (g.add(o), o);
     add(new THREE.Mesh(new THREE.BoxGeometry(SIZE + 0.1, 0.06, SIZE + 0.1), M.grout)).position.y = 0.03;
@@ -61,11 +76,6 @@ export class Plaza {
     snow.rotation.x = -Math.PI / 2;
     snow.position.y = 0.012;
     snow.receiveShadow = true;
-
-    // The tile you picked: a bright outline that breathes.
-    this.sel = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(TILE, TOP * 1.6, TILE)), new THREE.LineBasicMaterial({ color: 0xffffff }));
-    this.sel.visible = false;
-    g.add(this.sel);
 
     // Houses on three sides, facing the square; the near side stays open for the camera.
     const R = SIZE / 2 + 4.5;
@@ -132,29 +142,63 @@ export class Plaza {
     ]);
   }
 
+  // The hidden picture. Image row 0 is the far side; the camera looks down +z, so +x is screen-left.
+  private async loadMural() {
+    try {
+      const img = await new THREE.ImageLoader().loadAsync('/plaza/mural.png');
+      const cv = document.createElement('canvas');
+      cv.width = cv.height = PLAZA_N;
+      const ctx = cv.getContext('2d')!;
+      ctx.drawImage(img, 0, 0, PLAZA_N, PLAZA_N);
+      const px = ctx.getImageData(0, 0, PLAZA_N, PLAZA_N).data;
+      for (let i = 0; i < PLAZA_N * PLAZA_N; i++) {
+        const o = ((PLAZA_N - 1 - Math.floor(i / PLAZA_N)) * PLAZA_N + (PLAZA_N - 1 - (i % PLAZA_N))) * 4;
+        this.art.setColorAt(i, this.c.setRGB(px[o]! / 255, px[o + 1]! / 255, px[o + 2]! / 255, THREE.SRGBColorSpace));
+      }
+      this.art.instanceColor!.needsUpdate = true;
+    } catch {
+      /* no picture: clean tiles stay plain stone */
+    }
+  }
+
+  // Server state in; tiles you're midway through keep their partial crust.
   sync(tiles: string) {
-    this.tiles = tiles;
-    for (let i = 0; i < PLAZA_N * PLAZA_N; i++) this.place(i, tileAt(tiles, i));
-    this.mud.instanceMatrix.needsUpdate = this.clean.instanceMatrix.needsUpdate = true;
-    if (this.clean.instanceColor) this.clean.instanceColor.needsUpdate = true;
+    const d = this.dirt.array as Float32Array;
+    for (let i = 0; i < d.length; i++) d[i] = isClean(tiles, i) ? 0 : d[i]! > 0 ? d[i]! : 1;
+    this.dirt.needsUpdate = true;
   }
 
-  paint(i: number, c: number) {
-    this.tiles = this.tiles.padEnd(PLAZA_N * PLAZA_N, '0');
-    this.tiles = this.tiles.slice(0, i) + String(c + 1) + this.tiles.slice(i + 1);
-    this.place(i, c);
-    this.mud.instanceMatrix.needsUpdate = this.clean.instanceMatrix.needsUpdate = true;
-    if (this.clean.instanceColor) this.clean.instanceColor.needsUpdate = true;
+  // Blast a tile: returns its dirt left (0 = clean).
+  scrub(i: number, amount: number) {
+    const d = this.dirt.array as Float32Array;
+    d[i] = Math.max(0, d[i]! - amount);
+    this.dirt.needsUpdate = true;
+    return d[i]!;
   }
 
-  private place(i: number, c: number) {
-    const x = ((i % PLAZA_N) + 0.5) * TILE - SIZE / 2;
-    const z = (Math.floor(i / PLAZA_N) + 0.5) * TILE - SIZE / 2;
-    const on = this.m.makeTranslation(x, 0.06, z);
-    const off = new THREE.Matrix4().makeScale(0, 0, 0);
-    this.mud.setMatrixAt(i, c < 0 ? on : off);
-    this.clean.setMatrixAt(i, c < 0 ? off : on);
-    if (c >= 0) this.clean.setColorAt(i, this.c.set(PAINTS[c]!));
+  dirtAt(i: number) {
+    return (this.dirt.array as Float32Array)[i]!;
+  }
+
+  // Put the crust back (a wash the server refused).
+  muddy(i: number) {
+    (this.dirt.array as Float32Array)[i] = 1;
+    this.dirt.needsUpdate = true;
+  }
+
+  // Tiles near a world point with how close each is (1 at the center, 0 at radius r).
+  near(p: THREE.Vector3, r: number): [number, number][] {
+    const out: [number, number][] = [];
+    const cx = (p.x - PLAZA_CENTER.x + SIZE / 2) / TILE;
+    const cz = (p.z - PLAZA_CENTER.z + SIZE / 2) / TILE;
+    const k = Math.ceil(r / TILE);
+    for (let z = Math.floor(cz) - k; z <= Math.floor(cz) + k; z++)
+      for (let x = Math.floor(cx) - k; x <= Math.floor(cx) + k; x++) {
+        if (x < 0 || z < 0 || x >= PLAZA_N || z >= PLAZA_N) continue;
+        const w = 1 - (Math.hypot(x + 0.5 - cx, z + 0.5 - cz) * TILE) / r;
+        if (w > 0) out.push([z * PLAZA_N + x, w]);
+      }
+    return out;
   }
 
   // The tile under a ray, or -1.
@@ -169,21 +213,6 @@ export class Plaza {
   // World position of a tile's top.
   top(i: number): THREE.Vector3 {
     return new THREE.Vector3(((i % PLAZA_N) + 0.5) * TILE - SIZE / 2, TOP + 0.06, (Math.floor(i / PLAZA_N) + 0.5) * TILE - SIZE / 2).add(PLAZA_CENTER);
-  }
-
-  select(i: number) {
-    this.sel.visible = i >= 0;
-    if (i >= 0) this.sel.position.copy(this.top(i)).sub(PLAZA_CENTER).setY(0.1);
-  }
-
-  update(t: number) {
-    if (this.sel.visible) this.sel.scale.setScalar(1 + Math.sin(t * 6) * 0.06);
-  }
-
-  washed() {
-    let n = 0;
-    for (let i = 0; i < PLAZA_N * PLAZA_N; i++) if (tileAt(this.tiles, i) >= 0) n++;
-    return n;
   }
 }
 
