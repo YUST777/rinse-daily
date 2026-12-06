@@ -1541,7 +1541,7 @@ function hideWorld(on: boolean) {
 // Scene swaps happen behind a quick warm fade, so the bay never pops out mid-flight.
 const curtain = (on: boolean) => {
   $p('curtain').classList.toggle('is-on', on);
-  return new Promise((r) => setTimeout(r, 320));
+  return new Promise((r) => setTimeout(r, on ? 470 : 0));
 };
 let plazaFrom: { pos: THREE.Vector3; target: THREE.Vector3 } | null = null;
 
@@ -1564,7 +1564,7 @@ async function enterPlaza() {
   hideWorld(true);
   plazaLight(true);
   // Start high over the square and settle down into the overview as the fade clears.
-  camera.position.copy(PLAZA_VIEW.pos).add(new THREE.Vector3(0, 9, -9));
+  camera.position.copy(PLAZA_VIEW.pos).add(new THREE.Vector3(0, 6, -6));
   controls.target.copy(PLAZA_VIEW.target);
   controls.update();
   $p('plaza-hud').classList.remove('is-hidden');
@@ -1572,7 +1572,7 @@ async function enterPlaza() {
   void plazaFetch().then((r) => r && plazaApply(r));
   plazaPoll = window.setInterval(() => void plazaFetch().then((r) => r && plazaMode && plazaApply(r)), 5000);
   void curtain(false);
-  await fly(PLAZA_VIEW.pos, PLAZA_VIEW.target, 1100);
+  await fly(PLAZA_VIEW.pos, PLAZA_VIEW.target, 1500);
   controls.enabled = true;
 }
 
