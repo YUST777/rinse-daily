@@ -77,7 +77,7 @@ export class Plaza {
     const tile = new RoundedBoxGeometry(TILE * 0.9, TOP + 0.04, TILE * 0.9, 1, 0.04).translate(0, TOP / 2 - 0.02, 0);
     // Rounded and a little narrower than the grid, so dark grout lines show between tiles.
     // A slab of mud a little narrower than the grid, so dark grout lines show between tiles.
-    const crust = new RoundedBoxGeometry(TILE * 0.93, CRUST + 0.05, TILE * 0.93, 3, 0.03).translate(0, TOP + CRUST / 2 - 0.005, 0);
+    const crust = new RoundedBoxGeometry(TILE * 0.93, CRUST + 0.05, TILE * 0.93, 3, 0.03).translate(0, TOP + CRUST / 2 - 0.03, 0); // top stays under TILE_TOP, or it hides the close-up wash
     this.dirt = new THREE.InstancedBufferAttribute(new Float32Array(n).fill(1), 1); // caked solid until washed
     crust.setAttribute('dirt', this.dirt);
     void mudTex; // shortcut: the photo texture shrank to noise at tile size; mud is shaded procedurally below
