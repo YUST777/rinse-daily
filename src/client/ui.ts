@@ -279,14 +279,12 @@ export const ui = {
     $('crew-step-sale').textContent = `gear ${next}% off`;
     document.querySelector('.crew-now-n')!.textContent = n.toLocaleString();
     document.querySelector('.crew-now-of')!.textContent = goal.toLocaleString();
-    $('intro').classList.add('crew-on');
     show($('intro-shift'), false);
     show($('intro-crew'), true);
     return new Promise<void>((done) =>
       $('crew-next').addEventListener(
         'click',
         () => {
-          $('intro').classList.remove('crew-on');
           show($('intro-crew'), false);
           show($('intro-shift'), true);
           done();
