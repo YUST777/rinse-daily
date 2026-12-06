@@ -256,7 +256,6 @@ const volBtn = document.getElementById('vol')!;
 const showVol = (l: number) => {
   volBtn.dataset.level = String(l);
   volBtn.setAttribute('aria-label', `Sound: ${['full', 'low', 'off'][l]} (tap to change)`);
-  document.getElementById('vol-label')!.textContent = `Sound: ${['on', 'low', 'off'][l]}`;
 };
 showVol(sfx.volume);
 volBtn.addEventListener('click', (e) => {

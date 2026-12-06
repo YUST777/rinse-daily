@@ -1025,7 +1025,7 @@ body.car-round #ctl-mode { display: inline-flex; }
 }
 .garden-back svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
 .garden-status {
-  position: absolute; right: 14px; top: max(14px, env(safe-area-inset-top));
+  position: absolute; right: 62px; top: max(14px, env(safe-area-inset-top)); /* left of the sound button */
   display: inline-flex; align-items: center; gap: 12px; height: 40px; padding: 0 16px;
   border-radius: 999px; background: var(--panel); border: 1px solid var(--line);
  font-size: 13px; font-weight: 800; white-space: nowrap;
@@ -1081,12 +1081,19 @@ body.garden-mode .hud, body.garden-mode .edge-knob, body.garden-mode .edge-drawe
 .seed-chip.is-out b { background: rgba(255, 255, 255, 0.2); color: var(--foam); }
 
 /* Sound button: always reachable, top-right corner (full / low / off), same glass as the HUD. */
-.vol-tile svg { width: 28px; height: 28px; fill: none; stroke: var(--foam); stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
-.vol-tile svg path:first-child { fill: var(--foam); }
-.vol-tile .x { display: none; }
-.vol-tile[data-level='1'] .w2 { display: none; }
-.vol-tile[data-level='2'] .w1, .vol-tile[data-level='2'] .w2 { display: none; }
-.vol-tile[data-level='2'] .x { display: inline; }
+.vol-btn {
+  position: fixed; top: max(12px, env(safe-area-inset-top)); right: 14px; z-index: 30;
+  width: 32px; height: 32px; border-radius: 50%; padding: 8px; opacity: 0.85;
+  background: var(--panel); border: 1px solid var(--line);
+  cursor: pointer;
+}
+body.plaza-mode .vol-btn { display: none; } /* the square's header runs to the edge */
+.vol-btn svg { width: 100%; height: 100%; fill: none; stroke: var(--foam); stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+.vol-btn svg path:first-child { fill: var(--foam); }
+.vol-btn .x { display: none; }
+.vol-btn[data-level='1'] .w2 { display: none; }
+.vol-btn[data-level='2'] .w1, .vol-btn[data-level='2'] .w2 { display: none; }
+.vol-btn[data-level='2'] .x { display: inline; }
 
 /* Result: today's fastest list (reuses the job rows), your row highlighted. */
 .board h3 { margin: 12px 0 8px; }

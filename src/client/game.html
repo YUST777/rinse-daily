@@ -17,6 +17,9 @@
   </head>
   <body>
     <canvas id="scene"></canvas>
+    <button class="vol-btn" id="vol" aria-label="Sound: full (tap for low)">
+      <svg viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9H4z" /><path class="w1" d="M16 9.5a3.5 3.5 0 0 1 0 5" /><path class="w2" d="M18.5 7a7 7 0 0 1 0 10" /><path class="x" d="M16 9l5 6M21 9l-5 6" /></svg>
+    </button>
     <div id="reticle" aria-hidden="true"></div>
 
     <!-- In-play HUD -->
@@ -185,7 +188,6 @@
       <button class="tile" data-open="parts"><img class="ic" src="/icons/jobs.webp" width="36" height="36" alt="" draggable="false" /><b>Parts</b></button>
       <button class="tile" id="hud-garden" aria-label="Pause and visit the garden"><img class="ic" src="/icons/garden_bed.webp" width="36" height="36" alt="" draggable="false" /><b>Garden</b></button>
       <button class="tile" id="hud-square" aria-label="Pause and visit the Town Square"><img class="ic" src="/icons/sparkle.webp" width="36" height="36" alt="" draggable="false" /><b>Square</b></button>
-      <button class="tile vol-tile" id="vol" aria-label="Sound: full (tap for low)"><svg viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9H4z" /><path class="w1" d="M16 9.5a3.5 3.5 0 0 1 0 5" /><path class="w2" d="M18.5 7a7 7 0 0 1 0 10" /><path class="x" d="M16 9l5 6M21 9l-5 6" /></svg><b id="vol-label">Sound</b></button>
     </nav>
 
     <div class="curtain" id="curtain" aria-hidden="true"></div>
