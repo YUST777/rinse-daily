@@ -1751,3 +1751,16 @@ body:has(.sheet:not(.is-hidden)) .toast { top: calc(max(12px, env(safe-area-inse
 .modes-tabs button { flex-direction: column; justify-content: center; gap: 1px; height: 42px; min-width: 56px; padding: 0 6px; font-size: 11px; line-height: 1; }
 .modes-tabs .ic { width: 20px; height: 20px; }
 .modes .coins { margin-left: 4px; }
+/* Aim reticle: a dark halo so it reads on light wood, snow and sky. */
+#reticle { opacity: 1; filter: drop-shadow(0 0 1px #000) drop-shadow(0 0 3px rgba(0, 0, 0, 0.85)); }
+#reticle::before, #reticle::after { border-width: 2.5px; }
+/* Square bar: one row, coords chip | Wash | Info. */
+.plaza-card { padding: 8px; }
+.pz-row { gap: 8px; }
+.pz-xy { flex: none; min-width: 64px; height: 48px; display: grid; place-items: center; padding: 0 10px; border-radius: 12px; background: rgba(255, 255, 255, 0.08); color: var(--foam); font-size: 15px; }
+.pz-wash { flex: 1; min-width: 0; }
+.pz-info { height: 48px; border-radius: 12px; }
+.pz-wash { gap: 8px; padding: 0 8px; }
+.pz-wash .pz-pill { position: static; transform: none; translate: none; }
+.pz-wash:disabled .pz-pill { display: none; }
+.pz-wash-t { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

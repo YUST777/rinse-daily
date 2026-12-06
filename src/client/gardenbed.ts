@@ -5,7 +5,7 @@
 import * as THREE from 'three';
 import { RIPE, type Garden, type SeedKind } from '../shared/garden';
 
-export const BED_CENTER = new THREE.Vector3(9.2, 0, 0.4);
+export const BED_CENTER = new THREE.Vector3(9.2, -0.04, 0.4); // sunk a hair so the frame sits in the ground, no seam
 const PLOT_OFFSETS = [
   [-0.62, -0.62],
   [0.62, -0.62],

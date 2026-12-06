@@ -1629,6 +1629,7 @@ async function enterPlaza() {
       void plaza.dress(loadGlb).then(() => renderer.compileAsync(scene, camera));
     }
     hideWorld(true);
+    plaza.group.visible = true;
     plazaLight(true);
     // Open on the whole square from straight above, like a map, then glide down to the pick view.
     camera.position.copy(plazaMapPos());
@@ -1657,6 +1658,7 @@ async function leavePlaza(to?: () => Promise<void>) {
   await outThroughSky();
   try {
     plazaMode = false;
+    plaza!.group.visible = false; // its snowfield reaches the garden
     hideWorld(false);
     plazaLight(false);
     plazaControls(false);
