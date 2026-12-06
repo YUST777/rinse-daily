@@ -1566,15 +1566,10 @@ body.plaza-tile .hud-garden, body.plaza-tile .edge-knob { display: none !importa
 .nudge-txt { flex: 1; min-width: 0; display: grid; gap: 0; }
 .nudge-txt b { font-size: 13px; font-weight: 800; line-height: 1.25; color: var(--foam); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .nudge-txt small { font-size: 11px; font-weight: 700; line-height: 1.3; color: var(--mute); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.nudge-timer { position: absolute; left: 0; right: 0; bottom: 0; height: 2px; }
-.nudge-timer i { display: block; height: 100%; background: var(--k); opacity: 0.7; transform-origin: 0 50%; }
-.nudge.is-on .nudge-timer i { animation: nudge-drain 6s linear both; }
-.nudge.is-drag .nudge-timer i { animation-play-state: paused; }
 .nudge-go { flex: none; min-height: 32px; padding: 0 12px; border-radius: 10px; background: var(--k); color: #102010; font-size: 13px; font-weight: 800; cursor: pointer; }
 .nudge[data-kind='sale'] .nudge-go { color: #1a1206; }
 @keyframes nudge-pop { from { opacity: 0; transform: scale(0.4); } }
-@keyframes nudge-drain { to { transform: scaleX(0); } }
-@media (prefers-reduced-motion: reduce) { .nudge, .nudge.is-on { transition: none; } .nudge-ic, .nudge-timer i { animation: none !important; } }
+@media (prefers-reduced-motion: reduce) { .nudge, .nudge.is-on { transition: none; } .nudge-ic { animation: none !important; } }
 .square-cta { flex-direction: column; gap: 0; color: #3ddc6b; border-color: rgba(61, 220, 107, 0.4); } /* one yellow main button per screen */
 .square-cta small { font-size: 12px; font-weight: 700; opacity: 0.7; }
 .crew-hud {

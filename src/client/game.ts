@@ -1054,6 +1054,8 @@ async function startRound() {
   if (walkMode()) await walkHelp(); // walking is opt-in now
   controls.enabled = true;
   playing = true;
+  // A few seconds into the shift's first job: the sale (if the crew hit a goal) or the Town Square.
+  if (roundIx === 0 && overtime === 0 && plazaTile < 0) setTimeout(() => playing && (nudgeSale() || nudgeSquare()), 6000);
 }
 
 // The first car of a player's life: a one-time card that you can walk now, and how.
@@ -1125,7 +1127,7 @@ async function finishShift() {
 // Slide-in nudges (never mid-wash): each shows once a day, one at a time.
 function nudgeOnce(id: string, show: () => boolean): boolean {
   const key = `rinse.nudge.${id}.${dayKey()}`;
-  if (playing || localStorage.getItem(key)) return false; // a delayed nudge never lands mid-wash
+  if (plazaMode || gardenMode || localStorage.getItem(key)) return false; // never over the square or garden
   if (!show()) return false;
   localStorage.setItem(key, '1');
   return true;
@@ -1137,7 +1139,7 @@ const nudgeSale = () => {
 const nudgeSquare = () =>
   nudgeOnce('square', () => {
     const m = plazaLast?.online ?? init.plaza.online;
-    return ui.nudge({ kind: 'square', title: 'Town Square', sub: m ? `${m} washing the mural now` : 'Help reveal the mural', cta: 'Go', go: () => void enterPlaza() });
+    return ui.nudge({ kind: 'square', title: 'Town Square', sub: m ? `${m} washing the mural now` : 'Help reveal the mural', cta: 'Go', go: () => (playing ? pauseFor(enterPlaza) : void enterPlaza()) });
   });
 
 const plazaPct = () => Math.min(100, Math.round(((plazaLast?.count ?? init.plaza.count) / (PLAZA_N * PLAZA_N)) * 100));
@@ -1322,18 +1324,21 @@ function resumeShift() {
 }
 // Mid-shift: pause and walk over to the garden (Back resumes the shift).
 let paused: { pos: THREE.Vector3; target: THREE.Vector3; min: number; max: number } | null = null;
-// Drawer buttons: pause the shift and visit the garden or the square (Back resumes it).
-for (const [id, go] of [['hud-garden', () => enterGarden()], ['hud-square', () => enterPlaza()]] as const)
+// Pause the shift and visit the garden or the square (Back resumes it): drawer buttons and the nudge.
+function pauseFor(go: () => Promise<void>) {
+  if (!playing || flying) return;
+  document.getElementById('edge-drawer')!.classList.remove('is-open');
+  document.getElementById('edge-knob')!.classList.remove('is-open');
+  playing = false;
+  spray.stop();
+  if (document.pointerLockElement) document.exitPointerLock();
+  paused = { pos: camera.position.clone(), target: controls.target.clone(), min: controls.minDistance, max: controls.maxDistance };
+  void go();
+}
+for (const [id, go] of [['hud-garden', enterGarden], ['hud-square', enterPlaza]] as const)
   document.getElementById(id)!.addEventListener('click', (e) => {
     e.stopPropagation();
-    if (!playing || flying) return;
-    document.getElementById('edge-drawer')!.classList.remove('is-open'); // it lives in the side drawer now
-    document.getElementById('edge-knob')!.classList.remove('is-open');
-    playing = false;
-    spray.stop();
-    if (document.pointerLockElement) document.exitPointerLock();
-    paused = { pos: camera.position.clone(), target: controls.target.clone(), min: controls.minDistance, max: controls.maxDistance };
-    void go();
+    pauseFor(go);
   });
 
 document.getElementById('garden-go')!.addEventListener('click', () => void enterGarden());
