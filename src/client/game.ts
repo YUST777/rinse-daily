@@ -1427,7 +1427,7 @@ let plazaSaved: { jobs: Job[]; roundIx: number; overtime: number; seconds: numbe
 let tileStart = 0;
 const tileTimes: number[] = []; // your last tiles' wash times, seconds
 const plazaHidden: THREE.Object3D[] = [];
-const PLAZA_VIEW = { pos: PLAZA_CENTER.clone().add(new THREE.Vector3(0, 15, -2)), target: PLAZA_CENTER.clone().add(new THREE.Vector3(0, 0, 7)) };
+const PLAZA_VIEW = { pos: PLAZA_CENTER.clone().add(new THREE.Vector3(0, 19, -2)), target: PLAZA_CENTER.clone().add(new THREE.Vector3(0, 0, 5)) };
 const TILE_GUESS_S = 30; // a tile's wash time before you've timed any
 const $p = (id: string) => document.getElementById(id)!;
 const plazaKey = () => `rinse.plaza.${plazaWeek()}`;
@@ -1462,7 +1462,8 @@ function drawPlazaHud() {
   for (let i = 0; i < total; i++) if (isClean(plazaTiles, i)) clean++;
   const left = total - clean;
   const pct = (clean / total) * 100;
-  $p('plaza-count').textContent = `Mural ${pct < 1 ? pct.toFixed(1) : Math.floor(pct)}% revealed · ${clean.toLocaleString()} / ${total.toLocaleString()} tiles`;
+  $p('plaza-count').textContent = `${pct < 1 ? pct.toFixed(1) : Math.floor(pct)}% revealed · ${clean.toLocaleString()} / ${total.toLocaleString()}`;
+  $p('plaza-fill').style.width = `${pct}%`;
   const r = plazaLast;
   const per = tileTimes.length ? tileTimes.reduce((a, b) => a + b, 0) / tileTimes.length : TILE_GUESS_S;
   const solo = 3600 / per; // tiles an hour, one player
@@ -1471,7 +1472,7 @@ function drawPlazaHud() {
   $p('plaza-rate').textContent = `${(r?.rate ?? 0).toLocaleString()}/h`;
   $p('plaza-eta').textContent = left ? fmtH(left / crowd) : 'Done!';
   $p('plaza-mine').textContent = String(r?.mine ?? 0);
-  $p('plaza-pace').textContent = `1 tile ≈ ${Math.round(per)} s · you alone ≈ ${Math.round(solo)} tiles/h`;
+  $p('plaza-pace').textContent = `1 tile ≈ ${Math.round(per)} s · drag to look around · pinch to zoom`;
 }
 
 // Golden-hour light for the square: a low warm sun behind the far houses (with a shadow box
@@ -1491,6 +1492,32 @@ function plazaLight(on: boolean) {
   sc.updateProjectionMatrix();
 }
 
+// In the square one finger drags the view around (taps still pick tiles: they barely move)
+// and two fingers pinch; up close the usual orbit controls come back.
+const ORBIT_BUTTONS = { ...controls.mouseButtons };
+const ORBIT_TOUCHES = { ...controls.touches };
+function plazaControls(on: boolean) {
+  controls.enablePan = on;
+  controls.enableRotate = !on;
+  controls.screenSpacePanning = false; // pan over the ground, not the screen plane
+  controls.mouseButtons = on ? { LEFT: THREE.MOUSE.PAN, MIDDLE: THREE.MOUSE.DOLLY, RIGHT: THREE.MOUSE.PAN } : { ...ORBIT_BUTTONS };
+  controls.touches = on ? { ONE: THREE.TOUCH.PAN, TWO: THREE.TOUCH.DOLLY_PAN } : { ...ORBIT_TOUCHES };
+}
+// Keep the panned view over the square.
+controls.addEventListener('change', () => {
+  if (!plazaMode || plazaTile >= 0 || flying) return;
+  const h = PLAZA_N * 0.25;
+  const t = controls.target;
+  const dx = THREE.MathUtils.clamp(t.x, PLAZA_CENTER.x - h, PLAZA_CENTER.x + h) - t.x;
+  const dz = THREE.MathUtils.clamp(t.z, PLAZA_CENTER.z - h, PLAZA_CENTER.z + h) - t.z;
+  if (dx || dz) {
+    t.x += dx;
+    t.z += dz;
+    camera.position.x += dx;
+    camera.position.z += dz;
+  }
+});
+
 function hideWorld(on: boolean) {
   if (!on) {
     for (const o of plazaHidden.splice(0)) o.visible = true;
@@ -1509,7 +1536,7 @@ async function enterPlaza() {
   document.body.classList.add('garden-mode'); // same HUD swap as the garden
   plazaMode = true;
   controls.autoRotate = false;
-  controls.enableRotate = false; // the square holds still: taps pick tiles, pinch zooms
+  plazaControls(true);
   controls.minDistance = 8;
   controls.maxDistance = 30;
   if (!plaza) {
@@ -1532,7 +1559,7 @@ function leavePlaza() {
   clearInterval(plazaPoll);
   hideWorld(false);
   plazaLight(false);
-  controls.enableRotate = true;
+  plazaControls(false);
   document.body.classList.remove('garden-mode');
   $p('plaza-hud').classList.add('is-hidden');
   $p('plaza-who').classList.add('is-hidden');
@@ -1570,7 +1597,7 @@ async function startTile(i: number) {
   $p('plaza-who').classList.add('is-hidden');
   document.body.classList.remove('garden-mode'); // the washing HUD comes back for the close-up
   document.body.classList.add('plaza-tile');
-  controls.enableRotate = true;
+  plazaControls(false);
   sfx.ui('start_job');
   await startRound();
 }
@@ -1589,7 +1616,7 @@ async function endTile(done: boolean) {
   plazaTile = -1;
   outline.selectedObjects = [];
   controls.autoRotate = false;
-  controls.enableRotate = false;
+  plazaControls(true);
   document.body.classList.remove('plaza-tile');
   document.body.classList.add('garden-mode');
   if (done) {

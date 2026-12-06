@@ -107,17 +107,20 @@
     <!-- Town Square: the whole subreddit's muddy plaza; every washed tile is a pixel. -->
     <div class="garden-hud plaza-hud is-hidden" id="plaza-hud">
       <button class="garden-back" id="plaza-back" aria-label="Back to results"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7" /></svg>Back</button>
-      <div class="plaza-title"><b>Town Square · this week</b><small id="plaza-count">Mural 0% revealed</small></div>
-      <div class="plaza-stats" aria-live="polite">
-        <div class="plaza-live"><i class="dot"></i><b id="plaza-online">1</b> cleaning now</div>
-        <dl>
+      <div class="plaza-title">
+        <b>Town Square</b>
+        <div class="plaza-bar" aria-hidden="true"><i id="plaza-fill"></i></div>
+        <small id="plaza-count">0% revealed</small>
+      </div>
+      <div class="plaza-card" aria-live="polite">
+        <dl class="plaza-stats">
+          <div><dt><i class="dot"></i>Live</dt><dd id="plaza-online">1</dd></div>
           <div><dt>Pace</dt><dd id="plaza-rate">0/h</dd></div>
           <div><dt>Done in</dt><dd id="plaza-eta">–</dd></div>
           <div><dt>Yours</dt><dd id="plaza-mine">0</dd></div>
         </dl>
-        <small id="plaza-pace"></small>
+        <p class="plaza-hint">Tap a muddy tile to wash it<small id="plaza-pace"></small></p>
       </div>
-      <p class="plaza-hint">Tap a muddy tile to wash it</p>
       <div class="plaza-who is-hidden" id="plaza-who"></div>
     </div>
 
