@@ -1550,15 +1550,31 @@ body.plaza-tile .hud-garden, body.plaza-tile .edge-knob { display: none !importa
 }
 
 /* Crew goal in the washing HUD: a small stream-goal card under the step pill. */
-.nudge { position: fixed; z-index: 30; right: 12px; top: calc(max(12px, env(safe-area-inset-top)) + 120px); /* below the crew card and % meter */ display: flex; align-items: center; gap: 12px; width: min(300px, calc(100% - 24px)); padding: 12px; border-radius: 12px; background: var(--panel); border: 1px solid var(--line); border-left: 3px solid var(--coin); box-shadow: 0 8px 24px rgba(0, 0, 0, 0.3); transform: translateX(calc(100% + 16px)); transition: transform 0.5s var(--spring); touch-action: pan-y; }
-.nudge.is-on { transform: none; }
-.nudge[data-kind='square'] { border-left-color: #3ddc6b; }
-.nudge-txt { flex: 1; min-width: 0; display: grid; gap: 4px; }
-.nudge-txt b { font-size: 14px; font-weight: 800; line-height: 1.25; }
-.nudge-txt small { font-size: 12px; font-weight: 700; color: var(--mute); }
-.nudge-go { flex: none; min-height: 36px; padding: 0 12px; border-radius: 8px; background: var(--coin); color: #1a1206; font-size: 13px; font-weight: 800; }
-.nudge[data-kind='square'] .nudge-go { background: #3ddc6b; }
-@media (prefers-reduced-motion: reduce) { .nudge { transition: none; } }
+/* Slide-in nudge: chunky game card with a colored spine, a sticker icon that pops in a beat
+   after the card, a 3D button, and a bar that drains over the 5 s it stays. */
+.nudge { --k: var(--coin); --kd: #c98a0c; position: fixed; z-index: 30; right: 12px; top: calc(max(12px, env(safe-area-inset-top)) + 120px); /* below the crew card and % meter */
+  display: flex; align-items: center; gap: 12px; width: min(320px, calc(100% - 24px)); padding: 12px 12px 12px 8px; border-radius: 20px;
+  background: var(--panel-solid); border: 2px solid rgba(0, 0, 0, 0.35); box-shadow: inset 6px 0 0 var(--k), 0 6px 0 rgba(0, 0, 0, 0.25), 0 12px 24px rgba(0, 0, 0, 0.3);
+  transform: translateX(calc(100% + 24px)); transition: transform 0.25s ease-in; touch-action: pan-y; }
+.nudge.is-on { transform: none; transition: transform 0.55s var(--spring); }
+.nudge[data-kind='square'] { --k: #3ddc6b; --kd: #23a84c; }
+.nudge-ic { flex: none; width: 56px; height: 56px; margin: -8px 0 -8px 4px; }
+.nudge-ic svg { display: none; width: 100%; height: 100%; overflow: visible; filter: drop-shadow(0 3px 0 rgba(0, 0, 0, 0.35)); }
+.nudge[data-kind='sale'] .ic-sale, .nudge[data-kind='square'] .ic-square { display: block; }
+.nudge-ic .spark { fill: none; stroke: var(--k); stroke-width: 3; stroke-linecap: round; }
+.nudge.is-on .nudge-ic { animation: nudge-pop 0.5s 0.25s both var(--spring); }
+.nudge-txt { flex: 1; min-width: 0; display: grid; gap: 2px; }
+.nudge-txt b { font-size: 16px; font-weight: 800; line-height: 1.2; color: var(--foam); }
+.nudge-txt small { font-size: 13px; font-weight: 700; color: var(--mute); }
+.nudge-timer { display: block; height: 6px; margin-top: 6px; border-radius: 3px; background: rgba(255, 255, 255, 0.1); overflow: hidden; }
+.nudge-timer i { display: block; height: 100%; border-radius: inherit; background: var(--k); transform-origin: 0 50%; }
+.nudge.is-on .nudge-timer i { animation: nudge-drain 5s linear both; }
+.nudge-go { flex: none; min-height: 44px; padding: 0 16px; border-radius: 14px; background: var(--k); color: #102010; font-size: 15px; font-weight: 800; box-shadow: 0 4px 0 var(--kd); }
+.nudge[data-kind='sale'] .nudge-go { color: #1a1206; }
+.nudge-go:active { transform: translateY(3px); box-shadow: 0 1px 0 var(--kd); }
+@keyframes nudge-pop { from { opacity: 0; transform: scale(0.3) rotate(-25deg); } }
+@keyframes nudge-drain { to { transform: scaleX(0); } }
+@media (prefers-reduced-motion: reduce) { .nudge, .nudge.is-on { transition: none; } .nudge-ic, .nudge-timer i { animation: none !important; } }
 .square-cta { flex-direction: column; gap: 0; color: #3ddc6b; border-color: rgba(61, 220, 107, 0.4); } /* one yellow main button per screen */
 .square-cta small { font-size: 12px; font-weight: 700; opacity: 0.7; }
 .crew-hud {

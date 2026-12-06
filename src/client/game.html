@@ -74,7 +74,34 @@
 
     <!-- Slide-in nudge from the right edge: between jobs only, once a day per kind. -->
     <aside class="nudge" id="nudge" role="status">
-      <div class="nudge-txt"><b id="nudge-t"></b><small id="nudge-s"></small></div>
+      <span class="nudge-ic" aria-hidden="true">
+        <svg class="ic-sale" viewBox="0 0 64 64">
+          <path class="spark" d="M50 8l-3 6M57 15l-6 3" />
+          <g transform="rotate(-24 30 36)">
+            <path d="M18 18h24a4 4 0 0 1 4 4v26a8 8 0 0 1-8 8H22a8 8 0 0 1-8-8V22a4 4 0 0 1 4-4z" fill="#e9a516" transform="translate(0 3)" />
+            <path d="M18 18h24a4 4 0 0 1 4 4v26a8 8 0 0 1-8 8H22a8 8 0 0 1-8-8V22a4 4 0 0 1 4-4z" fill="#ffc83d" />
+            <circle cx="30" cy="25" r="3.5" fill="#0f1e2d" />
+            <path d="M30 21V10" stroke="#2a3a4a" stroke-width="3.5" stroke-linecap="round" fill="none" />
+            <text x="30" y="47" text-anchor="middle" font-size="17" font-weight="900" fill="#1a1206">%</text>
+          </g>
+        </svg>
+        <svg class="ic-square" viewBox="0 0 64 64">
+          <path class="spark" d="M8 14l4 5M14 8l2 6M4 22l6 1" />
+          <g transform="rotate(8 38 30)">
+            <rect x="22" y="12" width="32" height="30" rx="4" fill="#f3ead6" />
+            <rect x="26" y="16" width="24" height="22" rx="2" fill="#7cc8f0" />
+            <path d="M26 33l7-6 5 4 4-3 8 6v4H26z" fill="#4caf50" />
+            <path d="M33 30l5-5 5 5v8H33z" fill="#fff6e6" /><path d="M32 30l6-6 6 6z" fill="#e5533d" />
+          </g>
+          <g transform="rotate(-40 22 44)">
+            <rect x="19" y="22" width="6" height="18" rx="3" fill="#b7742f" />
+            <rect x="17" y="38" width="10" height="5" rx="1" fill="#2a3a4a" />
+            <path d="M16 43h12v6a5 5 0 0 1-5 5h-2a5 5 0 0 1-5-5z" fill="#f3d9a4" />
+            <path d="M16 49h12a5 5 0 0 1-5 5h-2a5 5 0 0 1-5-5z" fill="#39b6f0" />
+          </g>
+        </svg>
+      </span>
+      <div class="nudge-txt"><b id="nudge-t"></b><small id="nudge-s"></small><span class="nudge-timer" aria-hidden="true"><i></i></span></div>
       <button class="nudge-go" id="nudge-go"></button>
     </aside>
 
