@@ -318,13 +318,13 @@ export const ui = {
     $('cg-dots').innerHTML = Array.from({ length: dots }, (_, i) => `<i class="${i < lit ? 'on' : i === lit ? 'you' : ''}"></i>`).join('');
     $('cg-fill').style.setProperty('--w', `${Math.min(100, (n / goal) * 100)}%`);
     $('cg-ghost').style.width = `${100 / goal}%`;
+    show($('intro'), true);
     show($('intro-shift'), false);
     show($('intro-crew'), true);
     return new Promise<void>((done) =>
       $('crew-next').addEventListener(
         'click',
         () => {
-          show($('intro'), false);
           show($('intro-crew'), false);
           show($('intro-shift'), true);
           done();

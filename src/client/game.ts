@@ -2550,6 +2550,8 @@ async function boot() {
   // there from the first frame; pressing it cuts the tour short at the next stop.
   ui.intro(shift.day, shift.rounds.map((r) => ({ title: r.title, coins: r.coins })));
   setCrew(init.finishers);
+  // Step 1: the crew goal, camera held still until Next. Step 2: the jobs tour and Start shift.
+  await ui.crewStep(crew);
   let go = false;
   const ready = ui.introReady().then(() => (go = true));
   await fly(WIDE.pos, WIDE.target, 900);
@@ -2560,8 +2562,6 @@ async function boot() {
     if (!go) await new Promise((r) => setTimeout(r, 450));
   }
   await ready;
-  // Crew goal is step 2 of the card, every shift; the camera stays put until Next.
-  await ui.crewStep(crew);
   sfx.ui('start_job');
   roundIx = 0;
   await startRound();
