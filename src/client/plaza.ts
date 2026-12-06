@@ -15,25 +15,24 @@ const TOP = 0.08; // tile top above the ground
 const CRUST = 0.03; // mud on top of a tile
 
 
-// One tile as a washable job mesh (wash.ts): only its top, a square laid flush on the mud
-// crust (the sides would hide dirt you can't reach). The middle bulges a hair so the dirt
-// generator has a height to work with; uv1 spans the whole mask; part 0 sits in the vertex
-// color red channel, the way the Blender pipeline tags parts.
-export const TILE_TOP = TOP + 0.063; // a hair over the tile under the mud (its own crust is hidden while you wash it)
+// One tile as a washable job mesh (wash.ts): the whole rounded block, a hair bigger than the
+// tile under it, so the mud wraps its edges and sides. uv1 is a top-down projection so the
+// sides take the mask's edge texels; part 0 sits in the vertex color red channel, the way the
+// Blender pipeline tags parts.
+export const TILE_TOP = TOP + 0.062; // a hair over the tile's top (its own crust is hidden while you wash it)
 export function tileGeometry() {
-  const g = new THREE.PlaneGeometry(TILE * 0.86, TILE * 0.86, 2, 2).rotateX(-Math.PI / 2); // the tile's flat top, inside its rounded edge
-  g.getAttribute('position').setY(4, 0.004);
-  g.computeVertexNormals();
-  const uv = g.getAttribute('uv');
-  const uv1 = new Float32Array(uv.count * 2);
-  for (let v = 0; v < uv.count; v++) {
-    uv1[v * 2] = 0.02 + uv.getX(v) * 0.96;
-    uv1[v * 2 + 1] = 0.02 + uv.getY(v) * 0.96;
+  const W = TILE * 0.9 + 0.006, H = TOP + 0.044;
+  const g = new RoundedBoxGeometry(W, H, W, 2, 0.042).translate(0, -H / 2, 0); // top face at y 0
+  const pos = g.getAttribute('position');
+  const uv1 = new Float32Array(pos.count * 2);
+  for (let v = 0; v < pos.count; v++) {
+    uv1[v * 2] = 0.02 + (pos.getX(v) / W + 0.5) * 0.96;
+    uv1[v * 2 + 1] = 0.02 + (0.5 - pos.getZ(v) / W) * 0.96;
   }
   g.setAttribute('uv1', new THREE.BufferAttribute(uv1, 2));
-  g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(uv.count * 3).map((_, k) => (k % 3 === 0 ? 0.5 / 16 : 0)), 3));
+  g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(pos.count * 3).map((_, k) => (k % 3 === 0 ? 0.5 / 16 : 0)), 3));
   g.clearGroups();
-  g.addGroup(0, g.index!.count, 0);
+  g.addGroup(0, g.index ? g.index.count : pos.count, 0);
   return g;
 }
 
