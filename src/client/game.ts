@@ -2260,11 +2260,13 @@ function frame() {
   // The washer is a view model: shrinking it toward the camera looks identical on
   // screen but keeps the nozzle in front of small, close jobs like a plate.
   const gs = THREE.MathUtils.clamp(camera.position.distanceTo(walking() ? job().center : controls.target) / 2.4, 0.12, 1);
-  aim.scale.setScalar(gs * gunScale);
+  // Over the square the gun is a pointer, not the star: smaller, and lifted clear of the stats card.
+  const pz = plazaMode && plazaTile < 0;
+  aim.scale.setScalar(gs * gunScale * (pz ? 0.68 : 1));
   // Pressure kick: the gun buzzes hard while the jet is on (harder on grime). Half on
   // touch screens: the phone already vibrates, and a shaking gun up close feels jittery.
   const kick = (spraying ? (stage === 'blast' ? (hitDirty ? 0.014 : 0.009) : 0.004) : 0) * (COARSE ? 0.5 : 1);
-  aim.position.set((gunX + (Math.random() - 0.5) * kick * 0.5) * gs, (-0.175 + Math.sin(t * 1.6) * 0.004 + (Math.random() - 0.5) * kick) * gs, (-0.26 + Math.random() * kick * 0.6) * gs);
+  aim.position.set((gunX + (pz ? 0.02 : 0) + (Math.random() - 0.5) * kick * 0.5) * gs, (-0.175 + (pz ? 0.05 : 0) + Math.sin(t * 1.6) * 0.004 + (Math.random() - 0.5) * kick) * gs, (-0.26 + Math.random() * kick * 0.6) * gs);
   aim.visible = playing || gardenMode || (plazaMode && plazaTile < 0);
 
   if (jobs.length && playing) {
