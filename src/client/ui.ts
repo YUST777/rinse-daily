@@ -269,9 +269,20 @@ export const ui = {
       el.querySelector('.crew-of')!.textContent = goal.toLocaleString();
       el.querySelector<HTMLElement>('.crew-fill')!.style.width = `${(n / goal) * 100}%`;
       el.querySelector('.crew-sale')!.textContent = sale;
-      el.querySelector<HTMLElement>('.crew-you')?.style.setProperty('--at', `${(n / goal) * 100}%`);
-      el.querySelector<HTMLElement>('.crew-you')?.style.setProperty('--w', `${Math.max(4, 100 / goal)}%`);
     });
+  },
+
+  // Crew goal explainer after Start shift; resolves on Let's wash.
+  crewIntro(n: number) {
+    const { goal, next } = crewGoal(n);
+    $('crew-tag').textContent = `-${next}%`;
+    $('crew-step-sale').textContent = `gear ${next}% off`;
+    document.querySelector('.crew-now-n')!.textContent = n.toLocaleString();
+    document.querySelector('.crew-now-of')!.textContent = goal.toLocaleString();
+    show($('crew-sheet'), true);
+    return new Promise<void>((done) =>
+      $('crew-ok').addEventListener('click', () => (show($('crew-sheet'), false), done()), { once: true })
+    );
   },
 
   intro(day: number, jobs: { title: string; coins: number }[]) {

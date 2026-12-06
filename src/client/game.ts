@@ -2537,6 +2537,11 @@ async function boot() {
     if (!go) await new Promise((r) => setTimeout(r, 450));
   }
   await ready;
+  const seen = `rinse.crewSeen.${dayKey()}`; // once a day: the goal and sale change daily
+  if (!localStorage.getItem(seen)) {
+    localStorage.setItem(seen, '1');
+    await ui.crewIntro(crew);
+  }
   sfx.ui('start_job');
   roundIx = 0;
   await startRound();
