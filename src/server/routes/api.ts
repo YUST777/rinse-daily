@@ -18,6 +18,14 @@ const resultKey = (date: string, user: string) => `day:${date}:result:${user}`;
 const userKey = (user: string) => `user:${user}`; // hash: last, streak, coins, pressure, nozzle
 
 const gardenKey = (user: string) => `garden:${user}`;
+// Coins only ever move by atomic deltas (several routes pay at once); a spend that would go
+// below zero is put back. Returns the new balance, or null if they couldn't afford it.
+async function spend(user: string, cost: number) {
+  const left = await redis.hIncrBy(userKey(user), 'coins', -cost);
+  if (left >= 0) return left;
+  await redis.hIncrBy(userKey(user), 'coins', cost);
+  return null;
+}
 async function giveSeed(user: string): Promise<SeedKind> {
   const g = readGarden(await redis.get(gardenKey(user)));
   const seed = seedDrop(Math.random());
@@ -138,12 +146,14 @@ api.post('/finish', async (c) => {
     return c.json<ErrorResponse>({ status: 'error', message: 'invalid shift' }, 400);
   }
   const key = timesKey(day);
-  const existing = await redis.get(resultKey(day, username));
+  // The result key is the gate: two finishes racing can't both pay.
+  const first = await redis.set(resultKey(day, username), JSON.stringify({ seconds, earned: 0 }), { nx: true });
+  const existing = first ? null : await redis.get(resultKey(day, username));
   const me = await profile(username, today);
   let earned = 0;
   let coins = me.coins;
   let seed: SeedKind | null = null;
-  if (!existing) {
+  if (first) {
     seed = await giveSeed(username); // every finished shift brings a seed for the garden
     // First finish of each day's shift counts and pays; replays don't.
     const pay = shiftFor(day).rounds.reduce((s, r) => s + r.coins, 0);
@@ -152,16 +162,15 @@ api.post('/finish', async (c) => {
       earned = pay + Math.min(streak, 7) * 5; // streak bonus, capped at a week
       await redis.hSet(userKey(username), { last: today, streak: String(streak) });
     } else earned = pay; // a past day: its pay, no streak
-    coins += earned;
+    coins = await redis.hIncrBy(userKey(username), 'coins', earned);
     await redis.zAdd(key, { member: username, score: seconds });
     await redis.set(resultKey(day, username), JSON.stringify({ seconds, earned }));
     const style = styleOf(body.style, seconds); // untrusted and cosmetic: only the title reads it
     if (style) await redis.set(styleKey(day, username), JSON.stringify(style), { expiration: new Date(Date.now() + 8 * 86400_000) });
-    await redis.hSet(userKey(username), { coins: String(coins) });
   }
   const saved = JSON.parse(existing ?? JSON.stringify({ seconds, earned })) as { seconds: number; earned: number };
   const [rank, finishers, after] = await Promise.all([redis.zRank(key, username), redis.zCard(key), profile(username, today)]);
-  if (!existing && postId) await updateBoard(postId, day).catch((e: unknown) => console.error('board', e)); // never blocks the result
+  if (first && postId) await updateBoard(postId, day).catch((e: unknown) => console.error('board', e)); // never blocks the result
   return c.json<FinishResponse>({
     type: 'finish',
     coins,
@@ -338,8 +347,7 @@ api.post('/overtime', async (c) => {
   const me = await profile(username, today);
   if (done > OVERTIME_CAP) return c.json<OvertimeResponse>({ type: 'overtime', coins: me.coins, pay: 0, left: 0, seed: null });
   const pay = overtimePay(model);
-  const coins = me.coins + pay;
-  await redis.hSet(userKey(username), { coins: String(coins) });
+  const coins = await redis.hIncrBy(userKey(username), 'coins', pay);
   const seed = Math.random() < 0.25 ? await giveSeed(username) : null; // one paid job in four drops a seed
   return c.json<OvertimeResponse>({ type: 'overtime', coins, pay, left: OVERTIME_CAP - done, seed });
 });
@@ -352,8 +360,7 @@ api.post('/garden', async (c) => {
   const [raw, me] = await Promise.all([redis.get(gardenKey(username)), profile(username, today)]);
   const r = applyGarden(readGarden(raw), action, today);
   if (!r.ok) return c.json<ErrorResponse>({ status: 'error', message: r.error }, 400);
-  const coins = me.coins + r.coins;
-  await Promise.all([redis.set(gardenKey(username), JSON.stringify(r.garden)), r.coins ? redis.hSet(userKey(username), { coins: String(coins) }) : Promise.resolve(0)]);
+  const [, coins] = await Promise.all([redis.set(gardenKey(username), JSON.stringify(r.garden)), r.coins ? redis.hIncrBy(userKey(username), 'coins', r.coins) : Promise.resolve(me.coins)]);
   return c.json<GardenResponse>({ type: 'garden', garden: r.garden, coins, note: r.note });
 });
 
@@ -368,8 +375,9 @@ api.post('/upgrade', async (c) => {
   const cost = saleCost(up.cost(lvl), crewGoal(crew).off); // crew goal sale
   if (lvl >= up.max || me.coins < cost) return c.json<ErrorResponse>({ status: 'error', message: 'not enough coins' }, 400);
   const levels = { ...me.levels, [kind]: lvl + 1 };
-  const coins = me.coins - cost;
-  await redis.hSet(userKey(username), { coins: String(coins), [kind]: String(lvl + 1) });
+  const coins = await spend(username, cost);
+  if (coins === null) return c.json<ErrorResponse>({ status: 'error', message: 'not enough coins' }, 400);
+  await redis.hSet(userKey(username), { [kind]: String(lvl + 1) });
   return c.json<UpgradeResponse>({ type: 'upgrade', coins, levels });
 });
 
@@ -386,8 +394,9 @@ api.post('/skin', async (c) => {
   const cost = SKINS[skin].cost;
   if (me.coins < cost) return c.json<ErrorResponse>({ status: 'error', message: 'not enough coins' }, 400);
   const skins = [...me.skins, skin];
-  const coins = me.coins - cost;
-  await redis.hSet(userKey(username), { coins: String(coins), skins: skins.join(','), skin });
+  const coins = await spend(username, cost);
+  if (coins === null) return c.json<ErrorResponse>({ status: 'error', message: 'not enough coins' }, 400);
+  await redis.hSet(userKey(username), { skins: skins.join(','), skin });
   return c.json<SkinResponse>({ type: 'skin', coins, skins, skin });
 });
 
@@ -458,12 +467,13 @@ api.post('/plaza', async (c) => {
   const before = await plazaState(username);
   if (now - last < MIN_TILE_S * 1000 || isClean(before.tiles, i)) return c.json<PlazaResponse>(before);
   const w = plazaWeek();
+  if (!(await redis.hSetNX(`${plazaKey(w)}:who`, String(i), username))) return c.json<PlazaResponse>(before); // someone washed it a moment ago
   const hourKey = `plaza:h:${Math.floor(now / 3600_000)}`;
   await redis.set(`plaza:last:${username}`, String(now));
   const [, n, , , , , , coins] = await Promise.all([
     redis.setRange(plazaKey(w), i, '1'),
     redis.incrBy(`${plazaKey(w)}:n`, 1),
-    redis.hSet(`${plazaKey(w)}:who`, { [String(i)]: username }),
+    Promise.resolve(0), // :who was claimed above
     redis.hSet(`${plazaKey(w)}:at`, { [String(i)]: String(now) }),
     redis.hIncrBy(`${plazaKey(w)}:by`, username, 1),
     redis.incrBy(hourKey, 1),
