@@ -5,6 +5,7 @@
 import * as THREE from 'three';
 import type { GLTF } from 'three/addons/loaders/GLTFLoader.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { PLAZA_N, isClean } from '../shared/plaza';
 
 export const PLAZA_CENTER = new THREE.Vector3(0, 0, 60);
@@ -38,10 +39,13 @@ export function tileGeometry() {
 
 const mat = (c: number, r = 0.85, e = 0) => new THREE.MeshStandardMaterial({ color: c, roughness: r, emissive: e ? c : 0, emissiveIntensity: e });
 const M = {
-  snow: mat(0xeef3f8, 0.95),
+  snow: mat(0xdde5ef, 1),
   stone: mat(0x6d6a66, 0.9),
   grout: mat(0x4a3322, 1),
-  roof: mat(0xf6f8fb, 0.8),
+  roof: mat(0xe6edf5, 0.9),
+  trim: mat(0xf4efe4, 0.7),
+  shutter: mat(0x2f5d46, 0.7),
+  chimney: mat(0x7c4a3a),
   brick: mat(0xa9573f),
   stoneW: mat(0xcfc6b8),
   clock: mat(0xfff6dc, 0.5, 0.35),
@@ -133,6 +137,31 @@ export class Plaza {
         h++;
       }
     }
+    // A second, taller row behind, so the skyline is a town and not one strip of houses.
+    for (let k = -3; k <= 3; k++) {
+      const along = k * 5.6 + 2.6;
+      g.add(house(along, R + 6.5, 0, 4.4, 6 + ((k * 7 + 9) % 3) * 1.2, WALLS[(k + 9) % WALLS.length]!));
+      g.add(house(R + 6, along, Math.PI / 2, 4.4, 5.4 + ((k * 5 + 9) % 3), WALLS[(k + 4) % WALLS.length]!));
+      g.add(house(-R - 6, along, -Math.PI / 2, 4.4, 5.4 + ((k * 3 + 9) % 3), WALLS[(k + 2) % WALLS.length]!));
+    }
+    // Snowy hills on the horizon and a sunset sky dome (unlit, no fog) around it all.
+    for (let k = 0; k < 9; k++) {
+      const a = (k / 8) * Math.PI * 1.2 - Math.PI * 0.1;
+      const hill = add(new THREE.Mesh(new THREE.SphereGeometry(14 + (k % 3) * 4, 20, 10), M.snow));
+      hill.position.set(Math.cos(a) * 48, -6 - (k % 2) * 3, Math.sin(a) * 48);
+      hill.scale.y = 0.7;
+    }
+    const sky = new THREE.SphereGeometry(110, 24, 16);
+    const pos = sky.getAttribute('position');
+    const col = new Float32Array(pos.count * 3);
+    const lo = new THREE.Color(0xffc08f), mid = new THREE.Color(0xf3a3a8), hi = new THREE.Color(0x5f75b8), c = new THREE.Color();
+    for (let v = 0; v < pos.count; v++) {
+      const t = Math.max(0, pos.getY(v) / 110);
+      (t < 0.25 ? c.lerpColors(lo, mid, t / 0.25) : c.lerpColors(mid, hi, Math.min(1, (t - 0.25) / 0.5))).toArray(col, v * 3);
+    }
+    sky.setAttribute('color', new THREE.BufferAttribute(col, 3));
+    add(new THREE.Mesh(sky, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.BackSide, fog: false, depthWrite: false })));
+
     decorate(g, SIZE / 2);
     // Lamp posts at the corners.
     for (const [x, z] of [
@@ -150,6 +179,7 @@ export class Plaza {
       p.add(pole, lamp);
       g.add(p);
     }
+    bake(g, [this.art, this.mud]);
     scene.add(g);
   }
 
@@ -257,14 +287,37 @@ function house(x: number, z: number, ry: number, w: number, h: number, wall: num
   roof.position.y = h + r * 0.5 * 0.6;
   const door = new THREE.Mesh(new THREE.BoxGeometry(0.8, 1.5, 0.08), M.door);
   door.position.set(0, 0.75, -d / 2 - 0.02);
-  g.add(body, roof, door);
+  // Snow-capped chimney, a cream band under the eaves, a wreath and a step at the door.
+  const chimney = new THREE.Mesh(new THREE.BoxGeometry(0.5, 1.4, 0.5), M.chimney);
+  chimney.position.set(w * 0.28, h + 0.9, 0.6);
+  const cap = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.14, 0.62), M.snow);
+  cap.position.set(w * 0.28, h + 1.62, 0.6);
+  const eave = new THREE.Mesh(new THREE.BoxGeometry(w + 0.2, 0.2, d + 0.2), M.trim);
+  eave.position.y = h - 0.05;
+  const wreath = new THREE.Mesh(new THREE.TorusGeometry(0.22, 0.07, 6, 14), M.wreath);
+  wreath.position.set(0, 1.15, -d / 2 - 0.08);
+  const step = new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.16, 0.5), M.trim);
+  step.position.set(0, 0.08, -d / 2 - 0.25);
+  g.add(body, roof, door, chimney, cap, eave, wreath, step);
   for (let f = 0; f < Math.floor(h / 1.6); f++)
     for (const s of [-1, 1]) {
+      const x = s * w * 0.28;
+      if (!f && Math.abs(x) <= 0.7) continue;
+      const y = 1.1 + f * 1.5 + (f ? 0.4 : 0);
       const win = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.7, 0.06), M.window);
-      win.position.set(s * w * 0.28, 1.1 + f * 1.5 + (f ? 0.4 : 0), -d / 2 - 0.02);
-      if (f || Math.abs(s * w * 0.28) > 0.7) g.add(win);
+      win.position.set(x, y, -d / 2 - 0.02);
+      const frame = new THREE.Mesh(new THREE.BoxGeometry(0.76, 0.86, 0.04), M.trim);
+      frame.position.set(x, y, -d / 2 - 0.005);
+      const sill = new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.08, 0.2), M.snow);
+      sill.position.set(x, y - 0.44, -d / 2 - 0.08);
+      g.add(win, frame, sill);
+      for (const k of [-1, 1]) {
+        const sh = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.8, 0.04), M.shutter);
+        sh.position.set(x + k * 0.5, y, -d / 2 - 0.02);
+        g.add(sh);
+      }
     }
-  body.castShadow = roof.castShadow = true;
+  body.castShadow = roof.castShadow = chimney.castShadow = true;
   return g;
 }
 
@@ -406,4 +459,27 @@ function decorate(g: THREE.Group, e: number) {
     bulb.setColorAt(k, col.set(colors[k % colors.length]!));
   });
   g.add(bulb);
+}
+
+// The town is ~1,000 little static meshes: merge them into one mesh per material so a phone
+// draws a few dozen batches instead. Instanced meshes (tiles, bulbs) are left as they are.
+function bake(g: THREE.Group, keep: THREE.Object3D[]) {
+  g.updateMatrixWorld(true);
+  const inv = g.matrixWorld.clone().invert();
+  const by = new Map<THREE.Material, THREE.BufferGeometry[]>();
+  const drop: THREE.Mesh[] = [];
+  g.traverse((o) => {
+    if (!(o instanceof THREE.Mesh) || o instanceof THREE.InstancedMesh || keep.includes(o) || Array.isArray(o.material)) return;
+    const geo = (o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone()).applyMatrix4(inv.clone().multiply(o.matrixWorld));
+    for (const k of Object.keys(geo.attributes)) if (!['position', 'normal', 'uv'].includes(k)) geo.deleteAttribute(k);
+    if (o.material.vertexColors) return; // the sky keeps its own colours
+    by.set(o.material, [...(by.get(o.material) ?? []), geo]);
+    drop.push(o);
+  });
+  for (const o of drop) o.removeFromParent();
+  for (const [m, geos] of by) {
+    const merged = new THREE.Mesh(mergeGeometries(geos)!, m);
+    merged.castShadow = merged.receiveShadow = true;
+    g.add(merged);
+  }
 }
