@@ -1506,7 +1506,6 @@ body.garden-mode .toast { top: calc(max(14px, env(safe-area-inset-top)) + 52px);
   display: grid; gap: 12px; padding: 12px; border-radius: 18px; background: var(--panel); border: 1px solid var(--line);
 }
 .pz-row { display: flex; align-items: center; gap: 12px; }
-.pz-swatch { flex: none; width: 40px; height: 40px; border-radius: 10px; border: 3px solid var(--foam); box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.3); }
 .pz-xy { flex: 1; text-align: center; font-size: 16px; font-weight: 700; color: var(--mute); font-variant-numeric: tabular-nums; }
 .pz-info { flex: none; height: 40px; padding: 0 16px; border-radius: 10px; background: rgba(255, 255, 255, 0.08); color: var(--mute); font-size: 14px; font-weight: 700; }
 .pz-wash { position: relative; display: flex; align-items: center; justify-content: center; height: 48px; border-radius: 12px; background: #2f7fe0; color: #fff; font-size: 16px; font-weight: 800; }
@@ -1638,3 +1637,19 @@ body.plaza-tile .hud-garden, body.plaza-tile .edge-knob { display: none !importa
 @keyframes cg-pulse { 50% { transform: scale(1.15); } }
 @keyframes cg-pulse-o { 50% { opacity: 0.4; } }
 @media (prefers-reduced-motion: reduce) { .intro-crew, .intro-crew * { animation: none !important; } }
+
+/* Washer card: who washed the framed tile. */
+.washer { position: fixed; inset: 0; z-index: 40; display: grid; place-items: center; padding: 24px; background: rgba(0, 0, 0, 0.45); }
+.washer-card { width: min(340px, 100%); display: grid; justify-items: center; gap: 4px; padding: 16px 20px 20px; border-radius: 20px; background: var(--panel-solid); border: 1px solid var(--line); animation: cg-rise 0.25s both ease-out; }
+.washer-card header { position: relative; width: 100%; text-align: center; margin-bottom: 12px; }
+.washer-card header b { font-size: 18px; font-weight: 800; color: var(--mute); }
+.washer-x { position: absolute; right: -8px; top: -8px; width: 40px; height: 40px; display: grid; place-items: center; color: var(--mute); }
+.washer-x svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; }
+.washer-av { width: 88px; height: 88px; display: grid; place-items: center; overflow: hidden; border-radius: 50%; background: #ff4500; color: #fff; font-size: 36px; font-weight: 800; }
+.washer-av img { width: 100%; height: 100%; object-fit: cover; background: #dae0e6; }
+.washer-name { margin-top: 8px; font-size: 20px; font-weight: 800; color: var(--foam); }
+.washer-sub { font-size: 13px; font-weight: 600; color: var(--mute); }
+.washer-rows { width: 100%; margin: 16px 0 0; padding-top: 8px; border-top: 1px solid var(--line); }
+.washer-rows div { display: flex; justify-content: space-between; padding: 8px 0; font-size: 15px; }
+.washer-rows dt { color: var(--mute); font-weight: 600; }
+.washer-rows dd { margin: 0; color: var(--foam); font-weight: 800; font-variant-numeric: tabular-nums; }

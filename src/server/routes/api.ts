@@ -1,6 +1,6 @@
 import { Hono } from 'hono';
 import { context, media, redis, reddit, settings } from '@devvit/web/server';
-import type { FinishRequest, FinishResponse, RecapResponse, ShareResponse, Top, GardenRequest, GardenResponse, InitResponse, Levels, OvertimeRequest, OvertimeResponse, Result, UpgradeRequest, UpgradeResponse, SkinRequest, SkinResponse, PlazaRequest, PlazaResponse } from '../../shared/api';
+import type { FinishRequest, FinishResponse, RecapResponse, ShareResponse, Top, GardenRequest, GardenResponse, InitResponse, Levels, OvertimeRequest, OvertimeResponse, Result, UpgradeRequest, UpgradeResponse, SkinRequest, SkinResponse, PlazaRequest, PlazaResponse, TileInfo } from '../../shared/api';
 import { MIN_TILE_S, ONLINE_S, TILE_PAY, hourRate, isClean, isTile, plazaWeek } from '../../shared/plaza';
 import { applyGarden, readGarden, seedDrop, type SeedKind } from '../../shared/garden';
 import { OVERTIME_CAP, OVERTIME_MODELS, SHARE_BONUS, UPGRADES, crewGoal, dayKey, saleCost, overtimePay, shiftFor } from '../../shared/daily';
@@ -427,6 +427,27 @@ api.get('/plaza', async (c) => {
   return c.json<PlazaResponse>(await plazaState(username, isTile(i) ? i : undefined));
 });
 
+// Info card: who washed tile i, when, their tiles this week, and their Reddit avatar/age/karma.
+api.get('/plaza/tile', async (c) => {
+  const i = Number(c.req.query('i'));
+  if (!isTile(i)) return c.json<ErrorResponse>({ status: 'error', message: 'bad tile' }, 400);
+  const k = plazaKey(plazaWeek());
+  const [who, at] = await Promise.all([redis.hGet(`${k}:who`, String(i)), redis.hGet(`${k}:at`, String(i))]);
+  const none: TileInfo = { type: 'tile', who: null, at: null, tiles: 0, avatar: null, since: null, karma: null };
+  if (!who) return c.json<TileInfo>(none);
+  const [tiles, user] = await Promise.all([redis.hGet(`${k}:by`, who), reddit.getUserByUsername(who).catch(() => undefined)]);
+  const avatar = user ? await user.getSnoovatarUrl().catch(() => undefined) : undefined;
+  return c.json<TileInfo>({
+    ...none,
+    who,
+    at: at ? Number(at) : null,
+    tiles: Number(tiles ?? 0),
+    avatar: avatar ?? null,
+    since: user ? user.createdAt.getTime() : null,
+    karma: user ? user.linkKarma + user.commentKarma : null,
+  });
+});
+
 api.post('/plaza', async (c) => {
   const username = await reddit.getCurrentUsername();
   if (!username) return c.json<ErrorResponse>({ status: 'error', message: 'log in to wash the square' }, 401);
@@ -439,10 +460,11 @@ api.post('/plaza', async (c) => {
   const w = plazaWeek();
   const hourKey = `plaza:h:${Math.floor(now / 3600_000)}`;
   await redis.set(`plaza:last:${username}`, String(now));
-  const [, , , , , , coins] = await Promise.all([
+  const [, , , , , , , coins] = await Promise.all([
     redis.setRange(plazaKey(w), i, '1'),
     redis.incrBy(`${plazaKey(w)}:n`, 1),
     redis.hSet(`${plazaKey(w)}:who`, { [String(i)]: username }),
+    redis.hSet(`${plazaKey(w)}:at`, { [String(i)]: String(now) }),
     redis.hIncrBy(`${plazaKey(w)}:by`, username, 1),
     redis.incrBy(hourKey, 1),
     redis.expire(hourKey, 3 * 3600),

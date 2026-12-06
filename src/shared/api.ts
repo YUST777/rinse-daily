@@ -62,3 +62,5 @@ export type SkinResponse = { type: 'skin'; coins: number; skins: SkinId[]; skin:
 // tile asked about. coins: your wallet after a tile's pay.
 export type PlazaResponse = { type: 'plaza'; tiles: string; count: number; online: number; rate: number; mine: number; coins?: number; who?: string | null };
 export type PlazaRequest = { i: number };
+// Who washed a tile, for the Info card.
+export type TileInfo = { type: 'tile'; who: string | null; at: number | null; tiles: number; avatar: string | null; since: number | null; karma: number | null };

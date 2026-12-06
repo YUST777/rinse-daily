@@ -16,7 +16,7 @@ import { acceleratedRaycast, computeBoundsTree } from 'three-mesh-bvh';
 import { navigateTo } from '@devvit/web/client';
 import { SHARE_BONUS, UPGRADES, crewGoal, dayKey, saleCost, overtimeShift, shiftFor, type Round, type Shift, type UpgradeKind } from '../shared/daily';
 import { applyGarden, newGarden, readGarden, RIPE, seedDrop, SEEDS, type Garden, type SeedKind } from '../shared/garden';
-import type { GardenRequest, GardenResponse, PlazaRequest, PlazaResponse } from '../shared/api';
+import type { GardenRequest, GardenResponse, PlazaRequest, PlazaResponse, TileInfo } from '../shared/api';
 import type { RecapResponse, ShareResponse, SkinResponse } from '../shared/api';
 import { SKINS, SKIN_IDS, isSkin, ownedSkins, type SkinId } from '../shared/skins';
 import { pickTitle, type Style } from '../shared/titles';
@@ -1741,7 +1741,6 @@ function pickTile(i: number) {
   wash.disabled = !muddy;
   $p('pz-wash-t').textContent = i < 0 ? 'Move a tile into the frame' : muddy ? 'Wash' : 'Already clean';
   $p('pz-xy').textContent = i < 0 ? '–' : `${(i % PLAZA_N) + 1}, ${Math.floor(i / PLAZA_N) + 1}`;
-  $p('pz-swatch').style.background = i >= 0 && plaza ? (muddy ? '#6b4a2e' : `#${plaza.colorOf(i).getHexString()}`) : 'transparent';
   if (i < 0 || !plaza) return;
   const p = plaza.top(i);
   const y = TILE_TOP + 0.02;
@@ -1755,8 +1754,34 @@ $p('pz-info').addEventListener('click', () => {
   if (i < 0) return;
   if (!isClean(plazaTiles, i)) return void ui.toast(`Muddy tile · wash it for +${TILE_PAY} coins`, 'info');
   if (!online) return void ui.toast('Clean tile', 'info');
-  void plazaFetch(i).then((r) => ui.toast(r?.who ? `Washed by u/${r.who}` : 'Clean tile', 'info'));
+  void fetch(`/api/plaza/tile?i=${i}`)
+    .then((r) => (r.ok ? (r.json() as Promise<TileInfo>) : null))
+    .catch(() => null)
+    .then((t) => {
+      if (!t?.who) return void ui.toast('Clean tile', 'info');
+      const ago = (ms: number) => {
+        const m = Math.round((Date.now() - ms) / 60000);
+        return m < 1 ? 'just now' : m < 60 ? `${m} min ago` : m < 1440 ? `${Math.round(m / 60)} h ago` : `${Math.round(m / 1440)} days ago`;
+      };
+      const av = $p('washer-av');
+      av.textContent = t.who[0]!.toUpperCase();
+      if (t.avatar) {
+        const img = new Image();
+        img.alt = '';
+        img.onload = () => av.replaceChildren(img);
+        img.src = t.avatar;
+      }
+      $p('washer-name').textContent = `u/${t.who}`;
+      const bits = [t.since ? `Redditor since ${new Date(t.since).getFullYear()}` : '', t.karma !== null ? `${t.karma.toLocaleString()} karma` : ''].filter(Boolean);
+      $p('washer-sub').textContent = bits.join(' · ');
+      $p('washer-at').textContent = t.at ? ago(t.at) : 'Earlier this week';
+      $p('washer-tiles').textContent = String(t.tiles);
+      $p('washer-xy').textContent = `${(i % PLAZA_N) + 1}, ${Math.floor(i / PLAZA_N) + 1}`;
+      $p('washer').classList.remove('is-hidden');
+    });
 });
+$p('washer-x').addEventListener('click', () => $p('washer').classList.add('is-hidden'));
+$p('washer').addEventListener('click', (e) => e.target === e.currentTarget && $p('washer').classList.add('is-hidden'));
 $p('plaza-wash').addEventListener('click', () => plazaPick >= 0 && !isClean(plazaTiles, plazaPick) && void startTile(plazaPick));
 // The tile under the view's centre (the orbit target).
 function syncPick() {
@@ -2610,11 +2635,15 @@ async function boot() {
   // there from the first frame; pressing it cuts the tour short at the next stop.
   ui.intro(shift.day, shift.rounds.map((r) => ({ title: r.title, coins: r.coins })));
   setCrew(init.finishers);
+  // Opening shot: looking straight down on the bay while the crew goal is up, then a slow
+  // swoop down into the wide view.
+  camera.position.copy(WIDE.target).add(new THREE.Vector3(0.3, 24, 0.6));
+  controls.target.copy(WIDE.target);
   // Step 1: the crew goal, camera held still until Next. Step 2: the jobs tour and Start shift.
   await ui.crewStep(crew);
   let go = false;
   const ready = ui.introReady().then(() => (go = true));
-  await fly(WIDE.pos, WIDE.target, 900);
+  await fly(WIDE.pos, WIDE.target, 2200);
   for (let i = 0; i < jobs.length && !go; i++) {
     ui.introFocus(i);
     const v = overview(jobs[i]!);

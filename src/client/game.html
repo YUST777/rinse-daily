@@ -169,13 +169,26 @@
       <!-- The framed tile: its colour, where it is, who washed it, and Wash. -->
       <div class="plaza-card" aria-live="polite">
         <div class="pz-row">
-          <i class="pz-swatch" id="pz-swatch"></i>
           <span class="pz-xy" id="pz-xy">–</span>
           <button class="pz-info" id="pz-info">Info</button>
         </div>
         <button class="pz-wash" id="plaza-wash" disabled><span class="pz-pill" id="plaza-pace">≈ 30 s</span><span class="pz-wash-t" id="pz-wash-t">Wash</span></button>
       </div>
       <div class="plaza-who is-hidden" id="plaza-who"></div>
+      <!-- Info on a clean tile: the Redditor who washed it. -->
+      <div class="washer is-hidden" id="washer" role="dialog" aria-label="Washer">
+        <div class="washer-card">
+          <header><b>Washer</b><button class="washer-x" id="washer-x" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18" /></svg></button></header>
+          <span class="washer-av" id="washer-av"></span>
+          <b class="washer-name" id="washer-name"></b>
+          <small class="washer-sub" id="washer-sub"></small>
+          <dl class="washer-rows">
+            <div><dt>Washed this tile</dt><dd id="washer-at"></dd></div>
+            <div><dt>Tiles this week</dt><dd id="washer-tiles"></dd></div>
+            <div><dt>Tile</dt><dd id="washer-xy"></dd></div>
+          </dl>
+        </div>
+      </div>
     </div>
 
     <!-- End of shift: stats and the gear shop -->
