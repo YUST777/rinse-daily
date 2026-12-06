@@ -398,7 +398,7 @@ async function plazaState(username: string | undefined, who?: number): Promise<P
     await redis.zAdd('plaza:online', { member: username, score: now });
     void redis.zRemRangeByScore('plaza:online', 0, now - ONLINE_S * 1000);
   }
-  const [tiles, count, online, h0, h1, mine, by] = await Promise.all([
+  const [tiles, count, online, h0, h1, mine, by, today] = await Promise.all([
     redis.get(plazaKey(w)),
     redis.get(`${plazaKey(w)}:n`),
     redis.zCard('plaza:online'),
@@ -406,6 +406,7 @@ async function plazaState(username: string | undefined, who?: number): Promise<P
     redis.get(`plaza:h:${hour - 1}`),
     username ? redis.hGet(`${plazaKey(w)}:by`, username) : Promise.resolve(undefined),
     who !== undefined ? redis.hGet(`${plazaKey(w)}:who`, String(who)) : Promise.resolve(undefined),
+    redis.zCard(timesKey(dayKey())), // today's daily cleaners, for the crew goal
   ]);
   return {
     type: 'plaza',
@@ -414,6 +415,7 @@ async function plazaState(username: string | undefined, who?: number): Promise<P
     online: Math.max(online, username ? 1 : 0),
     rate: Math.round(hourRate(Number(h0 ?? 0), Number(h1 ?? 0), (now / 60_000) % 60)),
     mine: Number(mine ?? 0),
+    today,
     ...(who !== undefined ? { who: by ?? null } : {}),
   };
 }

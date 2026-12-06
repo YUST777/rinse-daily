@@ -1025,7 +1025,7 @@ body.car-round #ctl-mode { display: inline-flex; }
 }
 .garden-back svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
 .garden-status {
-  position: absolute; right: 62px; top: max(14px, env(safe-area-inset-top)); /* left of the sound button */
+  position: absolute; right: 14px; top: max(14px, env(safe-area-inset-top));
   display: inline-flex; align-items: center; gap: 12px; height: 40px; padding: 0 16px;
   border-radius: 999px; background: var(--panel); border: 1px solid var(--line);
  font-size: 13px; font-weight: 800; white-space: nowrap;
@@ -1081,18 +1081,12 @@ body.garden-mode .hud, body.garden-mode .edge-knob, body.garden-mode .edge-drawe
 .seed-chip.is-out b { background: rgba(255, 255, 255, 0.2); color: var(--foam); }
 
 /* Sound button: always reachable, top-right corner (full / low / off), same glass as the HUD. */
-.vol-btn {
-  position: fixed; top: max(12px, env(safe-area-inset-top)); right: 14px; z-index: 30;
-  width: 32px; height: 32px; border-radius: 50%; padding: 8px; opacity: 0.85;
-  background: var(--panel); border: 1px solid var(--line);
-  cursor: pointer;
-}
-.vol-btn svg { width: 100%; height: 100%; fill: none; stroke: var(--foam); stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
-.vol-btn svg path:first-child { fill: var(--foam); }
-.vol-btn .x { display: none; }
-.vol-btn[data-level='1'] .w2 { display: none; }
-.vol-btn[data-level='2'] .w1, .vol-btn[data-level='2'] .w2 { display: none; }
-.vol-btn[data-level='2'] .x { display: inline; }
+.vol-tile svg { width: 28px; height: 28px; fill: none; stroke: var(--foam); stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+.vol-tile svg path:first-child { fill: var(--foam); }
+.vol-tile .x { display: none; }
+.vol-tile[data-level='1'] .w2 { display: none; }
+.vol-tile[data-level='2'] .w1, .vol-tile[data-level='2'] .w2 { display: none; }
+.vol-tile[data-level='2'] .x { display: inline; }
 
 /* Result: today's fastest list (reuses the job rows), your row highlighted. */
 .board h3 { margin: 12px 0 8px; }
@@ -1491,8 +1485,8 @@ body.garden-mode .toast { top: calc(max(14px, env(safe-area-inset-top)) + 52px);
 
 /* Town Square */
 .plaza-title {
-  position: absolute; left: 50%; top: max(14px, env(safe-area-inset-top)); transform: translateX(-50%);
-  width: clamp(120px, calc(100% - 230px), 180px); display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 8px 16px 8px; border-radius: 16px;
+  position: absolute; left: 112px; right: 14px; top: max(14px, env(safe-area-inset-top)); /* from Back to the edge */
+  display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 8px 16px 8px; border-radius: 16px;
   background: var(--panel); border: 1px solid var(--line);
 }
 .plaza-title b { font-size: 14px; font-weight: 800; line-height: 1; }
@@ -1512,7 +1506,16 @@ body.garden-mode .toast { top: calc(max(14px, env(safe-area-inset-top)) + 52px);
 @keyframes live { to { box-shadow: 0 0 0 6px rgba(61, 220, 107, 0); } }
 .plaza-hint { margin: 8px 0 0; padding-top: 8px; border-top: 1px solid var(--line); text-align: center; font-size: 14px; font-weight: 800; }
 .plaza-hint small { display: block; margin-top: 2px; font-size: 11px; font-weight: 700; color: var(--mute); }
-body.plaza-mode #intro { display: none !important; } /* the shift card never sits over the square */
+body.plaza-mode #intro { display: none !important; }
+/* Daily crew goal: how many people did today's job, toward the next milestone. */
+.plaza-goal { display: grid; grid-template-columns: 1fr auto; gap: 4px 8px; width: 100%; margin-top: 4px; padding-top: 8px; border-top: 1px solid var(--line); font-size: 11px; font-weight: 700; color: var(--mute); }
+.plaza-goal b { color: var(--foam); font-size: 13px; font-weight: 800; font-variant-numeric: tabular-nums; }
+.plaza-goal .plaza-bar { grid-column: 1 / -1; }
+.plaza-bar.crew i { background: #3ddc6b; }
+/* The side drawer stays in the square overview (Parts, Garden and Square make no sense there). */
+body.plaza-mode:not(.plaza-tile) .edge-knob { display: block !important; }
+body.plaza-mode:not(.plaza-tile) .edge-drawer { display: flex !important; }
+body.plaza-mode [data-open='parts'], body.plaza-mode #hud-garden, body.plaza-mode #hud-square { display: none; } /* the shift card never sits over the square */
 /* Washing a tile up close: the normal washing HUD, plus Back to the square. */
 body.plaza-tile .plaza-hud > :not(.garden-back) { display: none; }
 body.plaza-tile .plaza-hud .garden-back { top: auto; bottom: calc(max(16px, env(safe-area-inset-bottom)) + 52px); } /* above the stage hint */
