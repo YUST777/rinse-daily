@@ -162,19 +162,18 @@
     <div class="garden-hud plaza-hud is-hidden" id="plaza-hud">
       <button class="garden-back" id="plaza-back" aria-label="Back to results"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7" /></svg>Back</button>
       <div class="plaza-title">
-        <b>Town Square</b>
+        <span class="plaza-head"><b>Town Square</b><small class="plaza-live"><i class="dot"></i><span id="plaza-online">1</span> online</small></span>
         <div class="plaza-bar" aria-hidden="true"><i id="plaza-fill"></i></div>
         <small id="plaza-count">0% revealed</small>
       </div>
+      <!-- The framed tile: its colour, where it is, who washed it, and Wash. -->
       <div class="plaza-card" aria-live="polite">
-        <dl class="plaza-stats">
-          <div><dt><i class="dot"></i>Live</dt><dd id="plaza-online">1</dd></div>
-          <div><dt>Pace</dt><dd id="plaza-rate">0/h</dd></div>
-          <div><dt>Done in</dt><dd id="plaza-eta">–</dd></div>
-          <div><dt>Yours</dt><dd id="plaza-mine">0</dd></div>
-        </dl>
-        <p class="plaza-hint">Move a muddy tile into the gold frame<small id="plaza-pace"></small></p>
-        <button class="btn btn-main plaza-wash is-hidden" id="plaza-wash">Wash this tile</button>
+        <div class="pz-row">
+          <i class="pz-swatch" id="pz-swatch"></i>
+          <span class="pz-xy" id="pz-xy">–</span>
+          <button class="pz-info" id="pz-info">Info</button>
+        </div>
+        <button class="pz-wash" id="plaza-wash" disabled><span class="pz-pill" id="plaza-pace">≈ 30 s</span><span class="pz-wash-t" id="pz-wash-t">Wash</span></button>
       </div>
       <div class="plaza-who is-hidden" id="plaza-who"></div>
     </div>

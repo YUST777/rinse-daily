@@ -1489,26 +1489,17 @@ async function plazaFetch(who?: number): Promise<PlazaResponse | null> {
   }
 }
 
-// The square's pulse, and the math: your pace from your own tile times, the crowd's from
-// the last hour, and how long the rest of the mural takes at that pace.
-const fmtH = (h: number) => (h < 1 ? `${Math.max(1, Math.round(h * 60))} min` : h < 48 ? `${h.toFixed(h < 10 ? 1 : 0)} h` : `${Math.round(h / 24)} days`);
+// The square's header (revealed %, who's online) and your time per tile on the Wash button.
 function drawPlazaHud() {
   const total = PLAZA_N * PLAZA_N;
   let clean = 0;
   for (let i = 0; i < total; i++) if (isClean(plazaTiles, i)) clean++;
-  const left = total - clean;
   const pct = (clean / total) * 100;
   $p('plaza-count').textContent = `${pct < 1 ? pct.toFixed(1) : Math.floor(pct)}% revealed · ${clean.toLocaleString()} / ${total.toLocaleString()}`;
   $p('plaza-fill').style.width = `${pct}%`;
-  const r = plazaLast;
   const per = tileTimes.length ? tileTimes.reduce((a, b) => a + b, 0) / tileTimes.length : TILE_GUESS_S;
-  const solo = 3600 / per; // tiles an hour, one player
-  const crowd = Math.max(r?.rate ?? 0, (r?.online ?? 1) * solo * 0.5); // half-pace each: people stop to look around
-  $p('plaza-online').textContent = String(r?.online ?? 1);
-  $p('plaza-rate').textContent = `${(r?.rate ?? 0).toLocaleString()}/h`;
-  $p('plaza-eta').textContent = left ? fmtH(left / crowd) : 'Done';
-  $p('plaza-mine').textContent = String(r?.mine ?? 0);
-  $p('plaza-pace').textContent = `1 tile ≈ ${Math.round(per)} s · drag to look around · pinch to zoom`;
+  $p('plaza-online').textContent = String(plazaLast?.online ?? 1);
+  $p('plaza-pace').textContent = `≈ ${Math.round(per)} s`;
 }
 
 // Golden-hour light for the square: a low warm sun behind the far houses (with a shadow box
@@ -1746,10 +1737,11 @@ function pickTile(i: number) {
   plazaPick = i;
   picker.visible = i >= 0;
   const wash = $p('plaza-wash') as HTMLButtonElement;
-  wash.classList.toggle('is-hidden', i < 0);
   const muddy = i >= 0 && !isClean(plazaTiles, i);
   wash.disabled = !muddy;
-  wash.textContent = muddy ? 'Wash this tile' : 'Already clean';
+  $p('pz-wash-t').textContent = i < 0 ? 'Move a tile into the frame' : muddy ? 'Wash' : 'Already clean';
+  $p('pz-xy').textContent = i < 0 ? '–' : `${(i % PLAZA_N) + 1}, ${Math.floor(i / PLAZA_N) + 1}`;
+  $p('pz-swatch').style.background = i >= 0 && plaza ? (muddy ? '#6b4a2e' : `#${plaza.colorOf(i).getHexString()}`) : 'transparent';
   if (i < 0 || !plaza) return;
   const p = plaza.top(i);
   const y = TILE_TOP + 0.02;
@@ -1757,6 +1749,14 @@ function pickTile(i: number) {
   pickCol.position.set(p.x, y, PLAZA_CENTER.z);
   pickFrame.position.set(p.x, y + 0.005, p.z);
 }
+// Info: who washed the framed tile, or what washing it pays.
+$p('pz-info').addEventListener('click', () => {
+  const i = plazaPick;
+  if (i < 0) return;
+  if (!isClean(plazaTiles, i)) return void ui.toast(`Muddy tile · wash it for +${TILE_PAY} coins`, 'info');
+  if (!online) return void ui.toast('Clean tile', 'info');
+  void plazaFetch(i).then((r) => ui.toast(r?.who ? `Washed by u/${r.who}` : 'Clean tile', 'info'));
+});
 $p('plaza-wash').addEventListener('click', () => plazaPick >= 0 && !isClean(plazaTiles, plazaPick) && void startTile(plazaPick));
 // The tile under the view's centre (the orbit target).
 function syncPick() {
@@ -1799,20 +1799,7 @@ canvas.addEventListener('pointerup', (e) => {
   setPointer(e);
   ray.setFromCamera(pointer, camera);
   const i = plaza.tileAt(ray.ray);
-  if (i < 0) return;
-  glideTo(i);
-  if (!isClean(plazaTiles, i)) return;
-  const who = $p('plaza-who');
-  if (!online) return;
-  void plazaFetch(i).then((r) => {
-    if (!r?.who) return;
-    who.textContent = `u/${r.who} washed this`;
-    const at = canvas.getBoundingClientRect();
-    who.style.left = `${e.clientX - at.left}px`;
-    who.style.top = `${e.clientY - at.top}px`;
-    who.classList.remove('is-hidden');
-    setTimeout(() => who.classList.add('is-hidden'), 2200);
-  });
+  if (i >= 0) glideTo(i);
 });
 
 // ---- Overtime: after the shift, an endless queue of random jobs, paid per job by the
