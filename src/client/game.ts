@@ -1224,6 +1224,7 @@ function drawGardenStatus() {
   const ripe = garden.plots.filter((p) => p.seed && p.stage >= RIPE).length;
   const empty = garden.plots.filter((p) => !p.seed).length;
   document.getElementById('garden-coins')!.textContent = String(wallet.coins);
+  document.getElementById('modes-coins')!.textContent = String(wallet.coins);
   const bits = [ripe ? `${ripe} ripe` : '', thirsty ? `${thirsty} to water` : '', empty ? `${empty} empty` : ''].filter(Boolean);
   document.getElementById('garden-todo')!.textContent = bits.join(' · ') || 'All watered today';
 }
@@ -1251,7 +1252,7 @@ async function gardenTour() {
       { element: '#garden-seeds', popover: { title: 'Your seeds', description: 'Shifts and overtime drop seeds now and then.', side: 'top', align: 'center' } },
       { popover: { title: 'Plant', description: 'Tap an empty plot in the bed and pick a seed.' } },
       { element: '#garden-status', popover: { title: 'Water and harvest', description: 'Hold the washer on a plant to water it, once a day. After 3 days it’s ripe: tap to harvest. Tomatoes sell for coins.', side: 'bottom', align: 'end' } },
-      { element: '#garden-back', popover: { title: 'Back to work', description: 'Returns to work.', side: 'bottom', align: 'start' } },
+      { element: '#modes [data-mode=wash]', popover: { title: 'Back to work', description: 'Returns to work.', side: 'bottom', align: 'start' } },
     ],
   }).drive();
 }
@@ -1308,11 +1309,13 @@ async function enterGarden() {
   void gardenTour();
 }
 
-function leaveGarden() {
+// to: go straight on to another mode (the header tabs) instead of back to the shift or results.
+function leaveGarden(to?: () => Promise<void>) {
   gardenMode = false;
   document.body.classList.remove('garden-mode');
   wateringPlot = -1;
   document.getElementById('garden-hud')!.classList.add('is-hidden');
+  if (to) return void to();
   if (!resumeShift() && lastResult) showResult({ ...lastResult });
 }
 // Back to the shift where you left it; the clock was stopped meanwhile.
@@ -1348,7 +1351,7 @@ for (const [id, go] of [['hud-garden', enterGarden], ['hud-square', enterPlaza]]
   });
 
 document.getElementById('garden-go')!.addEventListener('click', () => void enterGarden());
-document.getElementById('garden-back')!.addEventListener('click', leaveGarden);
+document.getElementById('garden-back')!.addEventListener('click', () => leaveGarden());
 
 // Drag a seed from the bar onto a free plot to plant it. The seed's icon follows your finger; over
 // the bed it turns into a 3D seed hovering above the plot, which lights up green (free) or red (taken).
@@ -1610,7 +1613,7 @@ async function enterPlaza() {
   controls.enabled = true;
 }
 
-async function leavePlaza() {
+async function leavePlaza(to?: () => Promise<void>) {
   if (plazaTile >= 0) return void endTile(false); // Back from a close-up returns to the square
   if (!plazaMode || flying) return;
   pickTile(-1);
@@ -1633,11 +1636,28 @@ async function leavePlaza() {
   } finally {
     void curtain(false); // the fade always lifts, even if something above threw
   }
+  if (to) {
+    controls.enabled = true;
+    return void to();
+  }
   if (!resumeShift()) {
     controls.enabled = true;
     if (lastResult) showResult({ ...lastResult });
   }
 }
+// Header tabs: Wash goes back to the shift (or results); a mid-shift visit pauses the clock.
+for (const b of document.querySelectorAll<HTMLButtonElement>('#modes [data-mode]'))
+  b.addEventListener('click', () => {
+    const m = b.dataset.mode;
+    const cur = plazaMode ? 'square' : gardenMode ? 'garden' : 'wash';
+    if (m === cur || flying || plazaTile >= 0) return;
+    const go = m === 'garden' ? enterGarden : enterPlaza;
+    if (m === 'wash') return void (plazaMode ? leavePlaza() : leaveGarden());
+    if (cur === 'garden') return leaveGarden(go);
+    if (cur === 'square') return void leavePlaza(go);
+    if (playing) return pauseFor(go);
+    void go();
+  });
 $p('square-go').addEventListener('click', () => void enterPlaza());
 $p('square-cta').addEventListener('click', () => void enterPlaza());
 $p('plaza-back').addEventListener('click', () => void leavePlaza());

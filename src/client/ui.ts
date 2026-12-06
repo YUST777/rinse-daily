@@ -119,6 +119,10 @@ $('panel-back').addEventListener('click', () => closePanel(true));
 $('panel-x').addEventListener('click', () => closePanel(true));
 for (const id of ['ot-go', 'garden-go']) $(id).addEventListener('click', () => closePanel(false)); // they leave the results
 $('edge-knob').addEventListener('click', () => drawer(!$('edge-drawer').classList.contains('is-open')));
+$('modes-menu').addEventListener('click', (e) => {
+  e.stopPropagation();
+  drawer(!$('edge-drawer').classList.contains('is-open'));
+});
 window.addEventListener('keydown', (e) => {
   if (e.key === 'Escape' && !$('panel').classList.contains('is-hidden')) closePanel(true);
 });
@@ -143,6 +147,7 @@ export const ui = {
 
   coins(total: number, delta: number) {
     $('coins').textContent = String(total);
+    $('modes-coins').textContent = String(total);
     $('panel-coins').textContent = String(total);
     if (delta > 0) {
       const pop = $('coin-pop');
