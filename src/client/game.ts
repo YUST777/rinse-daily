@@ -960,7 +960,7 @@ function check() {
       wallet.coins += pay;
       ui.coins(wallet.coins, pay);
       sfx.coin();
-      ui.toast(`${w.parts[i]!.name} spotless!  +${pay}`, 'coin');
+      ui.toast(`${w.parts[i]!.name} spotless · +${pay}`, 'coin');
       if (i === focus) focusDone = true;
       autoNext = !walkMode();
     });
@@ -987,7 +987,7 @@ function check() {
       // Keep the water on: the sweep carries on into the next part without a break.
       focus = -1;
       w.focus(-1);
-      ui.hint('Nice! Keep going');
+      ui.hint('Nice, keep going');
     }
   }
   if (playing) awardStars(Math.min(0.999, jobProgress())); // the 100% star comes with the round card
@@ -1710,7 +1710,7 @@ document.getElementById('share')!.addEventListener('click', async (e) => {
       wallet.coins = res.coins + (wallet.coins - banked);
       banked = res.coins;
       ui.coins(wallet.coins, res.bonus);
-      ui.toast(`+${res.bonus} coins for sharing!`, 'coin');
+      ui.toast(`+${res.bonus} coins for sharing`, 'coin');
     }
     b.classList.add('is-hidden');
     document.getElementById('timecard-note')!.textContent = 'Posted ✓ Scroll down to the comments';
@@ -1751,7 +1751,7 @@ async function payOvertime(j: Job) {
   if (res) {
     wallet.coins = banked = res.coins + (wallet.coins - banked - j.round.coins); // keep the part pay of jobs not banked yet
     if (res.seed) gotSeed(res.seed);
-    if (res.pay === 0) ui.toast('Overtime pay is maxed for today. Jobs still count!');
+    if (res.pay === 0) ui.toast('Overtime pay is maxed for today. Jobs still count');
     else if (res.left <= 3) ui.toast(`${res.left} paid overtime job${res.left === 1 ? '' : 's'} left today`);
   } else if (!online) {
     saveLocal(wallet);
