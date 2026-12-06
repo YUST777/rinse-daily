@@ -1344,11 +1344,6 @@ function pauseFor(go: () => Promise<void>) {
   paused = { pos: camera.position.clone(), target: controls.target.clone(), min: controls.minDistance, max: controls.maxDistance };
   void go();
 }
-for (const [id, go] of [['hud-garden', enterGarden], ['hud-square', enterPlaza]] as const)
-  document.getElementById(id)!.addEventListener('click', (e) => {
-    e.stopPropagation();
-    pauseFor(go);
-  });
 
 document.getElementById('garden-go')!.addEventListener('click', () => void enterGarden());
 document.getElementById('garden-back')!.addEventListener('click', () => leaveGarden());

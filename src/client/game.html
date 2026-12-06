@@ -21,9 +21,9 @@
 
     <!-- Mode header: between shifts, in the garden and in the square. Mid-shift the HUD takes over. -->
     <nav class="modes" id="modes" aria-label="Modes">
-      <button class="modes-menu" id="modes-menu" aria-label="Menu"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16" /></svg></button>
+      <button class="modes-menu" id="modes-menu" aria-label="Menu"><img src="/logo.webp" alt="Rinse" draggable="false" /></button>
       <div class="modes-tabs">
-        <button data-mode="wash">Wash</button><button data-mode="garden">Garden</button><button data-mode="square">Square</button>
+        <button data-mode="wash"><img class="ic" src="/icons/washer.webp" width="20" height="20" alt="" draggable="false" />Wash</button><button data-mode="garden"><img class="ic" src="/icons/garden_bed.webp" width="20" height="20" alt="" draggable="false" />Garden</button><button data-mode="square"><img class="ic" src="/icons/sparkle.webp" width="20" height="20" alt="" draggable="false" />Square</button>
       </div>
       <span class="coins"><i class="coin"></i><b id="modes-coins">0</b><span class="coin-pop" id="coin-pop"></span></span>
     </nav>
@@ -266,8 +266,6 @@
       <button class="tile" data-open="shop"><img class="ic" src="/icons/gear.webp" width="36" height="36" alt="" draggable="false" /><b>Gear</b></button>
       <button class="tile" data-open="board"><img class="ic" src="/icons/leaderboard.webp" width="36" height="36" alt="" draggable="false" /><b>Fastest</b></button>
       <button class="tile" data-open="parts"><img class="ic" src="/icons/jobs.webp" width="36" height="36" alt="" draggable="false" /><b>Parts</b></button>
-      <button class="tile" id="hud-garden" aria-label="Pause and visit the garden"><img class="ic" src="/icons/garden_bed.webp" width="36" height="36" alt="" draggable="false" /><b>Garden</b></button>
-      <button class="tile" id="hud-square" aria-label="Pause and visit the Town Square"><img class="ic" src="/icons/sparkle.webp" width="36" height="36" alt="" draggable="false" /><b>Square</b></button>
       <button class="tile vol-btn" id="vol" aria-label="Sound: full (tap for low)">
       <svg viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9H4z" /><path class="w1" d="M16 9.5a3.5 3.5 0 0 1 0 5" /><path class="w2" d="M18.5 7a7 7 0 0 1 0 10" /><path class="x" d="M16 9l5 6M21 9l-5 6" /></svg><b>Sound</b>
       </button>

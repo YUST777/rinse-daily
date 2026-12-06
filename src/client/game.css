@@ -1733,3 +1733,21 @@ body:has(.sheet:not(.is-hidden)) .toast { top: calc(max(12px, env(safe-area-inse
 .edge-drawer .tile b { font-size: 9px; }
 .crew-drawer { font-size: 9px; gap: 2px; padding-bottom: 6px; }
 .crew-drawer .plaza-bar.crew { height: 4px; }
+/* Header: the Rinse logo opens the drawer; tabs carry their icons. */
+.modes { padding-left: 6px; }
+.modes-menu { width: auto; height: 40px; padding: 2px 4px; }
+.modes-menu img { height: 34px; width: auto; display: block; }
+.modes-tabs button { display: inline-flex; align-items: center; gap: 4px; padding: 0 8px; }
+.modes-tabs .ic { width: 20px; height: 20px; }
+/* Drawer and its knob back to the vertical middle. */
+.edge-drawer { top: 50%; transform: translate(-100%, -50%); }
+.edge-drawer.is-open { transform: translate(0, -50%); }
+.edge-knob { top: 50%; translate: 0 -50%; }
+.modes { gap: 4px; }
+.modes-tabs button { padding: 0 6px; gap: 3px; font-size: 13px; }
+.modes-tabs .ic { width: 18px; height: 18px; }
+/* Icon above label, tab-bar style: fits any phone width without touching the coins. */
+.modes-tabs { gap: 4px; }
+.modes-tabs button { flex-direction: column; justify-content: center; gap: 1px; height: 42px; min-width: 56px; padding: 0 6px; font-size: 11px; line-height: 1; }
+.modes-tabs .ic { width: 20px; height: 20px; }
+.modes .coins { margin-left: 4px; }
