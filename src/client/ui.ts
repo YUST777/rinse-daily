@@ -272,16 +272,25 @@ export const ui = {
     });
   },
 
-  // Crew goal explainer after Start shift; resolves on Let's wash.
-  crewIntro(n: number) {
+  // Crew goal: step 1 of the shift card; resolves on Next, then the jobs step shows.
+  crewStep(n: number) {
     const { goal, next } = crewGoal(n);
     $('crew-tag').textContent = `-${next}%`;
     $('crew-step-sale').textContent = `gear ${next}% off`;
     document.querySelector('.crew-now-n')!.textContent = n.toLocaleString();
     document.querySelector('.crew-now-of')!.textContent = goal.toLocaleString();
-    show($('crew-sheet'), true);
+    show($('intro-shift'), false);
+    show($('intro-crew'), true);
     return new Promise<void>((done) =>
-      $('crew-ok').addEventListener('click', () => (show($('crew-sheet'), false), done()), { once: true })
+      $('crew-next').addEventListener(
+        'click',
+        () => {
+          show($('intro-crew'), false);
+          show($('intro-shift'), true);
+          done();
+        },
+        { once: true }
+      )
     );
   },
 
