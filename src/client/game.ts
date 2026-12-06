@@ -206,7 +206,8 @@ outline.edgeThickness = 2;
 outline.edgeGlow = 0.6;
 outline.edgeStrength = 3;
 if (!LOW) composer.addPass(outline); // phones: the wash shader's own blue contour shows the job
-if (!LOW) composer.addPass(new UnrealBloomPass(new THREE.Vector2(256, 256), 0.25, 0.5, 0.9));
+const bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), 0.25, 0.5, 0.9);
+if (!LOW) composer.addPass(bloom);
 composer.addPass(new OutputPass());
 composer.addPass(
   new ShaderPass({
@@ -1498,6 +1499,7 @@ async function enterPlaza() {
     void plaza.dress(loadGlb).then(() => renderer.compileAsync(scene, camera));
   }
   hideWorld(true);
+  bloom.enabled = false; // the square is mostly white snow: bloom washes the whole view out
   $p('plaza-hud').classList.remove('is-hidden');
   drawPlazaHud();
   void plazaFetch().then((r) => r && plazaApply(r));
@@ -1511,6 +1513,7 @@ function leavePlaza() {
   plazaMode = false;
   clearInterval(plazaPoll);
   hideWorld(false);
+  bloom.enabled = true;
   controls.enableRotate = true;
   document.body.classList.remove('garden-mode');
   $p('plaza-hud').classList.add('is-hidden');
