@@ -1700,3 +1700,24 @@ body:has(.sheet:not(.is-hidden)) .toast { top: calc(max(12px, env(safe-area-inse
 .nudge { top: calc(max(12px, env(safe-area-inset-top)) + 188px); }
 @media (min-width: 760px) { .panel.is-side { top: calc(max(12px, env(safe-area-inset-top)) + 56px); } }
 #result { max-height: calc(100% - 92px); }
+
+/* ---- Shift HUD as one card. */
+.hud-card { border-radius: 16px; background: var(--panel); border: 1px solid var(--line); padding: 4px 4px 4px 0; }
+.hud-card .hud-top { padding-right: 0; gap: 4px; }
+.hud-card .status, .hud-card .wallet { background: none; border: 0; }
+.hud-card .wallet { margin-left: auto; padding: 0 4px; }
+.hud-card .meter {
+  position: relative; right: auto; top: auto; flex: none; width: 48px; height: 48px;
+  display: flex; align-items: center; justify-content: center; border: 0;
+  background: radial-gradient(closest-side, var(--panel-solid) 80%, transparent 82%), conic-gradient(var(--aqua) calc(var(--p) * 360deg), rgba(255, 255, 255, 0.12) 0);
+}
+.hud-card .meter b { font-size: 16px; }
+.hud-card .meter small { font-size: 10px; }
+.hud-card .meter-label { position: absolute; right: calc(100% + 6px); top: 50%; translate: 0 -50%; margin: 0; }
+/* Crew goal lives at the top of the side drawer: label, count, thin bar, stacked. */
+.crew-drawer { position: static; width: auto; margin: 0 0 4px; padding: 0 2px 8px; background: none; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; grid-template-columns: 1fr; justify-items: center; text-align: center; font-size: 11px; }
+.crew-drawer .plaza-bar.crew { height: 6px; }
+.crew-drawer .crew-sale:empty { display: none; }
+/* The drawer hangs from just under the header, scrolling if the screen is short. */
+.edge-drawer { top: calc(max(12px, env(safe-area-inset-top)) + 60px); transform: translate(-100%, 0); max-height: calc(100% - 140px); overflow-y: auto; }
+.edge-drawer.is-open { transform: translate(0, 0); }
