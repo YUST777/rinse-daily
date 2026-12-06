@@ -1299,6 +1299,8 @@ let paused: { pos: THREE.Vector3; target: THREE.Vector3; min: number; max: numbe
 document.getElementById('hud-garden')!.addEventListener('click', (e) => {
   e.stopPropagation();
   if (!playing || flying) return;
+  document.getElementById('edge-drawer')!.classList.remove('is-open'); // it lives in the side drawer now
+  document.getElementById('edge-knob')!.classList.remove('is-open');
   playing = false;
   spray.stop();
   if (document.pointerLockElement) document.exitPointerLock();
