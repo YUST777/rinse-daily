@@ -30,7 +30,18 @@
 
     <!-- In-play HUD -->
     <div class="hud is-hidden" id="hud">
-      <!-- One card: round + step, timer, clean ring; the crew goal as a thin line under it. -->
+
+
+      <div class="stars is-hidden" id="stars"></div>
+
+
+      <nav class="parts is-hidden" id="parts" aria-label="Parts"></nav>
+
+      <div class="hud-bottom">
+        <p class="hint" id="hint"></p>
+        <button class="btn btn-ghost is-hidden" id="find">Find dirt</button>
+        <button class="btn btn-ghost" id="ctl-mode" title="Walk around (WASD, mouse to look, Space jump, Shift crouch) or fixed camera (tap a part)">Walk</button>
+      <!-- One card at the bottom: round + step, timer, clean ring. -->
       <div class="hud-card">
       <header class="hud-top">
         <!-- Where you are: round and the current step (Soap / Blast / Rinse), nothing else -->
@@ -53,17 +64,6 @@
       </div>
       </header>
       </div>
-
-
-      <div class="stars is-hidden" id="stars"></div>
-
-
-      <nav class="parts is-hidden" id="parts" aria-label="Parts"></nav>
-
-      <div class="hud-bottom">
-        <p class="hint" id="hint"></p>
-        <button class="btn btn-ghost is-hidden" id="find">Find dirt</button>
-        <button class="btn btn-ghost" id="ctl-mode" title="Walk around (WASD, mouse to look, Space jump, Shift crouch) or fixed camera (tap a part)">Walk</button>
       </div>
     </div>
 

@@ -1721,3 +1721,15 @@ body:has(.sheet:not(.is-hidden)) .toast { top: calc(max(12px, env(safe-area-inse
 /* The drawer hangs from just under the header, scrolling if the screen is short. */
 .edge-drawer { top: calc(max(12px, env(safe-area-inset-top)) + 60px); transform: translate(-100%, 0); max-height: calc(100% - 140px); overflow-y: auto; }
 .edge-drawer.is-open { transform: translate(0, 0); }
+/* Combined shift card sits at the bottom, the hint floats above it. */
+.hud-bottom { left: 12px; right: 12px; gap: 8px; }
+.hud-bottom .hud-card { align-self: stretch; order: 9; }
+/* Slim side drawer: small icons, tiny labels. */
+.edge-drawer { width: 56px; padding: 6px 4px; gap: 4px; }
+.edge-knob.is-open { left: 56px; }
+.edge-drawer .tile { padding: 6px 2px; gap: 2px; border-radius: 10px; }
+.edge-drawer .tile .ic, .edge-drawer .vol-btn svg { width: 24px; height: 24px; padding: 0; }
+.edge-drawer .vol-btn svg { padding: 3px; }
+.edge-drawer .tile b { font-size: 9px; }
+.crew-drawer { font-size: 9px; gap: 2px; padding-bottom: 6px; }
+.crew-drawer .plaza-bar.crew { height: 4px; }
