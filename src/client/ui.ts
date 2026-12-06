@@ -263,12 +263,14 @@ export const ui = {
   // Daily crew goal (intro and results): today's finishers toward the next milestone.
   crew(n: number) {
     const { goal, off, next } = crewGoal(n);
-    const sale = off === 25 ? 'Gear 25% off today' : off ? `Gear ${off}% off · next goal ${next}%` : `Goal unlocks ${next}% off gear`;
+    const sale = off === 25 ? 'Gear 25% off today' : off ? `Gear ${off}% off · next goal ${next}%` : `Hit the goal: gear ${next}% off for everyone`;
     document.querySelectorAll<HTMLElement>('.crew-goal').forEach((el) => {
       el.querySelector('.crew-n')!.textContent = n.toLocaleString();
       el.querySelector('.crew-of')!.textContent = goal.toLocaleString();
       el.querySelector<HTMLElement>('.crew-fill')!.style.width = `${(n / goal) * 100}%`;
       el.querySelector('.crew-sale')!.textContent = sale;
+      el.querySelector<HTMLElement>('.crew-you')?.style.setProperty('--at', `${(n / goal) * 100}%`);
+      el.querySelector<HTMLElement>('.crew-you')?.style.setProperty('--w', `${Math.max(4, 100 / goal)}%`);
     });
   },
 

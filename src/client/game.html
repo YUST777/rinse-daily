@@ -86,9 +86,11 @@
       <h1 id="intro-day">Shift</h1>
       <p class="sheet-sub">Today's jobs</p>
       <ol class="jobs" id="intro-jobs"></ol>
-      <div class="crew-goal">
-        <span>Today’s crew goal</span><span><b class="crew-n">0</b> / <span class="crew-of">10</span> cleaners</span>
-        <div class="plaza-bar crew" aria-hidden="true"><i class="crew-fill"></i></div>
+      <!-- Crew goal explainer: plays in step by step so a first-timer gets it before washing. -->
+      <div class="crew-goal crew-intro">
+        <span>Crew goal</span><span><b class="crew-n">0</b> / <span class="crew-of">10</span> cleaners</span>
+        <div class="plaza-bar crew" aria-hidden="true"><i class="crew-fill"></i><i class="crew-you"></i></div>
+        <p class="crew-how"><b>Finish your shift</b> to fill the bar by one. Everyone who washes today fills it together.</p>
         <small class="crew-sale"></small>
       </div>
       <button class="btn btn-main is-hidden" id="intro-go">Start shift</button>
