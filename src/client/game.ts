@@ -1574,28 +1574,31 @@ async function enterPlaza() {
   controls.enabled = false;
   plazaFrom = { pos: camera.position.clone(), target: controls.target.clone() };
   await curtain(true);
-  $p('result').classList.add('is-hidden');
-  document.body.classList.add('garden-mode', 'plaza-mode'); // same HUD swap as the garden
-  controls.autoRotate = false;
-  plazaControls(true);
-  controls.minDistance = 3;
-  controls.maxDistance = 30;
-  if (!plaza) {
-    plaza = new Plaza(scene, mudTexture);
-    void plaza.dress(loadGlb).then(() => renderer.compileAsync(scene, camera));
+  try {
+    $p('result').classList.add('is-hidden');
+    document.body.classList.add('garden-mode', 'plaza-mode'); // same HUD swap as the garden
+    controls.autoRotate = false;
+    plazaControls(true);
+    controls.minDistance = 3;
+    controls.maxDistance = 30;
+    if (!plaza) {
+      plaza = new Plaza(scene, mudTexture);
+      void plaza.dress(loadGlb).then(() => renderer.compileAsync(scene, camera));
+    }
+    hideWorld(true);
+    plazaLight(true);
+    // Start high over the square and settle down into the overview as the fade clears.
+    camera.position.copy(PLAZA_VIEW.pos).add(new THREE.Vector3(0, 6, -6));
+    controls.target.copy(PLAZA_VIEW.target);
+    controls.update();
+    $p('plaza-hud').classList.remove('is-hidden');
+    $p('edge-knob').classList.remove('is-hidden');
+    drawPlazaHud();
+    void plazaFetch().then((r) => r && plazaApply(r));
+    plazaPoll = window.setInterval(() => void plazaFetch().then((r) => r && plazaMode && plazaApply(r)), 5000);
+  } finally {
+    void curtain(false); // the fade always lifts, even if something above threw
   }
-  hideWorld(true);
-  plazaLight(true);
-  // Start high over the square and settle down into the overview as the fade clears.
-  camera.position.copy(PLAZA_VIEW.pos).add(new THREE.Vector3(0, 6, -6));
-  controls.target.copy(PLAZA_VIEW.target);
-  controls.update();
-  $p('plaza-hud').classList.remove('is-hidden');
-  $p('edge-knob').classList.remove('is-hidden');
-  drawPlazaHud();
-  void plazaFetch().then((r) => r && plazaApply(r));
-  plazaPoll = window.setInterval(() => void plazaFetch().then((r) => r && plazaMode && plazaApply(r)), 5000);
-  void curtain(false);
   await fly(PLAZA_VIEW.pos, PLAZA_VIEW.target, 1500);
   syncPick();
   controls.enabled = true;
@@ -1608,19 +1611,22 @@ async function leavePlaza() {
   controls.enabled = false;
   clearInterval(plazaPoll);
   await curtain(true);
-  plazaMode = false;
-  hideWorld(false);
-  plazaLight(false);
-  plazaControls(false);
-  document.body.classList.remove('garden-mode', 'plaza-mode');
-  $p('plaza-hud').classList.add('is-hidden');
-  $p('plaza-who').classList.add('is-hidden');
-  if (plazaFrom) {
-    camera.position.copy(plazaFrom.pos);
-    controls.target.copy(plazaFrom.target);
-    controls.update();
+  try {
+    plazaMode = false;
+    hideWorld(false);
+    plazaLight(false);
+    plazaControls(false);
+    document.body.classList.remove('garden-mode', 'plaza-mode');
+    $p('plaza-hud').classList.add('is-hidden');
+    $p('plaza-who').classList.add('is-hidden');
+    if (plazaFrom) {
+      camera.position.copy(plazaFrom.pos);
+      controls.target.copy(plazaFrom.target);
+      controls.update();
+    }
+  } finally {
+    void curtain(false); // the fade always lifts, even if something above threw
   }
-  void curtain(false);
   if (!resumeShift()) {
     controls.enabled = true;
     if (lastResult) showResult({ ...lastResult });

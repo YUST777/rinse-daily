@@ -103,7 +103,7 @@ export class Plaza {
       this.art.setColorAt(i, this.c.set(0xd6c2a0));
       // Mud varies tile to tile so the grid doesn't read as one flat brown sheet.
       const k = ((i * 7919) % 23) / 22;
-      this.mud.setColorAt(i, this.c.setHSL(0.065 + 0.02 * k, 0.5, 0.17 + 0.07 * k));
+      this.mud.setColorAt(i, this.c.setHSL(0.07 + 0.02 * k, 0.38, 0.1 + 0.05 * k));
     }
     for (const im of [this.art, this.mud]) {
       im.receiveShadow = true;
