@@ -301,6 +301,7 @@ export class Washable {
     mudTex: { value: null as THREE.Texture | null },
     scale: { value: 1 },
     food: { value: 0 },
+    dirtTint: { value: new THREE.Color(1, 1, 1) }, // multiplies the grime and mud colours (the plaza's warm mud)
     highlight: { value: 0 },
     focusPart: { value: -1 },
     flashPart: { value: -1 },
@@ -853,6 +854,7 @@ uniform sampler2D wetMap;
 uniform sampler2D mudTex;
 uniform float scale;
 uniform float food;
+uniform vec3 dirtTint;
 uniform float highlight;
 uniform float focusPart;
 uniform float flashPart;
@@ -909,6 +911,8 @@ float cTar = smoothstep(0.47, 0.53, amt.b + (grain - 0.35) * 0.4);
 vec3 grimeCol = mix(mix(vec3(0.16, 0.13, 0.09), scan * vec3(0.7, 0.6, 0.48), 0.6),
                     mix(vec3(0.42, 0.33, 0.12), scan * vec3(0.9, 0.75, 0.35), 0.5), food);
 vec3 mudCol = mix(scan * vec3(0.85, 0.7, 0.55), scan * vec3(1.1, 0.35, 0.18) + vec3(0.12, 0.0, 0.0), food);
+grimeCol *= dirtTint;
+mudCol *= dirtTint;
 vec3 tarCol = mix(vec3(0.012, 0.011, 0.01), vec3(0.05, 0.025, 0.01), food) + scan * 0.04;
 // Porosity darkening: wet surfaces soak up scattered light and look deeper, slightly cool.
 diffuseColor.rgb *= mix(vec3(1.0), vec3(0.74, 0.77, 0.82), wet);

@@ -146,7 +146,8 @@ scene.environmentIntensity = 0.9;
 scene.fog = new THREE.Fog(0xcfe2f3, 60, 200);
 const SUN = new THREE.Vector3(6, 9, 5);
 buildSky(scene, SUN);
-scene.add(new THREE.HemisphereLight(0xcfe6ff, 0x7a6a48, 0.5));
+const hemi = new THREE.HemisphereLight(0xcfe6ff, 0x7a6a48, 0.5);
+scene.add(hemi);
 const sun = new THREE.DirectionalLight(0xfff1dc, 3.0);
 sun.position.copy(SUN);
 sun.castShadow = true;
@@ -1426,7 +1427,7 @@ let plazaSaved: { jobs: Job[]; roundIx: number; overtime: number; seconds: numbe
 let tileStart = 0;
 const tileTimes: number[] = []; // your last tiles' wash times, seconds
 const plazaHidden: THREE.Object3D[] = [];
-const PLAZA_VIEW = { pos: PLAZA_CENTER.clone().add(new THREE.Vector3(0, 17, -19)), target: PLAZA_CENTER.clone().add(new THREE.Vector3(0, 0, 1)) };
+const PLAZA_VIEW = { pos: PLAZA_CENTER.clone().add(new THREE.Vector3(0, 15, -2)), target: PLAZA_CENTER.clone().add(new THREE.Vector3(0, 0, 7)) };
 const TILE_GUESS_S = 30; // a tile's wash time before you've timed any
 const $p = (id: string) => document.getElementById(id)!;
 const plazaKey = () => `rinse.plaza.${plazaWeek()}`;
@@ -1473,6 +1474,23 @@ function drawPlazaHud() {
   $p('plaza-pace').textContent = `1 tile ≈ ${Math.round(per)} s · you alone ≈ ${Math.round(solo)} tiles/h`;
 }
 
+// Golden-hour light for the square: a low warm sun behind the far houses (with a shadow box
+// big enough for the whole square), warm fill, no bloom (it washes the snow out).
+const dayLight = { sun: sun.color.clone(), i: sun.intensity, hemiSky: hemi.color.clone(), hemiGround: hemi.groundColor.clone(), hi: hemi.intensity };
+function plazaLight(on: boolean) {
+  bloom.enabled = !on;
+  sun.color.set(on ? 0xffc890 : dayLight.sun);
+  sun.intensity = on ? 3.4 : dayLight.i;
+  hemi.color.set(on ? 0xffe4c8 : dayLight.hemiSky);
+  hemi.groundColor.set(on ? 0x8a5a3a : dayLight.hemiGround);
+  hemi.intensity = on ? 1.1 : dayLight.hi;
+  sun.position.copy(on ? PLAZA_CENTER.clone().add(new THREE.Vector3(-12, 14, 16)) : SUN);
+  sun.target.position.copy(on ? PLAZA_CENTER : new THREE.Vector3(-2, 0, 0));
+  sc.left = sc.bottom = on ? -20 : -8;
+  sc.right = sc.top = on ? 20 : 8;
+  sc.updateProjectionMatrix();
+}
+
 function hideWorld(on: boolean) {
   if (!on) {
     for (const o of plazaHidden.splice(0)) o.visible = true;
@@ -1499,7 +1517,7 @@ async function enterPlaza() {
     void plaza.dress(loadGlb).then(() => renderer.compileAsync(scene, camera));
   }
   hideWorld(true);
-  bloom.enabled = false; // the square is mostly white snow: bloom washes the whole view out
+  plazaLight(true);
   $p('plaza-hud').classList.remove('is-hidden');
   drawPlazaHud();
   void plazaFetch().then((r) => r && plazaApply(r));
@@ -1513,7 +1531,7 @@ function leavePlaza() {
   plazaMode = false;
   clearInterval(plazaPoll);
   hideWorld(false);
-  bloom.enabled = true;
+  plazaLight(false);
   controls.enableRotate = true;
   document.body.classList.remove('garden-mode');
   $p('plaza-hud').classList.add('is-hidden');
@@ -1533,9 +1551,10 @@ function tileJob(i: number): Job {
   mesh.castShadow = mesh.receiveShadow = true;
   scene.add(mesh);
   Washable.nextRes = 512;
-  const round: Round = { kind: 'dish', model: 'plaza_tile', title: 'Square tile', paint: [col.r, col.g, col.b], seed: i + 1, grime: [0.95, 0.8, 0.6], coins: TILE_PAY };
+  const round: Round = { kind: 'dish', model: 'plaza_tile', title: 'Square tile', paint: [col.r, col.g, col.b], seed: i + 1, grime: [0.95, 0.8, 0], coins: TILE_PAY };
   const wash = new Washable(renderer, mesh, ['Tile'], round.seed, round.grime, 'mud', mudTexture);
   wash.tau = [TAU];
+  wash.uniforms.dirtTint.value.setRGB(2.2, 1.5, 1.0); // match the square's warm mud crust
   wash.init();
   return { round, wash, center: mesh.position.clone(), dist: 0.85 };
 }

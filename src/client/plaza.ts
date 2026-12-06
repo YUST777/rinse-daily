@@ -4,6 +4,7 @@
 // erodes in a noisy pattern as its per-tile dirt drops from 1 to 0 under the jet.
 import * as THREE from 'three';
 import type { GLTF } from 'three/addons/loaders/GLTFLoader.js';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { PLAZA_N, isClean } from '../shared/plaza';
 
 export const PLAZA_CENTER = new THREE.Vector3(0, 0, 60);
@@ -39,7 +40,7 @@ const mat = (c: number, r = 0.85, e = 0) => new THREE.MeshStandardMaterial({ col
 const M = {
   snow: mat(0xeef3f8, 0.95),
   stone: mat(0x6d6a66, 0.9),
-  grout: mat(0x3a3029, 1),
+  grout: mat(0x4a3322, 1),
   roof: mat(0xf6f8fb, 0.8),
   brick: mat(0xa9573f),
   stoneW: mat(0xcfc6b8),
@@ -69,11 +70,13 @@ export class Plaza {
     const g = this.group;
     g.position.copy(PLAZA_CENTER);
     const n = PLAZA_N * PLAZA_N;
-    const tile = new THREE.BoxGeometry(TILE * 0.92, TOP, TILE * 0.92).translate(0, TOP / 2, 0);
-    const crust = new THREE.BoxGeometry(TILE * 0.96, CRUST, TILE * 0.96).translate(0, TOP + CRUST / 2 - 0.005, 0);
-    this.dirt = new THREE.InstancedBufferAttribute(new Float32Array(n).fill(1), 1);
+    const tile = new RoundedBoxGeometry(TILE * 0.9, TOP + 0.04, TILE * 0.9, 1, 0.04).translate(0, TOP / 2 - 0.02, 0);
+    // Rounded and a little narrower than the grid, so dark grout lines show between tiles.
+    const crust = new RoundedBoxGeometry(TILE * 0.94, CRUST + 0.04, TILE * 0.94, 1, 0.035).translate(0, TOP + CRUST / 2 - 0.025, 0);
+    // Not every tile is caked solid: a little colour peeks through, a hint of what's under there.
+    this.dirt = new THREE.InstancedBufferAttribute(new Float32Array(n).map((_, i) => 0.6 + ((i * 2654435761) % 97) / 240), 1);
     crust.setAttribute('dirt', this.dirt);
-    const mudMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.95, map: mudTex });
+    const mudMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.55, map: mudTex }); // wet mud: a soft sheen
     mudMat.onBeforeCompile = (sh) => {
       sh.vertexShader = sh.vertexShader
         .replace('#include <common>', '#include <common>\nattribute float dirt;\nvarying float vDirt;\nvarying vec2 vWp;')
@@ -90,10 +93,10 @@ export class Plaza {
       m.makeTranslation(((i % PLAZA_N) + 0.5) * TILE - SIZE / 2, 0.06, (Math.floor(i / PLAZA_N) + 0.5) * TILE - SIZE / 2);
       this.art.setMatrixAt(i, m);
       this.mud.setMatrixAt(i, m);
-      this.art.setColorAt(i, this.c.set(0x8a8580));
+      this.art.setColorAt(i, this.c.set(0xd6c2a0));
       // Mud varies tile to tile so the grid doesn't read as one flat brown sheet.
-      const k = 0.8 + ((i * 7919) % 23) / 70;
-      this.mud.setColorAt(i, this.c.setRGB(1.7 * k, 1.35 * k, 1.0 * k));
+      const k = 0.8 + ((i * 7919) % 23) / 55;
+      this.mud.setColorAt(i, this.c.setRGB(1.9 * k, 1.25 * k, 0.8 * k));
     }
     for (const im of [this.art, this.mud]) {
       im.receiveShadow = true;
