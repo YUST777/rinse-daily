@@ -1,10 +1,11 @@
 import { Hono } from 'hono';
 import { context, media, redis, reddit, settings } from '@devvit/web/server';
 import type { FinishRequest, FinishResponse, RecapResponse, ShareResponse, Top, GardenRequest, GardenResponse, InitResponse, Levels, OvertimeRequest, OvertimeResponse, Result, UpgradeRequest, UpgradeResponse, SkinRequest, SkinResponse, PlazaRequest, PlazaResponse, TileInfo } from '../../shared/api';
-import { MIN_TILE_S, ONLINE_S, TILE_PAY, hourRate, isClean, isTile, plazaWeek } from '../../shared/plaza';
+import { MIN_TILE_S, ONLINE_S, PLAZA_N, TILE_PAY, hourRate, isClean, isTile, plazaWeek } from '../../shared/plaza';
 import { applyGarden, readGarden, seedDrop, type SeedKind } from '../../shared/garden';
 import { OVERTIME_CAP, OVERTIME_MODELS, SHARE_BONUS, UPGRADES, crewGoal, dayKey, saleCost, overtimePay, shiftFor } from '../../shared/daily';
 import { postDate } from '../core/post';
+import { crossed, milestoneLine, plazaKey, squareLine } from '../core/square';
 import { pickTitle, styleOf } from '../../shared/titles';
 import { SKINS, isSkin, ownedSkins } from '../../shared/skins';
 
@@ -392,7 +393,6 @@ api.post('/skin', async (c) => {
 
 // Town Square: setRange writes one tile in place, so two players washing at once never
 // overwrite each other's tiles. Presence is a sorted set of who polled lately.
-const plazaKey = (w: number) => `plaza:${w}`;
 async function plazaState(username: string | undefined, who?: number): Promise<PlazaResponse> {
   const w = plazaWeek();
   const now = Date.now();
@@ -460,7 +460,7 @@ api.post('/plaza', async (c) => {
   const w = plazaWeek();
   const hourKey = `plaza:h:${Math.floor(now / 3600_000)}`;
   await redis.set(`plaza:last:${username}`, String(now));
-  const [, , , , , , , coins] = await Promise.all([
+  const [, n, , , , , , coins] = await Promise.all([
     redis.setRange(plazaKey(w), i, '1'),
     redis.incrBy(`${plazaKey(w)}:n`, 1),
     redis.hSet(`${plazaKey(w)}:who`, { [String(i)]: username }),
@@ -470,5 +470,28 @@ api.post('/plaza', async (c) => {
     redis.expire(hourKey, 3 * 3600),
     redis.hIncrBy(userKey(username), 'coins', TILE_PAY),
   ]);
+  const p = crossed(n);
+  if (p && context.postId && (await redis.set(`${plazaKey(w)}:m:${p}`, '1', { nx: true, expiration: new Date(now + 8 * 86400_000) })))
+    await reddit.submitComment({ id: context.postId as `t3_${string}`, text: milestoneLine(p, username, n), runAs: 'APP' }).catch((e: unknown) => console.error('milestone', e));
   return c.json<PlazaResponse>({ ...(await plazaState(username)), coins });
+});
+
+// "I washed this tile" in the thread, as the player (the app posts it naming them if Reddit says no).
+// Only for a tile they washed this week, and at most once an hour so the thread doesn't fill up.
+api.post('/plaza/comment', async (c) => {
+  const username = await reddit.getCurrentUsername();
+  const { postId } = context;
+  if (!username || !postId) return c.json<ErrorResponse>({ status: 'error', message: 'log in to comment' }, 401);
+  const { i } = await c.req.json<PlazaRequest>();
+  const k = plazaKey(plazaWeek());
+  if (!isTile(i) || (await redis.hGet(`${k}:who`, String(i))) !== username) return c.json<ErrorResponse>({ status: 'error', message: 'not your tile' }, 400);
+  if (!(await redis.set(`${k}:said:${username}`, '1', { nx: true, expiration: new Date(Date.now() + 3600_000) }))) return c.json<ShareResponse>({ type: 'share', ok: false });
+  const text = `I washed tile ${(i % PLAZA_N) + 1}, ${Math.floor(i / PLAZA_N) + 1} in the Town Square. ${await squareLine()}`;
+  try {
+    await reddit.submitComment({ id: postId as `t3_${string}`, text, runAs: 'USER' });
+  } catch (e) {
+    console.error('plaza comment as user', e);
+    await reddit.submitComment({ id: postId as `t3_${string}`, text: `u/${username}: ${text}`, runAs: 'APP' });
+  }
+  return c.json<ShareResponse>({ type: 'share', ok: true });
 });

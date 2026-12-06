@@ -13,7 +13,7 @@ import { SMAAPass } from 'three/examples/jsm/postprocessing/SMAAPass.js';
 import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { acceleratedRaycast, computeBoundsTree } from 'three-mesh-bvh';
-import { navigateTo } from '@devvit/web/client';
+import { navigateTo, showShareSheet } from '@devvit/web/client';
 import { SHARE_BONUS, UPGRADES, crewGoal, dayKey, saleCost, overtimeShift, shiftFor, type Round, type Shift, type UpgradeKind } from '../shared/daily';
 import { applyGarden, newGarden, readGarden, RIPE, seedDrop, SEEDS, type Garden, type SeedKind } from '../shared/garden';
 import type { GardenRequest, GardenResponse, PlazaRequest, PlazaResponse, TileInfo } from '../shared/api';
@@ -1786,8 +1786,23 @@ async function plazaCommit(i: number) {
     ui.coins(wallet.coins, 0);
   }
   plazaApply(r);
-  if (!isClean(r.tiles, i)) plaza?.muddy(i);
+  if (!isClean(r.tiles, i)) return void plaza?.muddy(i);
+  // Tell the thread: posts "I washed tile x, y" with the square's progress, as the player.
+  ui.nudge({
+    kind: 'square',
+    title: 'Tile washed',
+    sub: 'Tell the thread which one',
+    cta: 'Comment',
+    go: () =>
+      void post<ShareResponse>('/api/plaza/comment', { i } satisfies PlazaRequest).then((c) =>
+        ui.toast(!c ? 'Couldn’t post the comment' : c.ok ? 'Posted in the comments' : 'You commented a moment ago', c?.ok ? 'good' : 'info')
+      ),
+  });
 }
+$p('pz-share').addEventListener('click', () => {
+  const n = plazaLast?.count ?? init.plaza.count;
+  void showShareSheet({ title: 'Rinse · Town Square', text: `The Town Square is ${plazaPct()}% clean, ${(PLAZA_N * PLAZA_N - n).toLocaleString()} muddy tiles to go. Wash one?` }).catch(() => ui.toast('Couldn’t open sharing', 'bad'));
+});
 
 // Tile picker: guide lines along the picked tile's row and column, and a frame on the tile.
 const SIDE = PLAZA_N * 0.5; // the square's width (tiles are 0.5)

@@ -1761,3 +1761,7 @@ body:has(.sheet:not(.is-hidden)) .toast { top: calc(max(12px, env(safe-area-inse
 /* Tile close-up: Back sits under the header, clear of the bottom shift card. */
 body.plaza-tile .plaza-hud .garden-back { top: calc(max(12px, env(safe-area-inset-top)) + 60px); bottom: auto; left: 12px; }
 body.plaza-mode .modes [data-mode='wash'] { color: var(--mute); background: none; } /* washing a square tile is still the square */
+/* Square header: share button on the right; comment "!square" in the thread for progress. */
+.pz-share { position: absolute; right: 8px; top: 50%; translate: 0 -50%; width: 36px; height: 36px; border-radius: 10px; padding: 8px; background: rgba(255, 255, 255, 0.08); }
+.pz-share svg { width: 100%; height: 100%; fill: none; stroke: var(--foam); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.plaza-title { padding-right: 52px; padding-left: 52px; }
