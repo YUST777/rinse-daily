@@ -1569,6 +1569,13 @@ const curtain = (on: boolean) => {
   return new Promise((r) => setTimeout(r, on ? 470 : 0));
 };
 let plazaFrom: { pos: THREE.Vector3; target: THREE.Vector3 } | null = null;
+// Straight above the square, just high enough that the whole square plus its houses fits the screen.
+function plazaMapPos() {
+  const half = (PLAZA_N * 0.5) / 2 + 2.5; // tiles are 0.5 wide, plus the house row
+  const vt = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
+  const h = half / Math.min(vt, vt * camera.aspect);
+  return PLAZA_CENTER.clone().add(new THREE.Vector3(0, h, -0.3)); // a hair to the near side: the glide keeps its heading
+}
 // Way out of a place: rise and tip the view up into the sky, speeding up into the fade.
 function skyward(ms = 700) {
   const p0 = camera.position.clone();
@@ -1623,10 +1630,10 @@ async function enterPlaza() {
     }
     hideWorld(true);
     plazaLight(true);
-    // Start high over the square, looking down, and drop into the overview as the fade clears.
-    camera.position.copy(PLAZA_VIEW.pos).add(new THREE.Vector3(0, 16, -3));
-    controls.target.copy(PLAZA_VIEW.target);
-    controls.update();
+    // Open on the whole square from straight above, like a map, then glide down to the pick view.
+    camera.position.copy(plazaMapPos());
+    controls.target.copy(PLAZA_CENTER);
+    camera.lookAt(PLAZA_CENTER);
     $p('plaza-hud').classList.remove('is-hidden');
     $p('edge-knob').classList.remove('is-hidden');
     drawPlazaHud();
@@ -1635,7 +1642,8 @@ async function enterPlaza() {
   } finally {
     void curtain(false); // the fade always lifts, even if something above threw
   }
-  await fly(PLAZA_VIEW.pos, PLAZA_VIEW.target, 1900);
+  await new Promise((r) => setTimeout(r, 700)); // a beat to take in the whole mural
+  await fly(PLAZA_VIEW.pos, PLAZA_VIEW.target, 1800);
   syncPick();
   controls.enabled = true;
 }
