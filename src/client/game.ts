@@ -1470,7 +1470,7 @@ function drawPlazaHud() {
   const crowd = Math.max(r?.rate ?? 0, (r?.online ?? 1) * solo * 0.5); // half-pace each: people stop to look around
   $p('plaza-online').textContent = String(r?.online ?? 1);
   $p('plaza-rate').textContent = `${(r?.rate ?? 0).toLocaleString()}/h`;
-  $p('plaza-eta').textContent = left ? fmtH(left / crowd) : 'Done!';
+  $p('plaza-eta').textContent = left ? fmtH(left / crowd) : 'Done';
   $p('plaza-mine').textContent = String(r?.mine ?? 0);
   $p('plaza-pace').textContent = `1 tile ≈ ${Math.round(per)} s · drag to look around · pinch to zoom`;
 }

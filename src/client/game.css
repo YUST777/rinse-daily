@@ -2,7 +2,7 @@
    hi-vis yellow for anything you press. */
 :root {
   --ink: #0a1520;
-  --panel: rgba(10, 21, 32, 0.82);
+  --panel: rgba(12, 24, 36, 0.92); /* solid enough to read over the scene without a blur */
   --panel-solid: #0f1e2d;
   --line: rgba(255, 255, 255, 0.09);
   --foam: #f2f9ff;
@@ -82,7 +82,7 @@ button {
   min-height: 48px;
   padding: 0 22px;
   border-radius: 12px;
-  font-weight: 900;
+  font-weight: 800;
   font-size: 17px;
   letter-spacing: 0.01em;
   transition: transform 0.08s;
@@ -106,12 +106,11 @@ button {
 .btn-ghost {
   background: var(--panel);
   border: 1px solid var(--line);
-  backdrop-filter: blur(8px);
+
   min-height: 40px;
   font-size: 14px;
   padding: 0 14px;
 }
-
 
 /* ---------------------------------------------------------------- HUD */
 
@@ -143,8 +142,7 @@ button {
 .toast {
   background: var(--panel);
   border: 1px solid var(--line);
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
+
 }
 
 .status {
@@ -163,7 +161,7 @@ button {
   border-right: 1px solid var(--line); /* the round count, set apart from the steps */
   line-height: 18px;
   font-size: 13px;
-  font-weight: 900;
+  font-weight: 800;
   font-variant-numeric: tabular-nums;
 }
 
@@ -174,7 +172,7 @@ button {
   border-radius: 999px;
   height: 40px;
   padding: 0 14px;
-  font-weight: 900;
+  font-weight: 800;
   font-variant-numeric: tabular-nums;
 }
 
@@ -293,7 +291,7 @@ button {
 
 .meter b {
   font-size: 18px;
-  font-weight: 900;
+  font-weight: 800;
   font-variant-numeric: tabular-nums;
 }
 
@@ -310,8 +308,6 @@ button {
   font-size: 10px;
   font-weight: 800;
   color: var(--mute);
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -418,7 +414,7 @@ button {
   padding: 7px 16px 7px 7px;
   border-radius: 16px;
   background: rgba(10, 21, 32, 0.94);
-  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.3);
   color: var(--foam);
   font-size: 14px;
   font-weight: 800;
@@ -499,8 +495,8 @@ button {
   border-radius: 999px;
   background: var(--panel);
   border: 1px solid var(--line);
-  backdrop-filter: blur(10px);
-  font-weight: 900;
+
+  font-weight: 800;
   font-size: 14px;
 }
 
@@ -549,9 +545,8 @@ button {
   border-radius: 20px;
   background: var(--panel);
   border: 1px solid var(--line);
-  backdrop-filter: blur(14px);
-  -webkit-backdrop-filter: blur(14px);
-  box-shadow: 0 18px 50px rgba(0, 0, 0, 0.35);
+
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.3);
   animation: panel-in 0.55s var(--spring) both; /* same open as the panel (below) */
   /* A slim dark scrollbar inside the glass, not the browser's white one. */
   scrollbar-width: thin;
@@ -571,22 +566,20 @@ button {
 
 .sheet h1 {
   font-size: 30px;
-  font-weight: 900;
+  font-weight: 800;
   margin: 4px 0 2px;
 }
 
 .sheet h2 {
   font-size: 24px;
-  font-weight: 900;
+  font-weight: 800;
   margin: 4px 0 10px;
 }
 
 .sheet h3 {
   font-size: 13px;
-  font-weight: 900;
+  font-weight: 800;
   color: var(--mute);
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
   margin: 14px 0 8px;
 }
 
@@ -638,7 +631,7 @@ button {
   background: var(--hivis);
   color: var(--ink);
   font-size: 13px;
-  font-weight: 900;
+  font-weight: 800;
 }
 
 .job-title {
@@ -652,7 +645,7 @@ button {
 
 .pay {
   font-size: 28px;
-  font-weight: 900;
+  font-weight: 800;
   color: var(--coin);
 }
 
@@ -672,13 +665,11 @@ button {
   font-size: 11px;
   font-weight: 800;
   color: var(--mute);
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
 }
 
 .stats dd {
   font-size: 20px;
-  font-weight: 900;
+  font-weight: 800;
   font-variant-numeric: tabular-nums;
   margin-top: 2px;
 }
@@ -812,7 +803,6 @@ button {
   background:
     repeating-linear-gradient(180deg, rgba(255, 255, 255, 0) 0 18px, rgba(255, 255, 255, 0.45) 18px 24px) 0 0 / 100% 42px,
     linear-gradient(90deg, rgba(57, 213, 255, 0.75), #f2f9ff 50%, rgba(57, 213, 255, 0.75));
-  box-shadow: 0 0 12px rgba(57, 213, 255, 0.6);
   animation: pour 0.35s linear infinite;
   transition: bottom 1s cubic-bezier(0.3, 1.25, 0.5, 1);
 }
@@ -923,7 +913,7 @@ button {
   counter-reset: pct var(--pct);
   color: rgba(242, 249, 255, 0.95);
   font-size: 44px;
-  font-weight: 900;
+  font-weight: 800;
   font-variant-numeric: tabular-nums;
 }
 .load-pct::after {
@@ -997,7 +987,7 @@ body.walk-touch .walk-pad {
 }
 .walk-btn {
   min-width: 64px; min-height: 48px; border-radius: 999px; touch-action: none; user-select: none;
-  background: var(--panel); border: 1px solid var(--line); color: inherit; backdrop-filter: blur(8px);
+  background: var(--panel); border: 1px solid var(--line); color: inherit;
 }
 .walk-btn.is-on { outline: 2px solid currentColor; }
 .walk-fire { width: 88px; height: 88px; font-weight: 700; }
@@ -1031,16 +1021,16 @@ body.car-round #ctl-mode { display: inline-flex; }
   position: absolute; left: 14px; top: max(14px, env(safe-area-inset-top));
   display: inline-flex; align-items: center; gap: 4px; height: 40px; padding: 0 14px 0 8px;
   border-radius: 999px; background: var(--panel); border: 1px solid var(--line);
-  backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); font-weight: 800;
+ font-weight: 800;
 }
 .garden-back svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
 .garden-status {
   position: absolute; right: 62px; top: max(14px, env(safe-area-inset-top)); /* left of the sound button */
   display: inline-flex; align-items: center; gap: 10px; height: 40px; padding: 0 14px;
   border-radius: 999px; background: var(--panel); border: 1px solid var(--line);
-  backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); font-size: 13px; font-weight: 800; white-space: nowrap;
+ font-size: 13px; font-weight: 800; white-space: nowrap;
 }
-.garden-status .coins { display: inline-flex; align-items: center; gap: 5px; color: var(--coin); font-size: 15px; font-weight: 900; }
+.garden-status .coins { display: inline-flex; align-items: center; gap: 5px; color: var(--coin); font-size: 15px; font-weight: 800; }
 #garden-todo { color: var(--foam); opacity: 0.85; }
 /* In the garden the washing HUD (step pill, timer, clean meter, side knob) steps aside. */
 body.garden-mode .hud, body.garden-mode .edge-knob, body.garden-mode .edge-drawer, body.garden-mode #reticle { display: none !important; }
@@ -1048,13 +1038,13 @@ body.garden-mode .hud, body.garden-mode .edge-knob, body.garden-mode .edge-drawe
 /* One-time tours (driver.js) in the game's glass style. */
 .driver-popover.rinse-tour {
   background: var(--panel-solid); color: var(--foam); border: 1px solid var(--line); border-radius: 18px;
-  box-shadow: 0 18px 50px rgba(0, 0, 0, 0.45); font-family: var(--font); padding: 16px 16px 12px; max-width: 290px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.3); font-family: var(--font); padding: 16px 16px 12px; max-width: 290px;
 }
-.rinse-tour .driver-popover-title { font-size: 17px; font-weight: 900; font-family: var(--font); }
+.rinse-tour .driver-popover-title { font-size: 17px; font-weight: 800; font-family: var(--font); }
 .rinse-tour .driver-popover-description { font-size: 14px; font-weight: 700; line-height: 1.45; color: var(--foam); opacity: 0.85; font-family: var(--font); }
 .rinse-tour .driver-popover-progress-text { color: var(--mute); font-weight: 800; font-size: 12px; }
 .rinse-tour .driver-popover-navigation-btns button {
-  font-family: var(--font); font-weight: 900; font-size: 13px; text-shadow: none; border-radius: 10px; padding: 7px 12px;
+  font-family: var(--font); font-weight: 800; font-size: 13px; text-shadow: none; border-radius: 10px; padding: 7px 12px;
   background: rgba(255, 255, 255, 0.08); color: var(--foam); border: 1px solid var(--line);
 }
 .rinse-tour .driver-popover-next-btn { background: var(--hivis) !important; color: var(--ink) !important; border-color: transparent !important; }
@@ -1067,7 +1057,7 @@ body.garden-mode .hud, body.garden-mode .edge-knob, body.garden-mode .edge-drawe
 .garden-seeds {
   position: absolute; left: 50%; bottom: max(16px, env(safe-area-inset-bottom)); transform: translateX(-50%);
   display: flex; gap: 4px; padding: 6px; border-radius: 22px;
-  background: var(--panel); border: 1px solid var(--line); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+  background: var(--panel); border: 1px solid var(--line);
 }
 .seed-chip {
   position: relative; display: flex; flex-direction: column; align-items: center; gap: 2px;
@@ -1076,7 +1066,7 @@ body.garden-mode .hud, body.garden-mode .edge-knob, body.garden-mode .edge-drawe
 .seed-chip .ic { width: 36px; height: 36px; }
 .seed-chip b {
   position: absolute; top: 2px; right: 12px; min-width: 20px; height: 20px; padding: 0 5px; border-radius: 10px;
-  display: grid; place-items: center; background: var(--hivis); color: var(--ink); font-size: 12px; font-weight: 900;
+  display: grid; place-items: center; background: var(--hivis); color: var(--ink); font-size: 12px; font-weight: 800;
 }
 .seed-chip { touch-action: none; cursor: grab; user-select: none; -webkit-user-select: none; }
 .seed-chip:active { cursor: grabbing; }
@@ -1094,7 +1084,7 @@ body.garden-mode .hud, body.garden-mode .edge-knob, body.garden-mode .edge-drawe
 .vol-btn {
   position: fixed; top: max(12px, env(safe-area-inset-top)); right: 14px; z-index: 30;
   width: 32px; height: 32px; border-radius: 50%; padding: 7px; opacity: 0.85;
-  background: var(--panel); border: 1px solid var(--line); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+  background: var(--panel); border: 1px solid var(--line);
   cursor: pointer;
 }
 .vol-btn svg { width: 100%; height: 100%; fill: none; stroke: var(--foam); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
@@ -1108,7 +1098,6 @@ body.garden-mode .hud, body.garden-mode .edge-knob, body.garden-mode .edge-drawe
 .board h3 { margin: 10px 0 6px; }
 .board .jobs { max-height: 34vh; overflow-y: auto; }
 #share { margin-top: 10px; }
-
 
 /* Time card preview: the card photo and one line, as the comment will show. */
 .timecard {
@@ -1274,7 +1263,7 @@ body.garden-mode .toast { top: calc(max(14px, env(safe-area-inset-top)) + 52px);
   stroke-linecap: round;
   stroke-linejoin: round;
 }
-.tile b { font-size: 13px; font-weight: 900; }
+.tile b { font-size: 13px; font-weight: 800; }
 .tile small {
   max-width: 100%;
   font-size: 10px;
@@ -1314,14 +1303,13 @@ body.garden-mode .toast { top: calc(max(14px, env(safe-area-inset-top)) + 52px);
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  font-weight: 900;
+  font-weight: 800;
   color: var(--coin);
   font-variant-numeric: tabular-nums;
 }
 .panel .jobs { margin-top: 0; max-height: 50vh; overflow: hidden auto; padding: 2px; }
 .panel .jobs li.is-now { transform: none; } /* the nudge pushed the row wider than the list: sideways scroll */
 .panel-text { font-weight: 700; line-height: 1.45; color: var(--foam); opacity: 0.85; }
-
 
 /* ---- In-game side knob (edge panel): a slim handle on the left edge; tap it and the
    quick tiles slide out beside it. */
@@ -1336,8 +1324,7 @@ body.garden-mode .toast { top: calc(max(14px, env(safe-area-inset-top)) + 52px);
   background: var(--panel);
   border: 1px solid var(--line);
   border-left: 0;
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
+
   cursor: pointer;
   z-index: 8;
   transition: left 0.28s cubic-bezier(0.22, 1, 0.36, 1);
@@ -1368,8 +1355,7 @@ body.garden-mode .toast { top: calc(max(14px, env(safe-area-inset-top)) + 52px);
   background: var(--panel);
   border: 1px solid var(--line);
   border-left: 0;
-  backdrop-filter: blur(14px);
-  -webkit-backdrop-filter: blur(14px);
+
   z-index: 8;
   visibility: hidden;
   transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), visibility 0s 0.28s;
@@ -1419,7 +1405,7 @@ body.garden-mode .toast { top: calc(max(14px, env(safe-area-inset-top)) + 52px);
   inset: 0;
   width: calc(var(--f) * 100%);
   border-radius: inherit;
-  background: linear-gradient(90deg, var(--aqua), var(--leaf));
+  background: var(--aqua);
 }
 
 /* ---- Panel motion: a soft spring (overshoots ~5%, settles), the rows following a beat
@@ -1507,24 +1493,24 @@ body.garden-mode .toast { top: calc(max(14px, env(safe-area-inset-top)) + 52px);
 .plaza-title {
   position: absolute; left: 50%; top: max(14px, env(safe-area-inset-top)); transform: translateX(-50%);
   width: clamp(120px, calc(100% - 230px), 180px); display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 6px 14px 7px; border-radius: 16px;
-  background: var(--panel); border: 1px solid var(--line); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+  background: var(--panel); border: 1px solid var(--line);
 }
-.plaza-title b { font-size: 14px; font-weight: 900; line-height: 1; }
+.plaza-title b { font-size: 14px; font-weight: 800; line-height: 1; }
 .plaza-title small { font-size: 11px; font-weight: 800; color: var(--mute); line-height: 1; white-space: nowrap; }
 .plaza-bar { width: 100%; height: 6px; border-radius: 99px; background: rgba(255, 255, 255, 0.14); overflow: hidden; }
-.plaza-bar i { display: block; height: 100%; width: 0; min-width: 6px; border-radius: inherit; background: linear-gradient(90deg, #ffd34d, #ff9f43); transition: width 0.6s; }
+.plaza-bar i { display: block; height: 100%; width: 0; min-width: 6px; border-radius: inherit; background: var(--hivis); transition: width 0.6s; }
 .plaza-card {
   position: absolute; left: 12px; right: 12px; bottom: max(12px, env(safe-area-inset-bottom));
   padding: 10px 12px; border-radius: 18px; background: var(--panel); border: 1px solid var(--line);
-  backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+
 }
 .plaza-stats { display: grid; grid-template-columns: repeat(4, 1fr); margin: 0; text-align: center; }
 .plaza-stats > div + div { border-left: 1px solid var(--line); }
 .plaza-stats dt { display: flex; align-items: center; justify-content: center; gap: 4px; font-size: 10px; font-weight: 800; color: var(--mute); text-transform: none; }
-.plaza-stats dd { margin: 2px 0 0; font-size: 16px; font-weight: 900; }
+.plaza-stats dd { margin: 2px 0 0; font-size: 16px; font-weight: 800; }
 .plaza-stats .dot { width: 7px; height: 7px; border-radius: 50%; background: #3ddc6b; box-shadow: 0 0 0 0 rgba(61, 220, 107, 0.6); animation: live 1.6s infinite; }
 @keyframes live { to { box-shadow: 0 0 0 6px rgba(61, 220, 107, 0); } }
-.plaza-hint { margin: 9px 0 0; padding-top: 8px; border-top: 1px solid var(--line); text-align: center; font-size: 14px; font-weight: 900; }
+.plaza-hint { margin: 9px 0 0; padding-top: 8px; border-top: 1px solid var(--line); text-align: center; font-size: 14px; font-weight: 800; }
 .plaza-hint small { display: block; margin-top: 2px; font-size: 11px; font-weight: 700; color: var(--mute); }
 body.plaza-mode #intro { display: none !important; } /* the shift card never sits over the square */
 /* Washing a tile up close: the normal washing HUD, plus Back to the square. */
