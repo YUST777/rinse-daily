@@ -1533,7 +1533,7 @@ function hideWorld(on: boolean) {
 
 async function enterPlaza() {
   $p('result').classList.add('is-hidden');
-  document.body.classList.add('garden-mode'); // same HUD swap as the garden
+  document.body.classList.add('garden-mode', 'plaza-mode'); // same HUD swap as the garden
   plazaMode = true;
   controls.autoRotate = false;
   plazaControls(true);
@@ -1560,7 +1560,7 @@ function leavePlaza() {
   hideWorld(false);
   plazaLight(false);
   plazaControls(false);
-  document.body.classList.remove('garden-mode');
+  document.body.classList.remove('garden-mode', 'plaza-mode');
   $p('plaza-hud').classList.add('is-hidden');
   $p('plaza-who').classList.add('is-hidden');
   if (lastResult) showResult({ ...lastResult });

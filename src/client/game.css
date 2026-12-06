@@ -1526,6 +1526,7 @@ body.garden-mode .toast { top: calc(max(14px, env(safe-area-inset-top)) + 52px);
 @keyframes live { to { box-shadow: 0 0 0 6px rgba(61, 220, 107, 0); } }
 .plaza-hint { margin: 9px 0 0; padding-top: 8px; border-top: 1px solid var(--line); text-align: center; font-size: 14px; font-weight: 900; }
 .plaza-hint small { display: block; margin-top: 2px; font-size: 11px; font-weight: 700; color: var(--mute); }
+body.plaza-mode #intro { display: none !important; } /* the shift card never sits over the square */
 /* Washing a tile up close: the normal washing HUD, plus Back to the square. */
 body.plaza-tile .plaza-hud > :not(.garden-back) { display: none; }
 body.plaza-tile .plaza-hud .garden-back { top: auto; bottom: calc(max(16px, env(safe-area-inset-bottom)) + 52px); } /* above the stage hint */
