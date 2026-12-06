@@ -470,9 +470,12 @@ api.post('/plaza', async (c) => {
     redis.expire(hourKey, 3 * 3600),
     redis.hIncrBy(userKey(username), 'coins', TILE_PAY),
   ]);
+  // Milestones go on today's post (where everyone is), not whichever old day the washer opened.
   const p = crossed(n);
-  if (p && context.postId && (await redis.set(`${plazaKey(w)}:m:${p}`, '1', { nx: true, expiration: new Date(now + 8 * 86400_000) })))
-    await reddit.submitComment({ id: context.postId as `t3_${string}`, text: milestoneLine(p, username, n), runAs: 'APP' }).catch((e: unknown) => console.error('milestone', e));
+  const today = (await redis.get(`day:${dayKey()}:post`))?.match(/comments\/([a-z0-9]+)/)?.[1];
+  const target = today ? `t3_${today}` : context.postId;
+  if (p && target && (await redis.set(`${plazaKey(w)}:m:${p}`, '1', { nx: true, expiration: new Date(now + 8 * 86400_000) })))
+    await reddit.submitComment({ id: target as `t3_${string}`, text: milestoneLine(p, username, n), runAs: 'APP' }).catch((e: unknown) => console.error('milestone', e));
   return c.json<PlazaResponse>({ ...(await plazaState(username)), coins });
 });
 
