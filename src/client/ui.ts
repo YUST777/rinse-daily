@@ -259,6 +259,16 @@ export const ui = {
   },
 
   // Shift preview shown during the opening fly-through.
+  // Daily crew goal (intro and results): today's finishers toward the next milestone.
+  crew(n: number) {
+    const goal = [10, 25, 50, 100, 250, 500].find((g) => g > n) ?? Math.ceil((n + 1) / 1000) * 1000;
+    document.querySelectorAll<HTMLElement>('.crew-goal').forEach((el) => {
+      el.querySelector('.crew-n')!.textContent = n.toLocaleString();
+      el.querySelector('.crew-of')!.textContent = goal.toLocaleString();
+      el.querySelector<HTMLElement>('.crew-fill')!.style.width = `${(n / goal) * 100}%`;
+    });
+  },
+
   intro(day: number, jobs: { title: string; coins: number }[]) {
     $('intro-day').textContent = `Shift #${day}`;
     $('intro-jobs').innerHTML = jobs
@@ -372,10 +382,7 @@ export const ui = {
     $('res-rank').textContent = r.rank ? `#${r.rank} of ${r.finishers}` : '—';
     $('res-streak').textContent = r.streak ? `${r.streak} day${r.streak === 1 ? '' : 's'}` : '—';
     $('res-earned').textContent = `+${r.earned}`;
-    const goal = [10, 25, 50, 100, 250, 500].find((g) => g > r.finishers) ?? Math.ceil((r.finishers + 1) / 1000) * 1000; // next milestone
-    $('crew-n').textContent = r.finishers.toLocaleString();
-    $('crew-goal').textContent = goal.toLocaleString();
-    $('crew-fill').style.width = `${(r.finishers / goal) * 100}%`;
+    ui.crew(r.finishers);
     drawShop(); // tile count of upgrades you can afford now
     $('res-note').textContent = today ? 'New shift at midnight UTC. Spend your coins on better gear.' : 'This was an older shift. Today’s is on the newest post.';
     show($('result'), true);

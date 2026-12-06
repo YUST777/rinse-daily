@@ -2510,6 +2510,7 @@ async function boot() {
   // Intro: sweep past every job so the player sees the whole shift ahead. Start is
   // there from the first frame; pressing it cuts the tour short at the next stop.
   ui.intro(shift.day, shift.rounds.map((r) => ({ title: r.title, coins: r.coins })));
+  ui.crew(init.finishers);
   let go = false;
   const ready = ui.introReady().then(() => (go = true));
   await fly(WIDE.pos, WIDE.target, 900);
