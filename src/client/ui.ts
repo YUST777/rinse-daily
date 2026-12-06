@@ -272,6 +272,35 @@ export const ui = {
     });
   },
 
+  // One slide-in card at a time; gone after 5 s, a tap or a swipe right.
+  nudge(o: { kind: 'sale' | 'square'; title: string; sub: string; cta: string; go: () => void }): boolean {
+    const el = $('nudge');
+    if (el.classList.contains('is-on')) return false;
+    el.dataset.kind = o.kind;
+    $('nudge-t').textContent = o.title;
+    $('nudge-s').textContent = o.sub;
+    $('nudge-go').textContent = o.cta;
+    const off = () => {
+      el.classList.remove('is-on');
+      clearTimeout(timer);
+    };
+    const timer = window.setTimeout(off, 5000);
+    el.onclick = (e) => {
+      if ((e.target as HTMLElement).closest('#nudge-go')) {
+        off();
+        o.go();
+      } else off();
+    };
+    let x0 = 0;
+    el.onpointerdown = (e) => (x0 = e.clientX);
+    el.onpointerup = (e) => e.clientX - x0 > 40 && off();
+    requestAnimationFrame(() => el.classList.add('is-on'));
+    return true;
+  },
+  openShop() {
+    openPanel('shop', null);
+  },
+
   plazaCta(pct: number) {
     $('square-pct').textContent = `${pct}% revealed`;
   },

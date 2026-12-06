@@ -1017,6 +1017,7 @@ async function roundDone() {
   if (overtime > 0) void payOvertime(j);
   const last = roundIx === jobs.length - 1;
   sfx.ui('popup');
+  setTimeout(() => void nudgeSale(), 700);
   await ui.roundCard(j.round.title, j.round.coins, last ? null : jobs[roundIx + 1]!.round.title);
   controls.autoRotate = false;
   if (last) return overtime > 0 ? finishOvertime() : finishShift();
@@ -1121,10 +1122,29 @@ async function finishShift() {
   showResult(result);
 }
 
+// Slide-in nudges (never mid-wash): each shows once a day, one at a time.
+function nudgeOnce(id: string, show: () => boolean): boolean {
+  const key = `rinse.nudge.${id}.${dayKey()}`;
+  if (localStorage.getItem(key)) return false;
+  if (!show()) return false;
+  localStorage.setItem(key, '1');
+  return true;
+}
+const nudgeSale = () => {
+  const { off } = crewGoal(crew);
+  return off > 0 && nudgeOnce('sale', () => ui.nudge({ kind: 'sale', title: 'Crew goal hit', sub: `Gear ${off}% off today`, cta: 'Buy now', go: () => ui.openShop() }));
+};
+const nudgeSquare = () =>
+  nudgeOnce('square', () => {
+    const m = plazaLast?.online ?? init.plaza.online;
+    return ui.nudge({ kind: 'square', title: 'Don’t forget the Town Square', sub: m ? `${m} washing now` : 'Help reveal the mural', cta: 'Go', go: () => void enterPlaza() });
+  });
+
 const plazaPct = () => Math.min(100, Math.round(((plazaLast?.count ?? init.plaza.count) / (PLAZA_N * PLAZA_N)) * 100));
 function showResult(r: Result) {
   lastResult = r;
   ui.plazaCta(plazaPct());
+  setTimeout(() => nudgeSale() || nudgeSquare(), 900);
   if (r.finishers) setCrew(r.finishers);
   ui.result(r, init.today);
   const ot = resultIsOt;
@@ -2530,6 +2550,7 @@ async function boot() {
   // there from the first frame; pressing it cuts the tour short at the next stop.
   ui.intro(shift.day, shift.rounds.map((r) => ({ title: r.title, coins: r.coins })));
   setCrew(init.finishers);
+  setTimeout(() => void nudgeSale(), 1500);
   let go = false;
   const ready = ui.introReady().then(() => (go = true));
   await fly(WIDE.pos, WIDE.target, 900);
