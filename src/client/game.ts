@@ -1282,31 +1282,36 @@ function leaveGarden() {
   document.body.classList.remove('garden-mode');
   wateringPlot = -1;
   document.getElementById('garden-hud')!.classList.add('is-hidden');
-  if (paused) {
-    // Back to the shift where you left it; the clock was stopped meanwhile.
-    const v = paused;
-    paused = null;
-    controls.minDistance = v.min;
-    controls.maxDistance = v.max;
-    void fly(v.pos, v.target, 900).then(() => {
-      controls.enabled = !walkMode();
-      playing = true;
-    });
-  } else if (lastResult) showResult({ ...lastResult });
+  if (!resumeShift() && lastResult) showResult({ ...lastResult });
+}
+// Back to the shift where you left it; the clock was stopped meanwhile.
+function resumeShift() {
+  const v = paused;
+  if (!v) return false;
+  paused = null;
+  controls.minDistance = v.min;
+  controls.maxDistance = v.max;
+  void fly(v.pos, v.target, 900).then(() => {
+    controls.enabled = !walkMode();
+    playing = true;
+  });
+  return true;
 }
 // Mid-shift: pause and walk over to the garden (Back resumes the shift).
 let paused: { pos: THREE.Vector3; target: THREE.Vector3; min: number; max: number } | null = null;
-document.getElementById('hud-garden')!.addEventListener('click', (e) => {
-  e.stopPropagation();
-  if (!playing || flying) return;
-  document.getElementById('edge-drawer')!.classList.remove('is-open'); // it lives in the side drawer now
-  document.getElementById('edge-knob')!.classList.remove('is-open');
-  playing = false;
-  spray.stop();
-  if (document.pointerLockElement) document.exitPointerLock();
-  paused = { pos: camera.position.clone(), target: controls.target.clone(), min: controls.minDistance, max: controls.maxDistance };
-  void enterGarden();
-});
+// Drawer buttons: pause the shift and visit the garden or the square (Back resumes it).
+for (const [id, go] of [['hud-garden', () => enterGarden()], ['hud-square', () => enterPlaza()]] as const)
+  document.getElementById(id)!.addEventListener('click', (e) => {
+    e.stopPropagation();
+    if (!playing || flying) return;
+    document.getElementById('edge-drawer')!.classList.remove('is-open'); // it lives in the side drawer now
+    document.getElementById('edge-knob')!.classList.remove('is-open');
+    playing = false;
+    spray.stop();
+    if (document.pointerLockElement) document.exitPointerLock();
+    paused = { pos: camera.position.clone(), target: controls.target.clone(), min: controls.minDistance, max: controls.maxDistance };
+    void go();
+  });
 
 document.getElementById('garden-go')!.addEventListener('click', () => void enterGarden());
 document.getElementById('garden-back')!.addEventListener('click', leaveGarden);
@@ -1565,7 +1570,7 @@ function leavePlaza() {
   document.body.classList.remove('garden-mode', 'plaza-mode');
   $p('plaza-hud').classList.add('is-hidden');
   $p('plaza-who').classList.add('is-hidden');
-  if (lastResult) showResult({ ...lastResult });
+  if (!resumeShift() && lastResult) showResult({ ...lastResult });
 }
 $p('square-go').addEventListener('click', () => void enterPlaza());
 $p('plaza-back').addEventListener('click', leavePlaza);
