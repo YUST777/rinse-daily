@@ -275,10 +275,15 @@ export const ui = {
   // Crew goal: step 1 of the shift card; resolves on Next, then the jobs step shows.
   crewStep(n: number) {
     const { goal, next } = crewGoal(n);
-    $('crew-tag').textContent = `-${next}%`;
+    const dots = Math.min(goal, 10);
+    const lit = Math.min(dots, Math.floor((n / goal) * dots));
+    $('cg-n').textContent = n.toLocaleString();
+    $('cg-of').textContent = goal.toLocaleString();
+    $('cg-chip').textContent = `-${next}% gear`;
     $('crew-step-sale').textContent = `gear ${next}% off`;
-    document.querySelector('.crew-now-n')!.textContent = n.toLocaleString();
-    document.querySelector('.crew-now-of')!.textContent = goal.toLocaleString();
+    $('cg-dots').innerHTML = Array.from({ length: dots }, (_, i) => `<i class="${i < lit ? 'on' : i === lit ? 'you' : ''}"></i>`).join('');
+    $('cg-fill').style.setProperty('--w', `${Math.min(100, (n / goal) * 100)}%`);
+    $('cg-ghost').style.width = `${100 / goal}%`;
     show($('intro-shift'), false);
     show($('intro-crew'), true);
     return new Promise<void>((done) =>
