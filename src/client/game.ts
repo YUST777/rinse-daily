@@ -1450,7 +1450,7 @@ async function plazaFetch(who?: number): Promise<PlazaResponse | null> {
   if (!online) {
     const tiles = localStorage.getItem(plazaKey()) ?? '';
     const mine = [...tiles].filter((_, i) => isClean(tiles, i)).length;
-    return { type: 'plaza', tiles, count: mine, online: 1, rate: 0, mine, today: lastResult ? 1 : 0 };
+    return { type: 'plaza', tiles, count: mine, online: 1, rate: 0, mine };
   }
   try {
     const r = await fetch(`/api/plaza${who !== undefined ? `?who=${who}` : ''}`);
@@ -1475,11 +1475,6 @@ function drawPlazaHud() {
   const per = tileTimes.length ? tileTimes.reduce((a, b) => a + b, 0) / tileTimes.length : TILE_GUESS_S;
   const solo = 3600 / per; // tiles an hour, one player
   const crowd = Math.max(r?.rate ?? 0, (r?.online ?? 1) * solo * 0.5); // half-pace each: people stop to look around
-  const crew = r?.today ?? 0;
-  const goal = [10, 25, 50, 100, 250, 500].find((g) => g > crew) ?? Math.ceil((crew + 1) / 1000) * 1000; // next milestone
-  $p('plaza-crew').textContent = crew.toLocaleString();
-  $p('plaza-goal').textContent = goal.toLocaleString();
-  $p('plaza-crew-fill').style.width = `${(crew / goal) * 100}%`;
   $p('plaza-online').textContent = String(r?.online ?? 1);
   $p('plaza-rate').textContent = `${(r?.rate ?? 0).toLocaleString()}/h`;
   $p('plaza-eta').textContent = left ? fmtH(left / crowd) : 'Done';

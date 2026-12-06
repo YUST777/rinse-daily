@@ -372,6 +372,10 @@ export const ui = {
     $('res-rank').textContent = r.rank ? `#${r.rank} of ${r.finishers}` : '—';
     $('res-streak').textContent = r.streak ? `${r.streak} day${r.streak === 1 ? '' : 's'}` : '—';
     $('res-earned').textContent = `+${r.earned}`;
+    const goal = [10, 25, 50, 100, 250, 500].find((g) => g > r.finishers) ?? Math.ceil((r.finishers + 1) / 1000) * 1000; // next milestone
+    $('crew-n').textContent = r.finishers.toLocaleString();
+    $('crew-goal').textContent = goal.toLocaleString();
+    $('crew-fill').style.width = `${(r.finishers / goal) * 100}%`;
     drawShop(); // tile count of upgrades you can afford now
     $('res-note').textContent = today ? 'New shift at midnight UTC. Spend your coins on better gear.' : 'This was an older shift. Today’s is on the newest post.';
     show($('result'), true);

@@ -1514,10 +1514,10 @@ body.garden-mode .toast { top: calc(max(14px, env(safe-area-inset-top)) + 52px);
 .plaza-hint { margin: 8px 0 0; padding-top: 8px; border-top: 1px solid var(--line); text-align: center; font-size: 14px; font-weight: 800; }
 .plaza-hint small { display: block; margin-top: 2px; font-size: 11px; font-weight: 700; color: var(--mute); }
 body.plaza-mode #intro { display: none !important; }
-/* Daily crew goal: how many people did today's job, toward the next milestone. */
-.plaza-goal { display: grid; grid-template-columns: 1fr auto; gap: 4px 8px; width: 100%; margin-top: 4px; padding-top: 8px; border-top: 1px solid var(--line); font-size: 11px; font-weight: 700; color: var(--mute); }
-.plaza-goal b { color: var(--foam); font-size: 13px; font-weight: 800; font-variant-numeric: tabular-nums; }
-.plaza-goal .plaza-bar { grid-column: 1 / -1; }
+/* Daily crew goal on the results sheet: how many people did today's job, toward the next milestone. */
+.crew-goal { display: grid; grid-template-columns: 1fr auto; gap: 4px 8px; width: 100%; margin: 12px 0; font-size: 12px; font-weight: 700; color: var(--mute); }
+.crew-goal b { color: var(--foam); font-size: 14px; font-weight: 800; font-variant-numeric: tabular-nums; }
+.crew-goal .plaza-bar { grid-column: 1 / -1; }
 .plaza-bar.crew i { background: #3ddc6b; }
 /* The side drawer stays in the square overview (Parts, Garden and Square make no sense there). */
 body.plaza-mode:not(.plaza-tile) .edge-knob { display: block !important; }

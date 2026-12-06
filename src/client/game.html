@@ -110,10 +110,6 @@
         <b>Town Square</b>
         <div class="plaza-bar" aria-hidden="true"><i id="plaza-fill"></i></div>
         <small id="plaza-count">0% revealed</small>
-        <div class="plaza-goal">
-          <span>Today’s crew</span><span><b id="plaza-crew">0</b> / <span id="plaza-goal">10</span> cleaners</span>
-          <div class="plaza-bar crew" aria-hidden="true"><i id="plaza-crew-fill"></i></div>
-        </div>
       </div>
       <div class="plaza-card" aria-live="polite">
         <dl class="plaza-stats">
@@ -136,6 +132,11 @@
         <div><dt>Streak</dt><dd id="res-streak"></dd></div>
         <div><dt>Earned</dt><dd><i class="coin"></i><span id="res-earned"></span></dd></div>
       </dl>
+      <!-- Daily crew goal: everyone who washed today's job, toward the next milestone. -->
+      <div class="crew-goal">
+        <span>Today’s crew</span><span><b id="crew-n">0</b> / <span id="crew-goal">10</span> cleaners</span>
+        <div class="plaza-bar crew" aria-hidden="true"><i id="crew-fill"></i></div>
+      </div>
       <!-- The comment the Share button posts, shown as it will read under the post -->
       <figure class="timecard" id="timecard">
         <img class="timecard-img is-hidden" id="timecard-img" alt="Your time card: your car mid-wash and spotless, with your time" />
