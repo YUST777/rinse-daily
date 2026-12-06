@@ -272,6 +272,10 @@ export const ui = {
     });
   },
 
+  plazaCta(pct: number) {
+    $('square-pct').textContent = `${pct}% revealed`;
+  },
+
   // Crew goal: step 1 of the shift card; resolves on Next, then the jobs step shows.
   crewStep(n: number) {
     const { goal, next } = crewGoal(n);

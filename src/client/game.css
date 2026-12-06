@@ -1550,6 +1550,8 @@ body.plaza-tile .hud-garden, body.plaza-tile .edge-knob { display: none !importa
 }
 
 /* Crew goal in the washing HUD: a small stream-goal card under the step pill. */
+.square-cta { flex-direction: column; gap: 0; }
+.square-cta small { font-size: 12px; font-weight: 700; opacity: 0.7; }
 .crew-hud {
   position: absolute;
   left: 14px;

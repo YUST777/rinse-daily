@@ -1121,8 +1121,10 @@ async function finishShift() {
   showResult(result);
 }
 
+const plazaPct = () => Math.min(100, Math.round(((plazaLast?.count ?? init.plaza.count) / (PLAZA_N * PLAZA_N)) * 100));
 function showResult(r: Result) {
   lastResult = r;
+  ui.plazaCta(plazaPct());
   if (r.finishers) setCrew(r.finishers);
   ui.result(r, init.today);
   const ot = resultIsOt;
@@ -1603,6 +1605,7 @@ async function leavePlaza() {
   }
 }
 $p('square-go').addEventListener('click', () => void enterPlaza());
+$p('square-cta').addEventListener('click', () => void enterPlaza());
 $p('plaza-back').addEventListener('click', () => void leavePlaza());
 
 // The tile as a job: its own washable slab painted the mural's color, set over the tile.
