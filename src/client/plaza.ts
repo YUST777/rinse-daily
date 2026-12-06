@@ -19,9 +19,9 @@ const CRUST = 0.03; // mud on top of a tile
 // crust (the sides would hide dirt you can't reach). The middle bulges a hair so the dirt
 // generator has a height to work with; uv1 spans the whole mask; part 0 sits in the vertex
 // color red channel, the way the Blender pipeline tags parts.
-export const TILE_TOP = TOP + CRUST + 0.058; // a hair over the crust top (no z-fighting)
+export const TILE_TOP = TOP + 0.063; // a hair over the tile under the mud (its own crust is hidden while you wash it)
 export function tileGeometry() {
-  const g = new THREE.PlaneGeometry(TILE * 0.97, TILE * 0.97, 2, 2).rotateX(-Math.PI / 2);
+  const g = new THREE.PlaneGeometry(TILE * 0.86, TILE * 0.86, 2, 2).rotateX(-Math.PI / 2); // the tile's flat top, inside its rounded edge
   g.getAttribute('position').setY(4, 0.004);
   g.computeVertexNormals();
   const uv = g.getAttribute('uv');
@@ -262,9 +262,19 @@ float wetAt(vec2 p) { return smoothstep(0.6, 0.72, vn(p * 4.0 + 3.0)); }`
   }
 
   // Server state in; tiles you're midway through keep their partial crust.
+  // The tile being washed up close: its crust is hidden so the wash sits right on the tile.
+  private held = -1;
+  hold(i: number, clean = false) {
+    const d = this.dirt.array as Float32Array;
+    if (this.held >= 0 && i < 0) d[this.held] = clean ? 0 : 1; // left without finishing: the mud comes back
+    if (i >= 0) d[i] = 0;
+    this.held = i;
+    this.dirt.needsUpdate = true;
+  }
+
   sync(tiles: string) {
     const d = this.dirt.array as Float32Array;
-    for (let i = 0; i < d.length; i++) d[i] = isClean(tiles, i) ? 0 : d[i]! > 0 ? d[i]! : 1;
+    for (let i = 0; i < d.length; i++) if (i !== this.held) d[i] = isClean(tiles, i) ? 0 : d[i]! > 0 ? d[i]! : 1;
     this.dirt.needsUpdate = true;
   }
 

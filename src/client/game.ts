@@ -979,6 +979,12 @@ function check() {
       ui.toast(['', 'A quarter clean!', 'Halfway there!', 'Almost spotless!'][q]!, 'good');
     }
     const all = w.done.every(Boolean);
+    if (all && plazaTile >= 0) {
+      spraying = false;
+      stage = 'rinse'; // nothing to rinse on a square tile: it's done
+      void roundDone();
+      return;
+    }
     if (all) {
       spraying = false;
       stage = 'rinse'; // stop further blast checks while the camera pulls back
@@ -1050,7 +1056,7 @@ async function startRound() {
     await fly(eye, v.target, 1300);
     walker.placeAt(eye, v.target);
   } else await fly(v.pos, v.target, 1300);
-  setStage('soap');
+  setStage(plazaTile >= 0 ? 'blast' : 'soap'); // a square tile is just mud to blast off: no foam
   if (walkMode()) await walkHelp(); // walking is opt-in now
   controls.enabled = true;
   playing = true;
@@ -1649,7 +1655,7 @@ function tileJob(i: number): Job {
   const round: Round = { kind: 'dish', model: 'plaza_tile', title: 'Square tile', paint: [col.r, col.g, col.b], seed: i + 1, grime: [0.95, 0.8, 0], coins: TILE_PAY };
   const wash = new Washable(renderer, mesh, ['Tile'], round.seed, round.grime, 'mud', mudTexture);
   wash.tau = [TAU];
-  wash.uniforms.dirtTint.value.setRGB(2.2, 1.5, 1.0); // match the square's warm mud crust
+  wash.uniforms.dirtTint.value.setRGB(1.0, 0.68, 0.45); // match the square's warm mud crust
   wash.init();
   return { round, wash, center: mesh.position.clone(), dist: 0.85 };
 }
@@ -1658,6 +1664,7 @@ async function startTile(i: number) {
   if (!plaza || plazaTile >= 0 || flying) return;
   pickTile(-1);
   plazaTile = i;
+  plaza.hold(i);
   plazaSaved = { jobs, roundIx, overtime, seconds };
   jobs = [tileJob(i)];
   roundIx = 0;
@@ -1694,6 +1701,7 @@ async function endTile(done: boolean) {
     plaza!.scrub(i, 1);
     void plazaCommit(i);
   }
+  plaza!.hold(-1, done);
   drawPlazaHud();
   controls.minDistance = 3;
   controls.maxDistance = 30;
