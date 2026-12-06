@@ -1585,7 +1585,13 @@ body.plaza-tile .hud-garden, body.plaza-tile .edge-knob { display: none !importa
 .crew-art .me text { fill: #3ddc6b; font: 700 12px system-ui, sans-serif; text-anchor: middle; }
 .crew-art .track { fill: rgba(255, 255, 255, 0.12); }
 .crew-art .fill { fill: #3ddc6b; transform-box: fill-box; transform-origin: 0 50%; animation: crew-fill-x 2s 0.3s both cubic-bezier(0.22, 1, 0.36, 1); }
-.crew-art .flag { stroke: var(--foam); stroke-width: 2.2; stroke-linecap: round; }
+.crew-art .gift rect { fill: #e5484d; transform-box: fill-box; transform-origin: 50% 100%; animation: crew-hop 1.2s 2.3s infinite ease-in-out; }
+.crew-art .gift .rib { fill: none; stroke: var(--coin); stroke-width: 3; stroke-linecap: round; }
+.crew-art .me .hat { fill: #e5484d; }
+.crew-art .me .pom, .crew-art .me .brim { fill: #fff; }
+.crew-art .snow circle { fill: #fff; opacity: 0.8; animation: crew-snow 3s infinite linear; }
+.crew-art .snow circle:nth-child(2n) { animation-duration: 4s; animation-delay: -1s; }
+.crew-art .snow circle:nth-child(3n) { animation-delay: -2s; }
 .crew-art .flag-cloth { fill: var(--coin); transform-box: fill-box; transform-origin: 0 50%; animation: crew-wave 0.9s 2.3s infinite ease-in-out alternate; }
 .crew-art .tag { fill: var(--coin); transform-box: fill-box; transform-origin: 20% 50%; animation: crew-swing 0.9s 2.4s both cubic-bezier(0.34, 1.56, 0.64, 1); }
 .crew-art .tag circle { fill: var(--panel); }
@@ -1601,6 +1607,8 @@ body.plaza-tile .hud-garden, body.plaza-tile .edge-knob { display: none !importa
 .crew-steps li:nth-child(3) b { color: var(--coin); }
 .crew-now { margin: 0 0 12px; font-size: 13px; color: var(--mute); animation: crew-rise 0.4s 2.8s both ease-out; }
 .crew-now b { color: var(--foam); font-variant-numeric: tabular-nums; }
+@keyframes crew-hop { 50% { transform: translateY(-3px); } }
+@keyframes crew-snow { from { transform: translateY(-6px); opacity: 0; } 20% { opacity: 0.8; } to { transform: translateY(22px); opacity: 0; } }
 @keyframes crew-rise { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
 @keyframes crew-drop { from { opacity: 0; transform: translateY(-24px) scale(0.6); } }
 @keyframes crew-beat { 50% { transform: scale(1.12); } }
