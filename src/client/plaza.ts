@@ -7,27 +7,26 @@ import type { GLTF } from 'three/addons/loaders/GLTFLoader.js';
 import { PLAZA_N, isClean } from '../shared/plaza';
 
 export const PLAZA_CENTER = new THREE.Vector3(0, 0, 60);
+const TILE = 0.5;
+const SIZE = PLAZA_N * TILE;
+const TOP = 0.08; // tile top above the ground
+const CRUST = 0.03; // mud on top of a tile
 
-// One tile as a washable job mesh (wash.ts): a slab with its own mask layout in uv1
-// (the top gets most of the texture; the sides share a strip) and part 0 in the vertex
+
+// One tile as a washable job mesh (wash.ts): only its top, a square laid flush on the mud
+// crust (the sides would hide dirt you can't reach). The middle bulges a hair so the dirt
+// generator has a height to work with; uv1 spans the whole mask; part 0 sits in the vertex
 // color red channel, the way the Blender pipeline tags parts.
+export const TILE_TOP = TOP + CRUST + 0.058; // a hair over the crust top (no z-fighting)
 export function tileGeometry() {
-  const g = new THREE.BoxGeometry(TILE * 0.92, 0.1, TILE * 0.92);
+  const g = new THREE.PlaneGeometry(TILE * 0.97, TILE * 0.97, 2, 2).rotateX(-Math.PI / 2);
+  g.getAttribute('position').setY(4, 0.004);
+  g.computeVertexNormals();
   const uv = g.getAttribute('uv');
   const uv1 = new Float32Array(uv.count * 2);
-  // Box faces in order: +x, -x, +y (top), -y, +z, -z; four corners each.
-  const rects = [
-    [0.02, 0.02, 0.18, 0.2],
-    [0.21, 0.02, 0.18, 0.2],
-    [0.02, 0.25, 0.96, 0.73],
-    [0.4, 0.02, 0.18, 0.2],
-    [0.59, 0.02, 0.18, 0.2],
-    [0.78, 0.02, 0.18, 0.2],
-  ];
   for (let v = 0; v < uv.count; v++) {
-    const [x, y, w, h] = rects[Math.floor(v / 4)]!;
-    uv1[v * 2] = x! + uv.getX(v) * w!;
-    uv1[v * 2 + 1] = y! + uv.getY(v) * h!;
+    uv1[v * 2] = 0.02 + uv.getX(v) * 0.96;
+    uv1[v * 2 + 1] = 0.02 + uv.getY(v) * 0.96;
   }
   g.setAttribute('uv1', new THREE.BufferAttribute(uv1, 2));
   g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(uv.count * 3).map((_, k) => (k % 3 === 0 ? 0.5 / 16 : 0)), 3));
@@ -35,10 +34,6 @@ export function tileGeometry() {
   g.addGroup(0, g.index!.count, 0);
   return g;
 }
-const TILE = 0.5;
-const SIZE = PLAZA_N * TILE;
-const TOP = 0.08; // tile top above the ground
-const CRUST = 0.03; // mud on top of a tile
 
 const mat = (c: number, r = 0.85, e = 0) => new THREE.MeshStandardMaterial({ color: c, roughness: r, emissive: e ? c : 0, emissiveIntensity: e });
 const M = {

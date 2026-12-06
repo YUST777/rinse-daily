@@ -36,6 +36,12 @@ body {
   -webkit-touch-callout: none; /* no iOS long-press menu while holding to spray */
   overscroll-behavior: none; /* no pull-to-refresh or bounce mid-drag */
 }
+/* Phone-shaped on wide screens (desktop Reddit, dev): the game is built for portrait.
+   The transform makes body the containing block, so every fixed HUD piece stays inside it. */
+@media (min-aspect-ratio: 3/4) {
+  html { background: #0b121b; }
+  body { width: min(100vw, calc(100dvh * 0.5)); margin: 0 auto; transform: translateZ(0); box-shadow: 0 0 60px rgba(0, 0, 0, 0.5); }
+}
 
 button {
   font: inherit;
@@ -1525,7 +1531,7 @@ body.garden-mode .toast { top: calc(max(14px, env(safe-area-inset-top)) + 52px);
 }
 /* Washing a tile up close: the normal washing HUD, plus Back to the square. */
 body.plaza-tile .plaza-hud > :not(.garden-back) { display: none; }
-body.plaza-tile .plaza-hud .garden-back { top: auto; bottom: max(16px, env(safe-area-inset-bottom)); }
+body.plaza-tile .plaza-hud .garden-back { top: auto; bottom: calc(max(16px, env(safe-area-inset-bottom)) + 52px); } /* above the stage hint */
 body.plaza-tile .hud-garden, body.plaza-tile .edge-knob { display: none !important; }
 .plaza-who {
   position: absolute; transform: translate(-50%, -130%); padding: 6px 12px; border-radius: 12px; pointer-events: none;

@@ -28,7 +28,7 @@ import { Spray } from './spray';
 import { Sfx, type Material } from './sfx';
 import { buildEnv, buildSky, buildNature, natureTime, skyEnvironment } from './scenery';
 import { BED_CENTER, GardenBed } from './gardenbed';
-import { PLAZA_CENTER, Plaza, tileGeometry } from './plaza';
+import { PLAZA_CENTER, Plaza, TILE_TOP, tileGeometry } from './plaza';
 import { PLAZA_N, TILE_PAY, isClean, plazaWeek, washTile } from '../shared/plaza';
 import { Walker } from './walk';
 import { ui, type SkinRow } from './ui';
@@ -265,8 +265,8 @@ volBtn.addEventListener('click', (e) => {
 document.addEventListener('click', (e) => (e.target as HTMLElement).closest('.btn:not(.walk-btn)') && sfx.ui('button'), { capture: true });
 
 function resize() {
-  const w = window.innerWidth;
-  const h = window.innerHeight;
+  const w = document.body.clientWidth; // the phone-shaped column on wide screens (game.css)
+  const h = document.body.clientHeight;
   renderer.setSize(w, h, false);
   composer.setSize(w, h);
   ao?.setSize(w, h);
@@ -1526,7 +1526,7 @@ function tileJob(i: number): Job {
   geo.computeBoundsTree();
   const col = plaza!.colorOf(i);
   const mesh = new THREE.Mesh(geo, [new THREE.MeshStandardMaterial({ name: 'Paint', color: col, roughness: 0.35 })]);
-  mesh.position.copy(plaza!.top(i)).setY(0.125); // its top sits just over the mud crust
+  mesh.position.copy(plaza!.top(i)).setY(TILE_TOP);
   mesh.castShadow = mesh.receiveShadow = true;
   scene.add(mesh);
   Washable.nextRes = 512;
@@ -1625,8 +1625,9 @@ canvas.addEventListener('pointerup', (e) => {
   void plazaFetch(i).then((r) => {
     if (!r?.who) return;
     who.textContent = `u/${r.who} washed this`;
-    who.style.left = `${e.clientX}px`;
-    who.style.top = `${e.clientY}px`;
+    const at = canvas.getBoundingClientRect();
+    who.style.left = `${e.clientX - at.left}px`;
+    who.style.top = `${e.clientY - at.top}px`;
     who.classList.remove('is-hidden');
     setTimeout(() => who.classList.add('is-hidden'), 2200);
   });
@@ -1830,8 +1831,8 @@ ray.firstHitOnly = true;
 const reticle = document.getElementById('reticle')!;
 function setPointer(e: PointerEvent) {
   if (walking()) return; // aim is the screen centre
-  reticle.style.transform = `translate(${e.clientX}px, ${e.clientY}px)`;
   const r = canvas.getBoundingClientRect();
+  reticle.style.transform = `translate(${e.clientX - r.left}px, ${e.clientY - r.top}px)`;
   pointer.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
 }
 function hitJob() {
@@ -2179,7 +2180,7 @@ function frame() {
     if (walker.jumped) sfx.jump();
     if (walker.landed > 1.5) sfx.land(onCar, walker.landed);
     pointer.set(0, 0);
-    reticle.style.transform = `translate(${innerWidth / 2}px, ${innerHeight / 2}px)`;
+    reticle.style.transform = `translate(${document.body.clientWidth / 2}px, ${document.body.clientHeight / 2}px)`;
     reticle.classList.toggle('on-job', spraying ? isHitting : !!hitJob());
   } else {
     if (document.pointerLockElement) document.exitPointerLock();
