@@ -27,6 +27,7 @@ html,
 body {
   height: 100%;
   overflow: hidden;
+  overflow: clip; /* hidden still scrolls on focus: an off-screen nudge shoved the whole game sideways */
   background: var(--ink);
   color: var(--foam);
   font-family: var(--font);
