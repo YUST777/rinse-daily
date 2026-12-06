@@ -1653,3 +1653,11 @@ body.plaza-tile .hud-garden, body.plaza-tile .edge-knob { display: none !importa
 .washer-rows div { display: flex; justify-content: space-between; padding: 8px 0; font-size: 15px; }
 .washer-rows dt { color: var(--mute); font-weight: 600; }
 .washer-rows dd { margin: 0; color: var(--foam); font-weight: 800; font-variant-numeric: tabular-nums; }
+
+/* Custom cursors (mouse only): a bold arrow, a hand on anything you can press, and a crosshair
+   over the Town Square for picking tiles. Fallbacks are the system cursors. */
+html, body { cursor: url('/cursors/arrow.svg') 5 3, auto; }
+:is(button, a, label, select, [role='button'], [data-open], .tile, .upgrade, .skin, .nudge-go):not(:disabled) { cursor: url('/cursors/hand.svg') 13 4, pointer !important; }
+/* The scene hides the cursor for the aim reticle while washing; the square and garden show one. */
+body.plaza-mode:not(.plaza-tile) #scene { cursor: url('/cursors/cross.svg') 16 16, crosshair !important; }
+body.garden-mode:not(.plaza-mode) #scene { cursor: url('/cursors/hand.svg') 13 4, pointer !important; }
