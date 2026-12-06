@@ -80,7 +80,7 @@ button {
   align-items: center;
   justify-content: center;
   min-height: 48px;
-  padding: 0 22px;
+  padding: 0 24px;
   border-radius: 12px;
   font-weight: 800;
   font-size: 17px;
@@ -109,7 +109,7 @@ button {
 
   min-height: 40px;
   font-size: 14px;
-  padding: 0 14px;
+  padding: 0 16px;
 }
 
 /* ---------------------------------------------------------------- HUD */
@@ -118,7 +118,7 @@ button {
   position: fixed;
   inset: 0;
   pointer-events: none;
-  padding: max(12px, env(safe-area-inset-top)) 14px max(14px, env(safe-area-inset-bottom));
+  padding: max(12px, env(safe-area-inset-top)) 16px max(16px, env(safe-area-inset-bottom));
 }
 
 .hud button,
@@ -156,7 +156,7 @@ button {
 
 .round-num {
   color: var(--mute);
-  padding: 0 8px 0 9px;
+  padding: 0 8px 0 8px;
   margin-right: 2px;
   border-right: 1px solid var(--line); /* the round count, set apart from the steps */
   line-height: 18px;
@@ -171,7 +171,7 @@ button {
   gap: 12px;
   border-radius: 999px;
   height: 40px;
-  padding: 0 14px;
+  padding: 0 16px;
   font-weight: 800;
   font-variant-numeric: tabular-nums;
 }
@@ -230,11 +230,11 @@ button {
 .stages li {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
   height: 32px;
   min-width: 32px;
   justify-content: center;
-  padding: 0 9px;
+  padding: 0 8px;
   border-radius: 999px;
   color: var(--mute);
   opacity: 0.45; /* upcoming */
@@ -242,12 +242,12 @@ button {
 }
 
 .stages svg {
-  width: 15px;
-  height: 15px;
+  width: 16px;
+  height: 16px;
   flex-shrink: 0;
   fill: none;
   stroke: currentColor;
-  stroke-width: 2.4;
+  stroke-width: 2.2;
   stroke-linecap: round;
 }
 
@@ -325,7 +325,7 @@ button {
   width: 168px;
   max-height: calc(100% - 210px);
   overflow-y: auto;
-  padding: 6px;
+  padding: 8px;
   border-radius: var(--r);
 }
 
@@ -335,7 +335,7 @@ button {
   display: flex;
   justify-content: space-between;
   gap: 8px;
-  padding: 7px 9px;
+  padding: 8px 8px;
   border-radius: 9px;
   font-size: 13px;
   font-weight: 800;
@@ -383,12 +383,12 @@ button {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 10px;
+  gap: 12px;
 }
 
 .hint {
   border-radius: 999px;
-  padding: 8px 14px;
+  padding: 8px 16px;
   font-size: 13px;
   font-weight: 800;
   text-align: center;
@@ -408,10 +408,10 @@ button {
   scale: 0.94;
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 12px;
   width: max-content;
   max-width: min(340px, calc(100% - 28px));
-  padding: 7px 16px 7px 7px;
+  padding: 8px 16px 8px 8px;
   border-radius: 16px;
   background: rgba(10, 21, 32, 0.94);
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.3);
@@ -431,19 +431,19 @@ button {
 .toast-ic {
   flex: none;
   width: 30px;
-  height: 30px;
+  height: 32px;
   border-radius: 10px;
   display: grid;
   place-items: center;
   background: rgba(57, 213, 255, 0.16);
 }
-.toast-ic svg { width: 18px; height: 18px; fill: none; stroke: var(--aqua); stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
+.toast-ic svg { width: 20px; height: 20px; fill: none; stroke: var(--aqua); stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
 .toast-ic .coin { width: 20px; height: 20px; margin: 0; vertical-align: 0; }
 .toast[data-kind='coin'] .toast-ic { background: rgba(255, 201, 60, 0.16); }
 .toast[data-kind='good'] .toast-ic { background: rgba(79, 214, 122, 0.16); }
 .toast[data-kind='good'] .toast-ic svg { stroke: var(--leaf); }
 .toast[data-kind='bad'] .toast-ic { background: rgba(255, 90, 78, 0.18); }
-.toast[data-kind='bad'] .toast-ic svg { stroke: var(--coral); stroke-width: 3; }
+.toast[data-kind='bad'] .toast-ic svg { stroke: var(--coral); }
 
 .meter.is-pop {
   animation: meter-pop 0.5s cubic-bezier(0.34, 1.56, 0.64, 1);
@@ -491,7 +491,7 @@ button {
   display: flex;
   align-items: center;
   gap: 12px;
-  padding: 8px 8px 8px 14px;
+  padding: 8px 8px 8px 16px;
   border-radius: 999px;
   background: var(--panel);
   border: 1px solid var(--line);
@@ -503,8 +503,8 @@ button {
 .rec {
   display: inline-block;
   width: 9px;
-  height: 9px;
-  margin-right: 6px;
+  height: 8px;
+  margin-right: 8px;
   border-radius: 50%;
   background: var(--coral);
   animation: blink 1s steps(2) infinite;
@@ -518,7 +518,7 @@ button {
 
 .replay-bar {
   width: 120px;
-  height: 6px;
+  height: 8px;
   border-radius: 3px;
   background: rgba(255, 255, 255, 0.12);
   overflow: hidden;
@@ -541,7 +541,7 @@ button {
   width: min(380px, calc(100% - 28px));
   max-height: calc(100% - 32px);
   overflow-y: auto;
-  padding: 18px;
+  padding: 20px;
   border-radius: 20px;
   background: var(--panel);
   border: 1px solid var(--line);
@@ -557,7 +557,7 @@ button {
 }
 .sheet::-webkit-scrollbar-track {
   background: transparent;
-  margin: 18px 0;
+  margin: 20px 0;
 }
 .sheet::-webkit-scrollbar-thumb {
   background: rgba(242, 249, 255, 0.22);
@@ -573,19 +573,19 @@ button {
 .sheet h2 {
   font-size: 24px;
   font-weight: 800;
-  margin: 4px 0 10px;
+  margin: 4px 0 12px;
 }
 
 .sheet h3 {
   font-size: 13px;
   font-weight: 800;
   color: var(--mute);
-  margin: 14px 0 8px;
+  margin: 16px 0 8px;
 }
 
 .sheet .btn-main {
   width: 100%;
-  margin-top: 14px;
+  margin-top: 16px;
 }
 
 .sheet-sub {
@@ -599,15 +599,15 @@ button {
   list-style: none;
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 8px;
   margin-top: 12px;
 }
 
 .jobs li {
   display: flex;
   align-items: center;
-  gap: 10px;
-  padding: 10px 12px;
+  gap: 12px;
+  padding: 12px 12px;
   border-radius: 12px;
   background: rgba(255, 255, 255, 0.04);
   font-weight: 800;
@@ -658,7 +658,7 @@ button {
 .stats div {
   background: rgba(255, 255, 255, 0.04);
   border-radius: 12px;
-  padding: 10px 12px;
+  padding: 12px 12px;
 }
 
 .stats dt {
@@ -677,7 +677,7 @@ button {
 .shop {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 8px;
 }
 
 .upgrade {
@@ -710,7 +710,7 @@ button {
 
 .up-pips i {
   width: 8px;
-  height: 14px;
+  height: 16px;
   border-radius: 3px;
   background: rgba(255, 255, 255, 0.15);
 }
@@ -778,7 +778,7 @@ button {
   top: -8px;
   right: 18%;
   width: 34px;
-  margin-right: -17px;
+  margin-right: -16px;
   animation: aim 3s ease-in-out infinite;
   transform-origin: 50% 0;
 }
@@ -829,14 +829,14 @@ button {
   left: 0;
   bottom: calc(100% - 2px);
   width: 200%;
-  height: 30px;
+  height: 32px;
   display: flex;
   animation: slosh 5s linear infinite;
 }
 .loading .wave svg { width: 50%; height: 100%; }
 .loading .wave.front path { fill: #39d5ff; }
 .loading .wave.back {
-  height: 42px;
+  height: 44px;
   animation-duration: 8s;
   animation-direction: reverse;
 }
@@ -850,7 +850,7 @@ button {
   left: -30px;
   right: -30px;
   bottom: calc(100% + 2px);
-  height: 22px;
+  height: 24px;
   z-index: 1;
   background:
     radial-gradient(circle at 12px 14px, #fff 9px, rgba(255, 255, 255, 0) 9.5px) 0 0 / 30px 22px repeat-x,
@@ -870,7 +870,7 @@ button {
 .loading .splash i {
   position: absolute;
   width: 7px;
-  height: 7px;
+  height: 8px;
   border-radius: 50%;
   background: #f2f9ff;
   animation: drop 0.8s ease-out infinite;
@@ -889,13 +889,13 @@ button {
   position: absolute;
   bottom: -10px;
   width: 9px;
-  height: 9px;
+  height: 8px;
   border-radius: 50%;
   border: 2px solid rgba(242, 249, 255, 0.6);
   animation: rise 4s ease-in infinite;
 }
 .loading .bub:nth-child(1) { left: 16%; }
-.loading .bub:nth-child(2) { left: 38%; width: 6px; height: 6px; animation-delay: 1.4s; }
+.loading .bub:nth-child(2) { left: 38%; width: 6px; height: 8px; animation-delay: 1.4s; }
 .loading .bub:nth-child(3) { left: 67%; width: 12px; height: 12px; animation-delay: 2.5s; }
 .loading .bub:nth-child(4) { left: 85%; animation-delay: 0.8s; }
 @keyframes rise {
@@ -946,7 +946,7 @@ button {
   }
   .meter {
     width: 74px;
-    height: 74px;
+    height: 76px;
   }
   .meter b {
     font-size: 20px;
@@ -964,7 +964,7 @@ button {
 /* Aim reticle: two thin brackets and a dot, like a nozzle sight. Replaces the cursor over the scene. */
 #scene { cursor: none !important; } /* OrbitControls writes an inline cursor */
 #reticle {
-  position: fixed; left: 0; top: 0; width: 34px; height: 34px; margin: -17px 0 0 -17px;
+  position: fixed; left: 0; top: 0; width: 34px; height: 36px; margin: -16px 0 0 -16px;
   pointer-events: none; z-index: 5; opacity: 0.85;
   background: radial-gradient(circle, #fff 0 2px, transparent 2.5px);
   filter: drop-shadow(0 0 1px rgba(0, 0, 0, 0.6));
@@ -1010,8 +1010,8 @@ body.car-round #ctl-mode { display: inline-flex; }
 #reticle.denied { animation: denied 0.32s ease; }
 #reticle.denied::before, #reticle.denied::after { border-color: #ff5a4e; border-right-color: transparent; border-top-color: transparent; border-bottom-color: transparent; }
 #reticle.denied::after { border-left-color: transparent; border-right-color: #ff5a4e; }
-@keyframes denied { 0%, 100% { margin-left: -17px; } 20% { margin-left: -23px; } 40% { margin-left: -11px; } 60% { margin-left: -21px; } 80% { margin-left: -14px; } }
-#ot-go { width: 100%; margin-top: 10px; justify-content: center; }
+@keyframes denied { 0%, 100% { margin-left: -16px; } 20% { margin-left: -24px; } 40% { margin-left: -12px; } 60% { margin-left: -20px; } 80% { margin-left: -16px; } }
+#ot-go { width: 100%; margin-top: 12px; justify-content: center; }
 
 /* Garden */
 #garden-go { width: 100%; margin-top: 8px; justify-content: center; }
@@ -1019,18 +1019,18 @@ body.car-round #ctl-mode { display: inline-flex; }
 .garden-hud > * { pointer-events: auto; }
 .garden-back {
   position: absolute; left: 14px; top: max(14px, env(safe-area-inset-top));
-  display: inline-flex; align-items: center; gap: 4px; height: 40px; padding: 0 14px 0 8px;
+  display: inline-flex; align-items: center; gap: 4px; height: 40px; padding: 0 16px 0 8px;
   border-radius: 999px; background: var(--panel); border: 1px solid var(--line);
  font-weight: 800;
 }
-.garden-back svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
+.garden-back svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
 .garden-status {
   position: absolute; right: 62px; top: max(14px, env(safe-area-inset-top)); /* left of the sound button */
-  display: inline-flex; align-items: center; gap: 10px; height: 40px; padding: 0 14px;
+  display: inline-flex; align-items: center; gap: 12px; height: 40px; padding: 0 16px;
   border-radius: 999px; background: var(--panel); border: 1px solid var(--line);
  font-size: 13px; font-weight: 800; white-space: nowrap;
 }
-.garden-status .coins { display: inline-flex; align-items: center; gap: 5px; color: var(--coin); font-size: 15px; font-weight: 800; }
+.garden-status .coins { display: inline-flex; align-items: center; gap: 4px; color: var(--coin); font-size: 15px; font-weight: 800; }
 #garden-todo { color: var(--foam); opacity: 0.85; }
 /* In the garden the washing HUD (step pill, timer, clean meter, side knob) steps aside. */
 body.garden-mode .hud, body.garden-mode .edge-knob, body.garden-mode .edge-drawer, body.garden-mode #reticle { display: none !important; }
@@ -1044,7 +1044,7 @@ body.garden-mode .hud, body.garden-mode .edge-knob, body.garden-mode .edge-drawe
 .rinse-tour .driver-popover-description { font-size: 14px; font-weight: 700; line-height: 1.45; color: var(--foam); opacity: 0.85; font-family: var(--font); }
 .rinse-tour .driver-popover-progress-text { color: var(--mute); font-weight: 800; font-size: 12px; }
 .rinse-tour .driver-popover-navigation-btns button {
-  font-family: var(--font); font-weight: 800; font-size: 13px; text-shadow: none; border-radius: 10px; padding: 7px 12px;
+  font-family: var(--font); font-weight: 800; font-size: 13px; text-shadow: none; border-radius: 10px; padding: 8px 12px;
   background: rgba(255, 255, 255, 0.08); color: var(--foam); border: 1px solid var(--line);
 }
 .rinse-tour .driver-popover-next-btn { background: var(--hivis) !important; color: var(--ink) !important; border-color: transparent !important; }
@@ -1056,16 +1056,16 @@ body.garden-mode .hud, body.garden-mode .edge-knob, body.garden-mode .edge-drawe
 .rinse-tour .driver-popover-arrow-side-bottom { border-bottom-color: var(--panel-solid) !important; }
 .garden-seeds {
   position: absolute; left: 50%; bottom: max(16px, env(safe-area-inset-bottom)); transform: translateX(-50%);
-  display: flex; gap: 4px; padding: 6px; border-radius: 22px;
+  display: flex; gap: 4px; padding: 8px; border-radius: 22px;
   background: var(--panel); border: 1px solid var(--line);
 }
 .seed-chip {
   position: relative; display: flex; flex-direction: column; align-items: center; gap: 2px;
-  width: 72px; padding: 6px 4px 5px; border-radius: 16px; font-size: 11px; font-weight: 800; color: var(--mute);
+  width: 72px; padding: 8px 4px 4px; border-radius: 16px; font-size: 11px; font-weight: 800; color: var(--mute);
 }
 .seed-chip .ic { width: 36px; height: 36px; }
 .seed-chip b {
-  position: absolute; top: 2px; right: 12px; min-width: 20px; height: 20px; padding: 0 5px; border-radius: 10px;
+  position: absolute; top: 2px; right: 12px; min-width: 20px; height: 20px; padding: 0 4px; border-radius: 10px;
   display: grid; place-items: center; background: var(--hivis); color: var(--ink); font-size: 12px; font-weight: 800;
 }
 .seed-chip { touch-action: none; cursor: grab; user-select: none; -webkit-user-select: none; }
@@ -1073,7 +1073,7 @@ body.garden-mode .hud, body.garden-mode .edge-knob, body.garden-mode .edge-drawe
 .seed-chip.is-out { opacity: 0.4; }
 /* The seed under your finger while dragging it to a plot. */
 .seed-ghost {
-  position: fixed; left: 0; top: 0; z-index: 50; width: 52px; height: 52px; margin: -26px 0 0 -26px;
+  position: fixed; left: 0; top: 0; z-index: 50; width: 52px; height: 52px; margin: -28px 0 0 -28px;
   pointer-events: none; filter: drop-shadow(0 8px 10px rgba(0, 0, 0, 0.4)); transition: scale 0.2s var(--spring), opacity 0.12s;
 }
 .seed-ghost .ic { width: 100%; height: 100%; }
@@ -1083,11 +1083,11 @@ body.garden-mode .hud, body.garden-mode .edge-knob, body.garden-mode .edge-drawe
 /* Sound button: always reachable, top-right corner (full / low / off), same glass as the HUD. */
 .vol-btn {
   position: fixed; top: max(12px, env(safe-area-inset-top)); right: 14px; z-index: 30;
-  width: 32px; height: 32px; border-radius: 50%; padding: 7px; opacity: 0.85;
+  width: 32px; height: 32px; border-radius: 50%; padding: 8px; opacity: 0.85;
   background: var(--panel); border: 1px solid var(--line);
   cursor: pointer;
 }
-.vol-btn svg { width: 100%; height: 100%; fill: none; stroke: var(--foam); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.vol-btn svg { width: 100%; height: 100%; fill: none; stroke: var(--foam); stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
 .vol-btn svg path:first-child { fill: var(--foam); }
 .vol-btn .x { display: none; }
 .vol-btn[data-level='1'] .w2 { display: none; }
@@ -1095,9 +1095,9 @@ body.garden-mode .hud, body.garden-mode .edge-knob, body.garden-mode .edge-drawe
 .vol-btn[data-level='2'] .x { display: inline; }
 
 /* Result: today's fastest list (reuses the job rows), your row highlighted. */
-.board h3 { margin: 10px 0 6px; }
+.board h3 { margin: 12px 0 8px; }
 .board .jobs { max-height: 34vh; overflow-y: auto; }
-#share { margin-top: 10px; }
+#share { margin-top: 12px; }
 
 /* Time card preview: the card photo and one line, as the comment will show. */
 .timecard {
@@ -1118,7 +1118,7 @@ body.garden-mode .hud, body.garden-mode .edge-knob, body.garden-mode .edge-drawe
   display: flex;
   flex-direction: column;
   gap: 2px;
-  padding: 10px 12px;
+  padding: 12px 12px;
   font-size: 14px;
   font-weight: 800;
 }
@@ -1139,7 +1139,7 @@ body.garden-mode .hud, body.garden-mode .edge-knob, body.garden-mode .edge-drawe
 }
 .stats div {
   background: none;
-  padding: 0 6px;
+  padding: 0 8px;
   text-align: center;
 }
 .stats dt {
@@ -1160,7 +1160,7 @@ body.garden-mode .hud, body.garden-mode .edge-knob, body.garden-mode .edge-drawe
   width: 32px;
   height: 32px;
   min-height: 0;
-  padding: 7px;
+  padding: 8px;
   border-radius: 50%;
   z-index: 30;
 }
@@ -1169,12 +1169,12 @@ body.garden-mode .hud, body.garden-mode .edge-knob, body.garden-mode .edge-drawe
   height: 100%;
   fill: none;
   stroke: var(--foam);
-  stroke-width: 2;
+  stroke-width: 2.2;
   stroke-linecap: round;
   stroke-linejoin: round;
 }
-.hud-garden { display: inline-grid; place-items: center; width: 26px; height: 26px; padding: 0; margin-left: 2px; border: 0; background: none; cursor: pointer; }
-.hud-garden .ic { width: 22px; height: 22px; }
+.hud-garden { display: inline-grid; place-items: center; width: 26px; height: 28px; padding: 0; margin-left: 2px; border: 0; background: none; cursor: pointer; }
+.hud-garden .ic { width: 22px; height: 24px; }
 body.car-round .hud-top {
   padding-right: 80px;
 }
@@ -1195,7 +1195,7 @@ body.car-round .hud-top {
 .wallet {
   white-space: nowrap;
   gap: 8px;
-  padding: 0 11px;
+  padding: 0 12px;
 }
 .coins b {
   white-space: nowrap;
@@ -1233,7 +1233,7 @@ body.garden-mode .toast { top: calc(max(14px, env(safe-area-inset-top)) + 52px);
   display: grid;
   grid-template-columns: repeat(4, 1fr);
   gap: 8px;
-  margin-top: 14px;
+  margin-top: 16px;
 }
 .tile {
   display: flex;
@@ -1255,11 +1255,11 @@ body.garden-mode .toast { top: calc(max(14px, env(safe-area-inset-top)) + 52px);
 .tile:hover { border-color: var(--aqua); }
 .tile:active { transform: scale(0.94); }
 .tile svg {
-  width: 26px;
-  height: 26px;
+  width: 28px;
+  height: 28px;
   fill: none;
-  stroke: var(--aqua);
-  stroke-width: 2;
+  stroke: currentColor;
+  stroke-width: 2.2;
   stroke-linecap: round;
   stroke-linejoin: round;
 }
@@ -1281,7 +1281,7 @@ body.garden-mode .toast { top: calc(max(14px, env(safe-area-inset-top)) + 52px);
   display: flex;
   align-items: center;
   gap: 8px;
-  margin-bottom: 10px;
+  margin-bottom: 12px;
 }
 .panel-head h2 { margin: 0; font-size: 20px; flex: 1; min-width: 0; }
 .panel-back,
@@ -1298,11 +1298,11 @@ body.garden-mode .toast { top: calc(max(14px, env(safe-area-inset-top)) + 52px);
   cursor: pointer;
 }
 .panel-x { width: 36px; height: 36px; }
-.panel-back svg, .panel-x svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
+.panel-back svg, .panel-x svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
 .panel-coins {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
+  gap: 4px;
   font-weight: 800;
   color: var(--coin);
   font-variant-numeric: tabular-nums;
@@ -1350,7 +1350,7 @@ body.garden-mode .toast { top: calc(max(14px, env(safe-area-inset-top)) + 52px);
   flex-direction: column;
   gap: 8px;
   width: 86px;
-  padding: 10px 8px;
+  padding: 12px 8px;
   border-radius: 0 18px 18px 0;
   background: var(--panel);
   border: 1px solid var(--line);
@@ -1365,16 +1365,16 @@ body.garden-mode .toast { top: calc(max(14px, env(safe-area-inset-top)) + 52px);
   visibility: visible;
   transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1);
 }
-.edge-drawer .tile { aspect-ratio: auto; padding: 10px 4px; }
+.edge-drawer .tile { aspect-ratio: auto; padding: 12px 4px; }
 
 /* ---- Parts panel: each part with its own progress bar; tap to fly to it. */
-.part-rows { display: flex; flex-direction: column; gap: 6px; margin-top: 8px; max-height: 50vh; overflow: hidden auto; }
+.part-rows { display: flex; flex-direction: column; gap: 8px; margin-top: 8px; max-height: 50vh; overflow: hidden auto; }
 .part-row {
   position: relative;
   display: flex;
   justify-content: space-between;
   align-items: center;
-  gap: 10px;
+  gap: 12px;
   min-height: 44px;
   padding: 8px 12px 12px;
   border-radius: 12px;
@@ -1462,17 +1462,17 @@ body.garden-mode .toast { top: calc(max(14px, env(safe-area-inset-top)) + 52px);
 
 /* Icons cut from the icon sheets (public/icons, tools/cut_icons.py). */
 .ic { display: block; flex-shrink: 0; object-fit: contain; pointer-events: none; -webkit-user-drag: none; }
-.stages .ic { width: 22px; height: 22px; }
+.stages .ic { width: 22px; height: 24px; }
 .tile .ic { width: 36px; height: 36px; }
-.btn .ic { width: 26px; height: 26px; margin-right: 8px; }
-.up-name { display: flex; align-items: center; gap: 10px; }
-.up-name .ic { width: 30px; height: 30px; }
+.btn .ic { width: 26px; height: 28px; margin-right: 8px; }
+.up-name { display: flex; align-items: center; gap: 12px; }
+.up-name .ic { width: 30px; height: 32px; }
 
 /* Washer skins in the gear shop: a three-colour swatch (shell, bands, trim), name, price. */
-.skins-title { margin: 12px 0 6px; }
+.skins-title { margin: 12px 0 8px; }
 .skins { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
 .skin {
-  display: grid; justify-items: center; gap: 4px; padding: 10px 4px 8px;
+  display: grid; justify-items: center; gap: 4px; padding: 12px 4px 8px;
   border-radius: var(--r); border: 1px solid var(--line); background: rgba(255, 255, 255, 0.04);
   color: var(--foam); font: inherit; cursor: pointer;
   transition: border-color 0.2s, background 0.2s, scale 0.2s cubic-bezier(0.22, 1, 0.36, 1);
@@ -1484,7 +1484,7 @@ body.garden-mode .toast { top: calc(max(14px, env(safe-area-inset-top)) + 52px);
 .skin b { font-size: 13px; }
 .skin small { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; color: var(--mute); }
 .skin .swatch {
-  width: 34px; height: 34px; border-radius: 50%;
+  width: 34px; height: 36px; border-radius: 50%;
   background: conic-gradient(var(--a) 0 50%, var(--b) 0 75%, var(--c) 0);
   box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.25);
 }
@@ -1492,25 +1492,25 @@ body.garden-mode .toast { top: calc(max(14px, env(safe-area-inset-top)) + 52px);
 /* Town Square */
 .plaza-title {
   position: absolute; left: 50%; top: max(14px, env(safe-area-inset-top)); transform: translateX(-50%);
-  width: clamp(120px, calc(100% - 230px), 180px); display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 6px 14px 7px; border-radius: 16px;
+  width: clamp(120px, calc(100% - 230px), 180px); display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 8px 16px 8px; border-radius: 16px;
   background: var(--panel); border: 1px solid var(--line);
 }
 .plaza-title b { font-size: 14px; font-weight: 800; line-height: 1; }
 .plaza-title small { font-size: 11px; font-weight: 800; color: var(--mute); line-height: 1; white-space: nowrap; }
-.plaza-bar { width: 100%; height: 6px; border-radius: 99px; background: rgba(255, 255, 255, 0.14); overflow: hidden; }
+.plaza-bar { width: 100%; height: 8px; border-radius: 99px; background: rgba(255, 255, 255, 0.14); overflow: hidden; }
 .plaza-bar i { display: block; height: 100%; width: 0; min-width: 6px; border-radius: inherit; background: var(--hivis); transition: width 0.6s; }
 .plaza-card {
   position: absolute; left: 12px; right: 12px; bottom: max(12px, env(safe-area-inset-bottom));
-  padding: 10px 12px; border-radius: 18px; background: var(--panel); border: 1px solid var(--line);
+  padding: 12px 12px; border-radius: 18px; background: var(--panel); border: 1px solid var(--line);
 
 }
 .plaza-stats { display: grid; grid-template-columns: repeat(4, 1fr); margin: 0; text-align: center; }
 .plaza-stats > div + div { border-left: 1px solid var(--line); }
 .plaza-stats dt { display: flex; align-items: center; justify-content: center; gap: 4px; font-size: 10px; font-weight: 800; color: var(--mute); text-transform: none; }
 .plaza-stats dd { margin: 2px 0 0; font-size: 16px; font-weight: 800; }
-.plaza-stats .dot { width: 7px; height: 7px; border-radius: 50%; background: #3ddc6b; box-shadow: 0 0 0 0 rgba(61, 220, 107, 0.6); animation: live 1.6s infinite; }
+.plaza-stats .dot { width: 7px; height: 8px; border-radius: 50%; background: #3ddc6b; box-shadow: 0 0 0 0 rgba(61, 220, 107, 0.6); animation: live 1.6s infinite; }
 @keyframes live { to { box-shadow: 0 0 0 6px rgba(61, 220, 107, 0); } }
-.plaza-hint { margin: 9px 0 0; padding-top: 8px; border-top: 1px solid var(--line); text-align: center; font-size: 14px; font-weight: 800; }
+.plaza-hint { margin: 8px 0 0; padding-top: 8px; border-top: 1px solid var(--line); text-align: center; font-size: 14px; font-weight: 800; }
 .plaza-hint small { display: block; margin-top: 2px; font-size: 11px; font-weight: 700; color: var(--mute); }
 body.plaza-mode #intro { display: none !important; } /* the shift card never sits over the square */
 /* Washing a tile up close: the normal washing HUD, plus Back to the square. */
@@ -1518,6 +1518,6 @@ body.plaza-tile .plaza-hud > :not(.garden-back) { display: none; }
 body.plaza-tile .plaza-hud .garden-back { top: auto; bottom: calc(max(16px, env(safe-area-inset-bottom)) + 52px); } /* above the stage hint */
 body.plaza-tile .hud-garden, body.plaza-tile .edge-knob { display: none !important; }
 .plaza-who {
-  position: absolute; transform: translate(-50%, -130%); padding: 6px 12px; border-radius: 12px; pointer-events: none;
+  position: absolute; transform: translate(-50%, -130%); padding: 8px 12px; border-radius: 12px; pointer-events: none;
   background: var(--panel-solid); border: 1px solid var(--line); font-size: 13px; font-weight: 800; white-space: nowrap;
 }
