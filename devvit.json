@@ -74,7 +74,7 @@
       "supabaseUrl": {
         "type": "string",
         "label": "Supabase project URL",
-        "helpText": "https://<project>.supabase.co \u2014 time card photos are stored in its Storage",
+        "helpText": "https://<project>.supabase.co — time card photos are stored in its Storage",
         "placeholder": "https://abcd.supabase.co",
         "defaultValue": "https://vbjmxnvguiapxfceqcpq.supabase.co"
       },
@@ -90,5 +90,8 @@
         "defaultValue": "recaps"
       }
     }
+  },
+  "marketingAssets": {
+    "icon": "brand/app-icon.png"
   }
 }
