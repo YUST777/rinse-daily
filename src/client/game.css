@@ -1772,8 +1772,7 @@ body.garden-mode .plaza-title { align-items: stretch; gap: 6px; padding: 10px 12
 .plaza-title .pz-share { position: static; translate: none; width: 32px; height: 32px; padding: 7px; flex: none; }
 .plaza-title .pz-tip { text-align: left; }
 
-.keys { display: none; }
-/* ---- Desktop HUD: floating header pieces, a shift panel top-left, keycaps at the bottom. */
+/* ---- Desktop HUD: floating header pieces, a shift panel top-left. */
 @media (min-width: 720px) {
   .plaza-title, .plaza-card, .hud-bottom { left: 0; right: 0; width: min(560px, calc(100% - 24px)); margin-inline: auto; }
   .hud-bottom { width: min(820px, calc(100% - 24px)); }
@@ -1808,11 +1807,4 @@ body.garden-mode .plaza-title { align-items: stretch; gap: 6px; padding: 10px 12
   .nudge { top: calc(max(16px, env(safe-area-inset-top)) + 68px); right: 16px; }
   .toast { top: calc(max(16px, env(safe-area-inset-top)) + 68px); }
   body.garden-mode .plaza-title, body.garden-mode .garden-status { top: calc(max(16px, env(safe-area-inset-top)) + 68px); }
-}
-/* Mouse and keyboard: keycap help along the bottom. */
-@media (min-width: 720px) and (hover: hover) and (pointer: fine) {
-  .keys { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px 16px; order: 10; padding: 8px 16px; border-radius: 14px; background: var(--panel); border: 1px solid var(--line); font-size: 12px; font-weight: 700; color: rgba(255, 255, 255, 0.78); }
-  .keys span { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
-  .keys kbd { min-width: 24px; height: 24px; padding: 0 6px; display: inline-grid; place-items: center; border-radius: 6px; background: var(--panel-solid); border: 1px solid var(--line); border-bottom-width: 2px; color: var(--foam); font: 700 11px var(--font); }
-  .keys span kbd:last-of-type { margin-right: 2px; }
 }
