@@ -13,7 +13,7 @@ export type Round = {
 
 export type Shift = { day: number; date: string; rounds: Round[] };
 
-const LAUNCH = Date.UTC(2026, 10, 23);
+const LAUNCH = Date.UTC(2026, 11, 7); // r/RinseGame launch: Shift #1
 
 const DISHES = [
   { model: 'dish_plate.glb', title: 'Dinner Plate' },
