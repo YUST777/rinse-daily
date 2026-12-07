@@ -1772,9 +1772,47 @@ body.garden-mode .plaza-title { align-items: stretch; gap: 6px; padding: 10px 12
 .plaza-title .pz-share { position: static; translate: none; width: 32px; height: 32px; padding: 7px; flex: none; }
 .plaza-title .pz-tip { text-align: left; }
 
-/* Wide screens: panels keep a phone-card width, centered, instead of stretching edge to edge. */
+.keys { display: none; }
+/* ---- Desktop HUD: floating header pieces, a shift panel top-left, keycaps at the bottom. */
 @media (min-width: 720px) {
   .plaza-title, .plaza-card, .hud-bottom { left: 0; right: 0; width: min(560px, calc(100% - 24px)); margin-inline: auto; }
-  /* Shift card: top-left under the header, out of the way of the dirt in the middle. */
-  .hud-bottom .hud-card { position: fixed; top: calc(max(12px, env(safe-area-inset-top)) + 72px); left: 20px; width: 380px; align-self: auto; }
+  .hud-bottom { width: min(820px, calc(100% - 24px)); }
+
+  /* Header: no full-width bar. Logo left, tabs a centered pill, coins a pill on the right. */
+  .modes { left: 16px; right: 16px; top: max(16px, env(safe-area-inset-top)); height: 52px; padding: 0; gap: 0; justify-content: space-between; background: none; border: 0; pointer-events: none; }
+  .modes > * { pointer-events: auto; }
+  .modes-menu { height: 52px; padding: 0; }
+  .modes-menu img { height: 44px; filter: drop-shadow(0 2px 6px rgba(0, 0, 0, 0.45)); }
+  .modes-tabs { position: absolute; left: 50%; translate: -50% 0; flex: none; gap: 4px; padding: 5px; border-radius: 14px; background: var(--panel-solid); border: 1px solid var(--line); }
+  .modes-tabs button { flex-direction: row; gap: 8px; height: 40px; min-width: 0; padding: 0 16px; font-size: 14px; }
+  .modes-tabs button:hover { color: var(--foam); background: rgba(255, 255, 255, 0.06); }
+  .modes .coins { height: 44px; padding: 0 16px; gap: 8px; border-radius: 999px; background: var(--panel-solid); border: 1px solid var(--line); font-size: 17px; }
+
+  /* Shift panel, top-left: round, all three steps spelled out, a big timer and the clean ring. */
+  .hud-bottom .hud-card { position: fixed; top: calc(max(16px, env(safe-area-inset-top)) + 68px); left: 16px; width: 300px; padding: 14px 16px 12px; align-self: auto; border-radius: 18px; background: var(--panel-solid); }
+  .hud-card .hud-top { display: grid; grid-template-columns: 1fr auto; grid-template-areas: 'status status' 'wallet meter'; gap: 12px 16px; align-items: center; }
+  .hud-card .status { grid-area: status; flex-wrap: wrap; height: auto; padding: 0; gap: 8px 4px; overflow: visible; }
+  .hud-card .round-num { flex-basis: 100%; padding: 0; margin: 0; border: 0; font-size: 12px; letter-spacing: 0.02em; }
+  .hud-card .round-num::before { content: 'Round '; }
+  .hud-card .stages li { height: 30px; padding: 0 10px 0 6px; gap: 6px; }
+  .hud-card .stages li span { display: inline; }
+  .hud-card .wallet { grid-area: wallet; margin: 0; padding: 0; height: auto; }
+  .hud-card .timer { color: var(--foam); font-size: 28px; letter-spacing: 0.01em; }
+  .hud-card .meter { grid-area: meter; width: 60px; height: 60px; }
+  .hud-card .meter b { font-size: 19px; }
+  .hud-card .meter small { font-size: 12px; }
+  .hud-card .meter-label { right: calc(100% + 10px); white-space: nowrap; }
+
+  /* Walk / fixed camera toggle sits under the shift panel. */
+  #ctl-mode { top: calc(max(16px, env(safe-area-inset-top)) + 232px); left: 16px; right: auto; }
+  .nudge { top: calc(max(16px, env(safe-area-inset-top)) + 68px); right: 16px; }
+  .toast { top: calc(max(16px, env(safe-area-inset-top)) + 68px); }
+  body.garden-mode .plaza-title, body.garden-mode .garden-status { top: calc(max(16px, env(safe-area-inset-top)) + 68px); }
+}
+/* Mouse and keyboard: keycap help along the bottom. */
+@media (min-width: 720px) and (hover: hover) and (pointer: fine) {
+  .keys { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px 16px; order: 10; padding: 8px 16px; border-radius: 14px; background: var(--panel); border: 1px solid var(--line); font-size: 12px; font-weight: 700; color: rgba(255, 255, 255, 0.78); }
+  .keys span { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
+  .keys kbd { min-width: 24px; height: 24px; padding: 0 6px; display: inline-grid; place-items: center; border-radius: 6px; background: var(--panel-solid); border: 1px solid var(--line); border-bottom-width: 2px; color: var(--foam); font: 700 11px var(--font); }
+  .keys span kbd:last-of-type { margin-right: 2px; }
 }
