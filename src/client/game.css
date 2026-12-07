@@ -1775,4 +1775,6 @@ body.garden-mode .plaza-title { align-items: stretch; gap: 6px; padding: 10px 12
 /* Wide screens: panels keep a phone-card width, centered, instead of stretching edge to edge. */
 @media (min-width: 720px) {
   .plaza-title, .plaza-card, .hud-bottom { left: 0; right: 0; width: min(560px, calc(100% - 24px)); margin-inline: auto; }
+  /* Shift card: top-left under the header, out of the way of the dirt in the middle. */
+  .hud-bottom .hud-card { position: fixed; top: calc(max(12px, env(safe-area-inset-top)) + 72px); left: 20px; width: 380px; align-self: auto; }
 }
