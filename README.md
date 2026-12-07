@@ -9,7 +9,7 @@
 
 <p align="center">
   <a href="https://www.reddit.com/r/rinse_test_dev/">Play on r/rinse_test_dev</a> ·
-  <a href="https://developers.reddit.com/apps/rinse-test">App page</a> ·
+  <a href="https://developers.reddit.com/apps/playrinse">App page</a> ·
   <a href="CREDITS.md">Credits</a>
 </p>
 

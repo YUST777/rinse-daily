@@ -1,6 +1,6 @@
 {
   "$schema": "https://developers.reddit.com/schema/config-file.v1.json",
-  "name": "rinse-test",
+  "name": "playrinse",
   "post": {
     "dir": "dist/client",
     "entrypoints": {
