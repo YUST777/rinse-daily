@@ -3,7 +3,7 @@ import { context, media, redis, reddit, settings } from '@devvit/web/server';
 import type { FinishRequest, FinishResponse, RecapResponse, ShareResponse, Top, GardenRequest, GardenResponse, InitResponse, Levels, OvertimeRequest, OvertimeResponse, Result, UpgradeRequest, UpgradeResponse, SkinRequest, SkinResponse, PlazaRequest, PlazaResponse, TileInfo } from '../../shared/api';
 import { MIN_TILE_S, ONLINE_S, PLAZA_N, TILE_PAY, hourRate, isClean, isTile, plazaWeek } from '../../shared/plaza';
 import { applyGarden, readGarden, seedDrop, type SeedKind } from '../../shared/garden';
-import { OVERTIME_CAP, OVERTIME_MODELS, SHARE_BONUS, UPGRADES, crewGoal, dayKey, saleCost, overtimePay, shiftFor } from '../../shared/daily';
+import { OVERTIME_CAP, OVERTIME_MODELS, UPGRADES, crewGoal, dayKey, saleCost, overtimePay, shiftFor } from '../../shared/daily';
 import { postDate } from '../core/post';
 import { crossed, milestoneLine, plazaKey, squareLine } from '../core/square';
 import { pickTitle, styleOf } from '../../shared/titles';
@@ -304,7 +304,8 @@ api.post('/share', async (c) => {
   // One card per shift, even with two taps racing: the lock is taken before posting.
   const lock = await redis.set(lockKey, '1', { nx: true, expiration: new Date(Date.now() + 3 * 86400_000) });
   if (!lock) return c.json<ShareResponse>({ type: 'share', ok: true });
-  const id = postId as `t3_${string}`;
+  // Devvit Rules: score comments reply to the pinned board comment, not top-level.
+  const id = ((await redis.get(boardKey(postId))) ?? postId) as `t3_${string}` | `t1_${string}`;
   // As the player when Reddit lets the app (needs the user-actions grant); otherwise the app
   // posts it, naming the player, so Post never just fails.
   const comment = (t: string, mediaUrl: string | null) =>
@@ -328,8 +329,7 @@ api.post('/share', async (c) => {
     await redis.del(lockKey); // let them try again
     return c.json<ErrorResponse>({ status: 'error', message: 'could not post' }, 502);
   }
-  const coins = await redis.hIncrBy(userKey(username), 'coins', SHARE_BONUS); // the lock above makes this once per shift
-  return c.json<ShareResponse>({ type: 'share', ok: true, coins, bonus: SHARE_BONUS });
+  return c.json<ShareResponse>({ type: 'share', ok: true });
 });
 
 api.post('/overtime', async (c) => {
@@ -500,11 +500,12 @@ api.post('/plaza/comment', async (c) => {
   if (!isTile(i) || (await redis.hGet(`${k}:who`, String(i))) !== username) return c.json<ErrorResponse>({ status: 'error', message: 'not your tile' }, 400);
   if (!(await redis.set(`${k}:said:${username}`, '1', { nx: true, expiration: new Date(Date.now() + 3600_000) }))) return c.json<ShareResponse>({ type: 'share', ok: false });
   const text = `I washed tile ${(i % PLAZA_N) + 1}, ${Math.floor(i / PLAZA_N) + 1} in the Town Square. ${await squareLine()}`;
+  const to = ((await redis.get(boardKey(postId))) ?? postId) as `t3_${string}` | `t1_${string}`; // reply under the pinned board
   try {
-    await reddit.submitComment({ id: postId as `t3_${string}`, text, runAs: 'USER' });
+    await reddit.submitComment({ id: to, text, runAs: 'USER' });
   } catch (e) {
     console.error('plaza comment as user', e);
-    await reddit.submitComment({ id: postId as `t3_${string}`, text: `u/${username}: ${text}`, runAs: 'APP' });
+    await reddit.submitComment({ id: to, text: `u/${username}: ${text}`, runAs: 'APP' });
   }
   return c.json<ShareResponse>({ type: 'share', ok: true });
 });

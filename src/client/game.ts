@@ -14,7 +14,7 @@ import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { acceleratedRaycast, computeBoundsTree } from 'three-mesh-bvh';
 import { navigateTo, showShareSheet } from '@devvit/web/client';
-import { SHARE_BONUS, UPGRADES, crewGoal, dayKey, saleCost, overtimeShift, shiftFor, type Round, type Shift, type UpgradeKind } from '../shared/daily';
+import { UPGRADES, crewGoal, dayKey, saleCost, overtimeShift, shiftFor, type Round, type Shift, type UpgradeKind } from '../shared/daily';
 import { applyGarden, newGarden, readGarden, RIPE, seedDrop, SEEDS, type Garden, type SeedKind } from '../shared/garden';
 import type { GardenRequest, GardenResponse, PlazaRequest, PlazaResponse, TileInfo } from '../shared/api';
 import type { RecapResponse, ShareResponse, SkinResponse } from '../shared/api';
@@ -1162,7 +1162,7 @@ function showResult(r: Result) {
   ui.board(init.top, init.username, canShare);
   const shareBtn = document.getElementById('share') as HTMLButtonElement;
   shareBtn.disabled = false;
-  shareBtn.textContent = `Post it in the comments · +${SHARE_BONUS}`;
+  shareBtn.textContent = `Comment it as u/${init.username ?? 'you'}`; // Devvit Rules: say it posts from the player's account
   // Same line the server posts (routes/api.ts /share) under the card photo.
   const clock = (x: number) => `${Math.floor(x / 60)}:${String(Math.floor(x % 60)).padStart(2, '0')}`;
   document.getElementById('timecard-text')!.textContent = (
@@ -1791,7 +1791,7 @@ async function plazaCommit(i: number) {
   ui.nudge({
     kind: 'square',
     title: 'Tile washed',
-    sub: 'Tell the thread which one',
+    sub: `Comment which one as u/${init.username ?? 'you'}`,
     cta: 'Comment',
     go: () =>
       void post<ShareResponse>('/api/plaza/comment', { i } satisfies PlazaRequest).then((c) =>
