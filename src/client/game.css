@@ -1775,7 +1775,7 @@ body.garden-mode .plaza-title { align-items: stretch; gap: 6px; padding: 10px 12
 /* ---- Desktop HUD: floating header pieces, a shift panel top-left. */
 @media (min-width: 720px) {
   .plaza-title, .plaza-card, .hud-bottom { left: 0; right: 0; width: min(560px, calc(100% - 24px)); margin-inline: auto; }
-  .hud-bottom { width: min(820px, calc(100% - 24px)); }
+  .hud-bottom { width: min(480px, calc(100% - 280px)); } /* only the hint lives here now: keep the corners free */
 
   /* Header: no full-width bar. Logo left, tabs a centered pill, coins a pill on the right. */
   .modes { left: 16px; right: 16px; top: max(16px, env(safe-area-inset-top)); height: 52px; padding: 0; gap: 0; justify-content: space-between; background: none; border: 0; pointer-events: none; }
@@ -1815,4 +1815,6 @@ body.garden-mode .plaza-title { align-items: stretch; gap: 6px; padding: 10px 12
   .plaza-title .pz-share { position: static; translate: none; }
   .plaza-card { width: min(420px, calc(100% - 24px)); padding: 10px; gap: 8px; }
   .pz-wash { height: 44px; }
+  /* Washing a Square tile: Back goes bottom-left, clear of the shift panel. */
+  body.plaza-tile .plaza-hud .garden-back { top: auto; bottom: max(16px, env(safe-area-inset-bottom)); left: 16px; }
 }
