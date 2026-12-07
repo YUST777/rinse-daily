@@ -267,7 +267,7 @@ volBtn.addEventListener('click', (e) => {
 document.addEventListener('click', (e) => (e.target as HTMLElement).closest('.btn:not(.walk-btn)') && sfx.ui('button'), { capture: true });
 
 function resize() {
-  const w = document.body.clientWidth; // the phone-shaped column on wide screens (game.css)
+  const w = document.body.clientWidth;
   const h = document.body.clientHeight;
   renderer.setSize(w, h, false);
   composer.setSize(w, h);

@@ -37,12 +37,6 @@ body {
   -webkit-touch-callout: none; /* no iOS long-press menu while holding to spray */
   overscroll-behavior: none; /* no pull-to-refresh or bounce mid-drag */
 }
-/* Phone-shaped on wide screens (desktop Reddit, dev): the game is built for portrait.
-   The transform makes body the containing block, so every fixed HUD piece stays inside it. */
-@media (min-aspect-ratio: 3/4) {
-  html { background: #0b121b; }
-  body { width: min(100vw, calc(100dvh * 0.5)); margin: 0 auto; transform: translateZ(0); box-shadow: 0 0 60px rgba(0, 0, 0, 0.5); }
-}
 
 button {
   font: inherit;
