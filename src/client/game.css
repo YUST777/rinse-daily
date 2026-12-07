@@ -1806,5 +1806,13 @@ body.garden-mode .plaza-title { align-items: stretch; gap: 6px; padding: 10px 12
   #ctl-mode { top: calc(max(16px, env(safe-area-inset-top)) + 232px); left: 16px; right: auto; }
   .nudge { top: calc(max(16px, env(safe-area-inset-top)) + 68px); right: 16px; }
   .toast { top: calc(max(16px, env(safe-area-inset-top)) + 68px); }
-  body.garden-mode .plaza-title, body.garden-mode .garden-status { top: calc(max(16px, env(safe-area-inset-top)) + 68px); }
+  body.garden-mode .garden-status { top: calc(max(16px, env(safe-area-inset-top)) + 68px); }
+  /* Square: one slim pill top-left (progress, online, share) so the tiles get the screen. */
+  body.garden-mode .plaza-title { top: calc(max(16px, env(safe-area-inset-top)) + 64px); left: 16px; right: auto; width: auto; margin: 0; flex-direction: row; align-items: center; gap: 12px; padding: 6px 6px 6px 14px; border-radius: 999px; }
+  .plaza-title > b, .plaza-title .pt-row > b, .plaza-title .pz-tip { display: none; }
+  .plaza-title .pt-row:last-of-type { order: -1; }
+  .plaza-title .pt-row .plaza-bar { flex: none; width: 96px; }
+  .plaza-title .pz-share { position: static; translate: none; }
+  .plaza-card { width: min(420px, calc(100% - 24px)); padding: 10px; gap: 8px; }
+  .pz-wash { height: 44px; }
 }
