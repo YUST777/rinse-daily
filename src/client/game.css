@@ -1818,3 +1818,5 @@ body.garden-mode .plaza-title { align-items: stretch; gap: 6px; padding: 10px 12
   /* Washing a Square tile: Back goes bottom-left, clear of the shift panel. */
   body.plaza-tile .plaza-hud .garden-back { top: auto; bottom: max(16px, env(safe-area-inset-bottom)); left: 16px; }
 }
+/* Washing a Square tile: no clock and no "Round 1/1", only the steps and the clean ring. */
+body.plaza-tile .hud-card .timer, body.plaza-tile .hud-card .round-num { display: none; }
