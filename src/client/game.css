@@ -1820,3 +1820,6 @@ body.garden-mode .plaza-title { align-items: stretch; gap: 6px; padding: 10px 12
 }
 /* Washing a Square tile: no clock and no "Round 1/1", only the steps and the clean ring. */
 body.plaza-tile .hud-card .timer, body.plaza-tile .hud-card .round-num { display: none; }
+
+.legal { margin: 12px 0 0; font-size: 12px; opacity: .6; text-align: center; }
+.legal button { all: unset; cursor: pointer; text-decoration: underline; }

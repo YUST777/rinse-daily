@@ -2921,3 +2921,6 @@ if (DEBUG) {
     rinseState: () => ({ roundIx, stage, focus, playing, flying, total: jobs.map((j) => Array.from(j.wash.total)), cover: jobs[roundIx]?.wash.foamCover, feet: walker.pos.toArray().map((v) => +v.toFixed(2)), yaw: +walker.yaw.toFixed(3), lock: !!document.pointerLockElement }),
   });
 }
+
+// Terms, privacy and report links (Devvit Rules): iframes block plain links, so navigateTo.
+document.querySelectorAll<HTMLButtonElement>('.legal [data-url]').forEach((b) => b.addEventListener('click', () => navigateTo(b.dataset.url!)));

@@ -16,8 +16,8 @@ export async function squareLine(username?: string) {
   return [
     `Town Square this week: ${fmt(done)} / ${fmt(N)} tiles washed (${Math.floor((done * 100) / N)}%), ${fmt(N - done)} still muddy.`,
     online ? `${online} washing right now.` : '',
-    top ? `Top washer: u/${top[0]} with ${top[1]}.` : '',
-    username ? (mine ? `u/${username}, you've washed ${mine}.` : `u/${username}, you haven't washed one yet: open the game and tap Square.`) : '',
+    top ? `Top washer: ${top[0]} with ${top[1]}.` : '',
+    username ? (mine ? `${username}, you've washed ${mine}.` : `${username}, you haven't washed one yet: open the game and tap Square.`) : '',
   ]
     .filter(Boolean)
     .join(' ');
@@ -30,5 +30,5 @@ export function crossed(n: number) {
 }
 export const milestoneLine = (p: number, username: string, n: number) =>
   p === 100
-    ? `The Town Square is fully clean: the whole mural is out. u/${username} washed the last tile. Thanks, everyone.`
-    : `The Town Square just hit ${p}% clean. u/${username} washed the tile that tipped it. ${fmt(N - n)} tiles to go.`;
+    ? `The Town Square is fully clean: the whole mural is out. ${username} washed the last tile. Thanks, everyone.`
+    : `The Town Square just hit ${p}% clean. ${username} washed the tile that tipped it. ${fmt(N - n)} tiles to go.`;

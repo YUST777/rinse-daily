@@ -25,6 +25,8 @@ Every day at 00:00 UTC the app posts a new shift, **Rinse #N**: three jobs, the 
 2. **An object:** one of 16, from a teddy bear to an anvil.
 3. **A car:** one of five, a different one each day, and the finale.
 
+In December the jobs turn into a holiday event: sleigh bells, cocoa mugs and Santa's sleigh.
+
 Each job goes **Soap → Blast → Rinse**. Foam it, tap a part (hood, roof, wheels…) and blast it until it chimes, then rinse the suds off. The timer runs for the whole shift.
 
 When you clock out, the game replays your wash in fast-forward and makes your **time card**.
