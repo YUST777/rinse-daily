@@ -1,19 +1,8 @@
-<p align="center">
-  <img src="docs/banner.webp" alt="Rinse: a muddy car, bear and toaster on the left, blasted spotless on the right" width="100%" />
-</p>
+![Rinse: a muddy car, bear and toaster on the left, blasted spotless on the right](https://raw.githubusercontent.com/YUST777/rinse-daily/main/docs/banner.webp)
 
-<p align="center">
-  <b>A daily pressure-washing game that lives in a Reddit post.</b><br />
-  Everyone gets the same filthy jobs each day. Blast them clean, beat the clock, post your time card.
-</p>
+**A daily pressure-washing game that lives in a Reddit post.** Everyone gets the same filthy jobs each day. Blast them clean, beat the clock, post your time card.
 
-<p align="center">
-  <a href="https://www.reddit.com/r/RinseGame/">Play on r/RinseGame</a> ·
-  <a href="https://developers.reddit.com/apps/playrinse">App page</a> ·
-  <a href="https://rinse-game.pages.dev/privacy.html">Privacy</a> ·
-  <a href="https://rinse-game.pages.dev/terms.html">Terms</a> ·
-  <a href="CREDITS.md">Credits</a>
-</p>
+[Play on r/RinseGame](https://www.reddit.com/r/RinseGame/) · [App page](https://developers.reddit.com/apps/playrinse) · [Privacy](https://rinse-game.pages.dev/privacy.html) · [Terms](https://rinse-game.pages.dev/terms.html) · [Credits](https://github.com/YUST777/rinse-daily/blob/main/CREDITS.md)
 
 ---
 
@@ -31,9 +20,7 @@ Each job goes **Soap → Blast → Rinse**. Foam it, tap a part (hood, roof, whe
 
 When you clock out, the game replays your wash in fast-forward and makes your **time card**.
 
-<p align="center">
-  <img src="docs/time-card.jpg" alt="A time card: the car half washed on the left of a diagonal wipe and spotless on the right, with the shift time 3:42, rank #1 of 12, the title Speed Demon and a 4-day streak" width="720" />
-</p>
+![A time card: the car half washed on the left of a diagonal wipe and spotless on the right, with the shift time 3:42, rank #1 of 12, the title Speed Demon and a 4-day streak](https://raw.githubusercontent.com/YUST777/rinse-daily/main/docs/time-card.jpg)
 
 The card is built from your own wash. The left of the wipe is your car at the moment it was half clean, and the right is the finish. Under it sit your time, your rank and a **style title** picked from how you washed:
 
