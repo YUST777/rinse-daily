@@ -17,5 +17,6 @@ Everything in the game, one page per area. The [main README](../README.md) is th
 
 Data files:
 
+- [screenshots/](screenshots/): framed shots of every screen, used by the main README.
 - [schedule.json](schedule.json): every day's jobs and colours for a year from launch (`tools/schedule.ts`).
 - [banner.webp](banner.webp), [time-card.jpg](time-card.jpg): images used by the README.

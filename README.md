@@ -6,6 +6,25 @@
 
 ---
 
+## A look around
+
+![Rinse on a phone: the post in the feed, foaming a Christmas tree, the car round](https://raw.githubusercontent.com/YUST777/rinse-daily/main/docs/screenshots/phone.webp)
+
+*On a phone: the post in the feed, the first job, the car.*
+
+| | |
+|---|---|
+| ![Crew goal sheet: 0 of 10 cleaners, gear 5% off at the goal](https://raw.githubusercontent.com/YUST777/rinse-daily/main/docs/screenshots/crew-goal.webp)<br>**Crew goal.** Today's finishers unlock a gear sale for everyone. | ![Today's shift: Christmas Tree, Nutcracker, Family Sedan](https://raw.githubusercontent.com/YUST777/rinse-daily/main/docs/screenshots/shift-intro.webp)<br>**Today's shift.** Three jobs, the same for everyone, with their pay. |
+| ![Foaming a muddy Christmas tree on the table](https://raw.githubusercontent.com/YUST777/rinse-daily/main/docs/screenshots/soap.webp)<br>**Soap.** Foam the whole job; the blue rim shows what's missing. | ![Blasting the dirt off the foamed tree](https://raw.githubusercontent.com/YUST777/rinse-daily/main/docs/screenshots/blast.webp)<br>**Blast.** Soaped dirt strips fast; the ring shows progress. |
+| ![Spotless Christmas tree with the job-done card, +15 coins](https://raw.githubusercontent.com/YUST777/rinse-daily/main/docs/screenshots/job-done.webp)<br>**Job done.** Rinse the suds off, collect the pay, next job. | ![Blasting a clean stripe through the foam on a red sedan](https://raw.githubusercontent.com/YUST777/rinse-daily/main/docs/screenshots/car-fixed.webp)<br>**The car.** Pick a part and cut clean stripes through the foam. |
+| ![Walk mode: fan nozzle spraying a muddy sedan](https://raw.githubusercontent.com/YUST777/rinse-daily/main/docs/screenshots/car-walk.webp)<br>**Walk mode.** WASD and mouse, or thumbs: walk around, jump on the roof, crouch for wheels. | ![End-of-shift timelapse replaying the wash](https://raw.githubusercontent.com/YUST777/rinse-daily/main/docs/screenshots/replay.webp)<br>**Timelapse.** Every job goes filthy to spotless again in fast-forward. |
+| ![Shift done screen with time, pay, time card and next steps](https://raw.githubusercontent.com/YUST777/rinse-daily/main/docs/screenshots/result.webp)<br>**Shift done.** Time, rank, streak, pay and your time card. | ![Today's fastest panel](https://raw.githubusercontent.com/YUST777/rinse-daily/main/docs/screenshots/leaderboard.webp)<br>**Today's fastest.** The day's top ten, also pinned as a comment. |
+| ![Gear shop with Pressure, Wide nozzle and six washer skins](https://raw.githubusercontent.com/YUST777/rinse-daily/main/docs/screenshots/gear-shop.webp)<br>**Gear shop.** Pressure and nozzle upgrades, six washer skins. | ![Overtime round: a muddy soup bowl](https://raw.githubusercontent.com/YUST777/rinse-daily/main/docs/screenshots/overtime.webp)<br>**Overtime.** More random jobs after the daily shift, paid up to a cap. |
+| ![Garden bed with three seeds planted](https://raw.githubusercontent.com/YUST777/rinse-daily/main/docs/screenshots/garden.webp)<br>**Garden.** Drag seeds from your bar onto a plot. | ![Watering a plot; a sprout appears and the toast says It grew](https://raw.githubusercontent.com/YUST777/rinse-daily/main/docs/screenshots/garden-water.webp)<br>**Water it.** Mist a plot once a day; three waterings to harvest. |
+| ![Town Square from above, the mural 40% revealed](https://raw.githubusercontent.com/YUST777/rinse-daily/main/docs/screenshots/town-square.webp)<br>**Town Square.** One muddy plaza for the whole subreddit; wash tiles to reveal the mural. | ![Washing one Town Square tile up close](https://raw.githubusercontent.com/YUST777/rinse-daily/main/docs/screenshots/square-tile.webp)<br>**One tile.** Each tile is a tiny Soap, Blast, Rinse job. |
+
+More on every system in [docs/](docs/README.md).
+
 ## How a shift works
 
 Every day at 00:00 UTC the app posts a new shift, **Rinse #N**: three jobs, the same for everyone.
