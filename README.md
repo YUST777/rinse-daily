@@ -25,6 +25,14 @@
 
 More on every system in [docs/](docs/README.md).
 
+## How to play
+
+1. Open today's **Rinse #N** post in [r/RinseGame](https://www.reddit.com/r/RinseGame/) and tap **Start shift**.
+2. **Fixed camera** (default, and on a phone held upright): tap a part, then hold on the dirt to spray. Drag to look around, pinch or scroll to zoom.
+3. **Walk mode** (the walker button in the HUD, or turn your phone sideways on the car): WASD or the left thumb stick to walk, mouse or right side to look, hold click or **Spray** to spray, Space or **Jump** to hop onto the car, Shift or **Crouch** for the wheels.
+4. Each job is **Soap → Blast → Rinse**. Finish all three jobs to clock out.
+5. Use the **Garden** and **Square** tabs at the top any time; the shift clock pauses while you're there.
+
 ## How a shift works
 
 Every day at 00:00 UTC the app posts a new shift, **Rinse #N**: three jobs, the same for everyone.
@@ -120,4 +128,4 @@ The full reference for every system is in [docs/](docs/README.md): gameplay, con
 
 ## Credits
 
-3D assets come from Kenney (CC0), Quaternius (CC0), Jaks and korveen (CC BY 4.0). Sound effects were made with [ElevenLabs](https://elevenlabs.io) and the music with [Suno](https://suno.com), both on free plans and credited as their terms require, and the icons with ChatGPT image generation. Rinse is free, with no ads or purchases. See [CREDITS.md](CREDITS.md) for each source and its license.
+3D assets come from Kenney (CC0), Quaternius (CC0), Jaks and korveen (CC BY 4.0). Sound effects were made with [ElevenLabs](https://elevenlabs.io) and the music with [Suno](https://suno.com), both on free plans (non-commercial terms) and credited as those terms require, and the icons with ChatGPT image generation. Rinse is free, with no ads or purchases. See [CREDITS.md](CREDITS.md) for each source and its license.
