@@ -30,7 +30,7 @@ async function giveSeed(user: string): Promise<SeedKind> {
   const g = readGarden(await redis.get(gardenKey(user)));
   const seed = seedDrop(Math.random());
   g.seeds[seed] = (g.seeds[seed] ?? 0) + 1;
-  await redis.set(gardenKey(user), JSON.stringify(g));
+  await redis.set(gardenKey(user), JSON.stringify(g), { expiration: new Date(Date.now() + KEEP_S * 1000) });
   return seed;
 }
 
@@ -163,7 +163,7 @@ api.post('/finish', async (c) => {
       const streak = me.last === yesterday(today) ? me.streak + 1 : me.last === today ? me.streak : 1;
       earned = pay + Math.min(streak, 7) * 5; // streak bonus, capped at a week
       await redis.hSet(userKey(username), { last: today, streak: String(streak) });
-    } else earned = pay; // a past day: its pay, no streak
+    } else earned = Date.now() - Date.parse(day + 'T00:00:00Z') < KEEP_S * 1000 ? pay : 0; // a past day: its pay, no streak; none once its results have expired
     coins = await redis.hIncrBy(userKey(username), 'coins', earned);
     await redis.zAdd(key, { member: username, score: seconds });
     await redis.expire(key, KEEP_S);
@@ -322,6 +322,7 @@ api.post('/overtime', async (c) => {
   if (done > OVERTIME_CAP) return c.json<OvertimeResponse>({ type: 'overtime', coins: me.coins, pay: 0, left: 0, seed: null });
   const pay = overtimePay(model);
   const coins = await redis.hIncrBy(userKey(username), 'coins', pay);
+  await redis.expire(userKey(username), KEEP_S);
   const seed = Math.random() < 0.25 ? await giveSeed(username) : null; // one paid job in four drops a seed
   return c.json<OvertimeResponse>({ type: 'overtime', coins, pay, left: OVERTIME_CAP - done, seed });
 });
@@ -334,7 +335,7 @@ api.post('/garden', async (c) => {
   const [raw, me] = await Promise.all([redis.get(gardenKey(username)), profile(username, today)]);
   const r = applyGarden(readGarden(raw), action, today);
   if (!r.ok) return c.json<ErrorResponse>({ status: 'error', message: r.error }, 400);
-  const [, coins] = await Promise.all([redis.set(gardenKey(username), JSON.stringify(r.garden)), r.coins ? redis.hIncrBy(userKey(username), 'coins', r.coins) : Promise.resolve(me.coins)]);
+  const [, coins] = await Promise.all([redis.set(gardenKey(username), JSON.stringify(r.garden), { expiration: new Date(Date.now() + KEEP_S * 1000) }), r.coins ? redis.hIncrBy(userKey(username), 'coins', r.coins) : Promise.resolve(me.coins)]);
   return c.json<GardenResponse>({ type: 'garden', garden: r.garden, coins, note: r.note });
 });
 
