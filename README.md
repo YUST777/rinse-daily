@@ -110,4 +110,4 @@ Time cards are stored with Reddit's own media upload. The app makes no requests 
 
 ## Credits
 
-3D assets come from Kenney (CC0), Quaternius (CC0), Jaks and korveen (CC BY 4.0). Sound effects and music were made with [ElevenLabs](https://elevenlabs.io) (free plan, credited as required), and the icons with ChatGPT image generation. Rinse is free, with no ads or purchases. See [CREDITS.md](CREDITS.md) for each source and its license.
+3D assets come from Kenney (CC0), Quaternius (CC0), Jaks and korveen (CC BY 4.0). Sound effects were made with [ElevenLabs](https://elevenlabs.io) and the music with [Suno](https://suno.com), both on free plans and credited as their terms require, and the icons with ChatGPT image generation. Rinse is free, with no ads or purchases. See [CREDITS.md](CREDITS.md) for each source and its license.
