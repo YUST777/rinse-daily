@@ -212,7 +212,10 @@ async function takeUpload(user: string, id: unknown, n: unknown): Promise<string
 // The key is the project's anon key; a storage policy lets it only add new files to the
 // bucket (no overwrite, read or delete), so each upload gets its own name.
 async function storeImage(dataUrl: string, name: string): Promise<string> {
-  const path = name.replace(/\.jpg$/, `-${Date.now().toString(36)}.jpg`);
+  // Devvit Rules: no usernames off-platform, so the file name is a hash of it.
+  const [dir, file] = name.split('/');
+  const hash = Buffer.from(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(file))).toString('hex').slice(0, 16);
+  const path = `${dir}/${hash}-${Date.now().toString(36)}.jpg`;
   const [base, key, bucket] = await Promise.all([settings.get<string>('supabaseUrl'), settings.get<string>('supabaseKey'), settings.get<string>('supabaseBucket')]);
   const reddit = async () => (await media.upload({ url: dataUrl, type: 'image' })).mediaUrl;
   if (!base || !key) return reddit();
@@ -318,12 +321,7 @@ api.post('/share', async (c) => {
     }
     const mediaUrl = url ? await redditImage(url) : null;
     if (url && !mediaUrl) line += ` · card: ${url}`; // Reddit wouldn't import it: link the photo instead
-    try {
-      await reddit.submitComment({ ...comment(line, mediaUrl), runAs: 'USER' });
-    } catch (e) {
-      console.error('comment as user', e);
-      await reddit.submitComment({ ...comment(`u/${username}: ${line}`, mediaUrl), runAs: 'APP' });
-    }
+    await reddit.submitComment({ ...comment(line, mediaUrl), runAs: 'USER' }); // only ever as the player: Devvit Rules
   } catch (e) {
     console.error('share', e);
     await redis.del(lockKey); // let them try again
@@ -502,10 +500,11 @@ api.post('/plaza/comment', async (c) => {
   const text = `I washed tile ${(i % PLAZA_N) + 1}, ${Math.floor(i / PLAZA_N) + 1} in the Town Square. ${await squareLine()}`;
   const to = ((await redis.get(boardKey(postId))) ?? postId) as `t3_${string}` | `t1_${string}`; // reply under the pinned board
   try {
-    await reddit.submitComment({ id: to, text, runAs: 'USER' });
+    await reddit.submitComment({ id: to, text, runAs: 'USER' }); // only ever as the player: Devvit Rules
   } catch (e) {
     console.error('plaza comment as user', e);
-    await reddit.submitComment({ id: to, text: `u/${username}: ${text}`, runAs: 'APP' });
+    await redis.del(`${k}:said:${username}`);
+    return c.json<ErrorResponse>({ status: 'error', message: 'could not post' }, 502);
   }
   return c.json<ShareResponse>({ type: 'share', ok: true });
 });

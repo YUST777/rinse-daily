@@ -1943,12 +1943,6 @@ document.getElementById('share')!.addEventListener('click', async (e) => {
   if (res?.ok) {
     if (ot) otShared = true;
     else init.shared = true;
-    if (res.coins !== undefined && res.bonus) {
-      wallet.coins = res.coins + (wallet.coins - banked);
-      banked = res.coins;
-      ui.coins(wallet.coins, res.bonus);
-      ui.toast(`+${res.bonus} coins for sharing`, 'coin');
-    }
     b.classList.add('is-hidden');
     document.getElementById('timecard-note')!.textContent = 'Posted ✓ Scroll down to the comments';
     sfx.coin();

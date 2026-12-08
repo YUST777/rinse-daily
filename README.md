@@ -10,6 +10,8 @@
 <p align="center">
   <a href="https://www.reddit.com/r/RinseGame/">Play on r/RinseGame</a> ·
   <a href="https://developers.reddit.com/apps/playrinse">App page</a> ·
+  <a href="https://rinse-game.pages.dev/privacy.html">Privacy</a> ·
+  <a href="https://rinse-game.pages.dev/terms.html">Terms</a> ·
   <a href="CREDITS.md">Credits</a>
 </p>
 
@@ -40,7 +42,14 @@ The card is built from your own wash. The left of the wipe is your car at the mo
 | Sharpshooter | the jet ran for less than half the shift |
 | Firehose | everyone else: lots of jet |
 
-Tap **Post it in the comments** and the card goes up as your comment on the post, for a coin bonus.
+Tap **Comment it as you** and the card goes up as your own comment, as a reply under the pinned leaderboard. The button names your account, it only fires when you tap it, and it pays nothing: playing never needs a comment.
+
+## Made for Reddit
+
+- **One post a day, one shared puzzle:** the app posts **Rinse #N** at 00:00 UTC, so the whole subreddit washes the same three jobs and compares in the thread.
+- **Leaderboard in the comments:** a pinned comment from the app holds the day's ten fastest, and time cards reply under it.
+- **Town Square:** a shared square of dirty tiles the whole subreddit scrubs clean together over the week. Milestones are announced in the thread, and you can comment which tile you cleaned.
+- **Plays in the feed:** the splash card shows today's three jobs, and the game opens inside the post on phone and desktop.
 
 ## Why come back tomorrow
 
@@ -49,6 +58,10 @@ Tap **Post it in the comments** and the card goes up as your comment on the post
 - **Upgrades:** spend coins on **Pressure** and a **Wide nozzle**, five levels each.
 - **Overtime:** after the daily shift, keep washing random jobs. They're paid up to a daily cap and get their own time card.
 - **Garden:** every shift brings a seed. Plant it next to the bay, water it once a day, and after three days it's ready. Flowers stay on show around the bay, and tomatoes sell for coins.
+
+## Built during the hackathon
+
+Rinse was started from scratch for Reddit's Game of the Day hackathon. The first commit is from 24 November 2026, after the submission period opened. Everything here, the wash shaders, replay, time cards, garden, Town Square and all the art and sound pipelines, was made in that window.
 
 ## Built with
 
@@ -91,7 +104,7 @@ npm run dev       # live playtest in the dev subreddit from devvit.json
 
 Moderators get two menu items: **Post today's Rinse job** (on the subreddit) and **Reset this Rinse day** (on a post).
 
-The app settings can point time card storage at a Supabase Storage bucket. Without them, cards are stored with Reddit's own media upload.
+The app settings can point time card storage at a Supabase Storage bucket. Without them, cards are stored with Reddit's own media upload. File names are a hash, never a username.
 
 ## Credits
 

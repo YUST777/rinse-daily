@@ -39,8 +39,8 @@ export type FinishRequest = { date: string; seconds: number; style?: Style };
 export type FinishResponse = { type: 'finish'; result: Result; coins: number; seed: SeedKind | null; top: Top[] };
 
 // Time card: the player's result posted as their own comment on the post (once a day).
-// coins/bonus: set when this tap actually posted the card (the posting bonus was paid).
-export type ShareResponse = { type: 'share'; ok: boolean; coins?: number; bonus?: number };
+// ok: the card went up as the player's comment. No coins are paid for commenting (Devvit Rules).
+export type ShareResponse = { type: 'share'; ok: boolean };
 export type RecapResponse = { type: 'recap'; url: string };
 
 // Overtime: extra jobs after the daily shift, paid per job up to a daily cap.
