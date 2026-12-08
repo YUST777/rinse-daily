@@ -95,6 +95,10 @@ Moderators get two menu items: **Post today's Rinse job** (on the subreddit) and
 
 Time cards are stored with Reddit's own media upload. The app makes no requests outside Reddit.
 
+## Docs
+
+The full reference for every system is in [docs/](docs/README.md): gameplay, content, economy, garden, Town Square, Reddit integration, server API and data, client engine, assets and development.
+
 ## Credits
 
 3D assets come from Kenney (CC0), Quaternius (CC0), Jaks and korveen (CC BY 4.0). Sound effects were made with [ElevenLabs](https://elevenlabs.io) and the music with [Suno](https://suno.com), both on free plans and credited as their terms require, and the icons with ChatGPT image generation. Rinse is free, with no ads or purchases. See [CREDITS.md](CREDITS.md) for each source and its license.

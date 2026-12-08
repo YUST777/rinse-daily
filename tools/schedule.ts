@@ -4,7 +4,7 @@
 import { writeFileSync } from 'node:fs';
 import { paintHex, shiftFor } from '../src/shared/daily.ts';
 
-const start = Date.UTC(2026, 10, 23); // LAUNCH in daily.ts
+const start = Date.UTC(2026, 11, 7); // LAUNCH in daily.ts
 const out: Record<string, unknown> = {};
 for (let i = 0; i < 365; i++) {
   const date = new Date(start + i * 86400000).toISOString().slice(0, 10);
