@@ -1792,7 +1792,7 @@ async function plazaCommit(i: number) {
     kind: 'square',
     title: 'Tile washed',
     sub: `Comment which one as u/${init.username ?? 'you'}`,
-    cta: 'Comment',
+    cta: `Comment as u/${init.username ?? 'you'}`,
     go: () =>
       void post<ShareResponse>('/api/plaza/comment', { i } satisfies PlazaRequest).then((c) =>
         ui.toast(!c ? 'Couldn’t post the comment' : c.ok ? 'Posted in the comments' : 'You commented a moment ago', c?.ok ? 'good' : 'info')
@@ -1945,7 +1945,7 @@ document.getElementById('share')!.addEventListener('click', async (e) => {
     else init.shared = true;
     b.classList.add('is-hidden');
     document.getElementById('timecard-note')!.textContent = 'Posted ✓ Scroll down to the comments';
-    sfx.coin();
+    sfx.click(); // neutral: commenting is never rewarded
   } else {
     // Said on the button itself, where the player is looking, not in a toast.
     b.disabled = false;

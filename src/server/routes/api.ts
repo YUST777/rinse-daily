@@ -66,19 +66,21 @@ async function updateBoard(postId: string, date: string) {
 
 // Moderator tool (post menu): wipe a day's times, cards and recaps so it can be played
 // fresh. Coins, streaks and gardens stay; the pinned board is rewritten empty.
-export async function resetDay(postId: string) {
+export async function resetDay(postId: string, rewriteBoard = true) {
   const date = await postDate(postId);
   const users = (await redis.zRange(timesKey(date), 0, -1, { by: 'rank' })).map((r) => r.member);
   await Promise.all(users.flatMap((u) => [redis.del(resultKey(date, u)), redis.del(sharedKey(date, u)), redis.del(recapKey(date, u)), redis.del(styleKey(date, u))]));
   await redis.del(timesKey(date));
-  await updateBoard(postId, date);
+  if (rewriteBoard) await updateBoard(postId, date);
   return { date, users: users.length };
 }
 
 const yesterday = (date: string) => dayKey(Date.parse(date + 'T00:00:00Z') - 86400000);
 
+const KEEP_S = 30 * 86400; // player data lives 30 days past the last visit (Devvit Rules data retention)
 async function profile(user: string, today: string) {
   const h = await redis.hGetAll(userKey(user));
+  await Promise.all([redis.expire(userKey(user), KEEP_S), redis.expire(gardenKey(user), KEEP_S)]);
   const alive = h.last === today || h.last === yesterday(today);
   const levels: Levels = { pressure: Number(h.pressure ?? 0), nozzle: Number(h.nozzle ?? 0) };
   const skins = ownedSkins(h.skins);
@@ -164,7 +166,8 @@ api.post('/finish', async (c) => {
     } else earned = pay; // a past day: its pay, no streak
     coins = await redis.hIncrBy(userKey(username), 'coins', earned);
     await redis.zAdd(key, { member: username, score: seconds });
-    await redis.set(resultKey(day, username), JSON.stringify({ seconds, earned }));
+    await redis.expire(key, KEEP_S);
+    await redis.set(resultKey(day, username), JSON.stringify({ seconds, earned }), { expiration: new Date(Date.now() + KEEP_S * 1000) });
     const style = styleOf(body.style, seconds); // untrusted and cosmetic: only the title reads it
     if (style) await redis.set(styleKey(day, username), JSON.stringify(style), { expiration: new Date(Date.now() + 8 * 86400_000) });
   }
@@ -438,7 +441,7 @@ api.post('/plaza', async (c) => {
   const w = plazaWeek();
   if (!(await redis.hSetNX(`${plazaKey(w)}:who`, String(i), username))) return c.json<PlazaResponse>(before); // someone washed it a moment ago
   const hourKey = `plaza:h:${Math.floor(now / 3600_000)}`;
-  await redis.set(`plaza:last:${username}`, String(now));
+  await redis.set(`plaza:last:${username}`, String(now), { expiration: new Date(now + 86400_000) });
   const [, n, , , , , , coins] = await Promise.all([
     redis.setRange(plazaKey(w), i, '1'),
     redis.incrBy(`${plazaKey(w)}:n`, 1),
@@ -448,6 +451,7 @@ api.post('/plaza', async (c) => {
     redis.incrBy(hourKey, 1),
     redis.expire(hourKey, 3 * 3600),
     redis.hIncrBy(userKey(username), 'coins', TILE_PAY),
+    ...[plazaKey(w), `${plazaKey(w)}:n`, `${plazaKey(w)}:who`, `${plazaKey(w)}:at`, `${plazaKey(w)}:by`].map((k) => redis.expire(k, KEEP_S)),
   ]);
   // Milestones go on today's post (where everyone is), not whichever old day the washer opened.
   const p = crossed(n);

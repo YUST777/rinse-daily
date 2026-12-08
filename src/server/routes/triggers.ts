@@ -3,6 +3,7 @@ import type { OnAppInstallRequest, OnCommentCreateRequest, OnCommentDeleteReques
 import { context, reddit, redis } from '@devvit/web/server';
 import { createPost } from '../core/post';
 import { squareLine } from '../core/square';
+import { resetDay } from './api';
 
 export const triggers = new Hono();
 
@@ -21,8 +22,12 @@ triggers.post('/on-comment-create', async (c) => {
 triggers.post('/on-post-delete', async (c) => {
   const { postId } = await c.req.json<OnPostDeleteRequest>();
   const date = await redis.get(`post:${postId}:date`);
+  // The day's own post: its times, cards and styles go with it.
+  if (date && (await redis.get(`day:${date}:post`))?.includes(postId.replace(/^t3_/, ''))) {
+    await resetDay(postId, false);
+    await redis.del(`day:${date}:post`);
+  }
   await redis.del(`post:${postId}:date`, `post:${postId}:board`);
-  if (date && (await redis.get(`day:${date}:post`))?.includes(postId.replace(/^t3_/, ''))) await redis.del(`day:${date}:post`);
   return c.json<TriggerResponse>({ status: 'success', message: 'ok' }, 200);
 });
 
