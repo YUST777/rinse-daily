@@ -63,7 +63,7 @@ Tap **Comment it as you** and the card goes up as your own comment, as a reply u
 
 ## Built during the hackathon
 
-Rinse was started from scratch for Reddit's Game of the Day hackathon. The first commit is from 24 November 2026, after the submission period opened. Everything here, the wash shaders, replay, time cards, garden, Town Square and all the art and sound pipelines, was made in that window.
+Rinse was started from scratch for Reddit's Game of the Day hackathon. The first commit is from 24 November 2026, after the submission period opened. The code (wash shaders, replay, time cards, garden, Town Square) and the asset and sound pipelines were written in that window. Third-party and AI-generated assets are listed in [CREDITS.md](CREDITS.md).
 
 ## Built with
 
@@ -106,7 +106,7 @@ npm run dev       # live playtest in the dev subreddit from devvit.json
 
 Moderators get two menu items: **Post today's Rinse job** (on the subreddit) and **Reset this Rinse day** (on a post).
 
-The app settings can point time card storage at a Supabase Storage bucket. Without them, cards are stored with Reddit's own media upload. File names are a hash, never a username.
+Time cards are stored with Reddit's own media upload. The app makes no requests outside Reddit.
 
 ## Credits
 

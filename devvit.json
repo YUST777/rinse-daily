@@ -21,7 +21,7 @@
     "items": [
       {
         "label": "Post today's Rinse job",
-        "description": "rinse-daily",
+        "description": "Make today's Rinse post now (the app also posts one every day at 00:00 UTC)",
         "location": "subreddit",
         "forUserType": "moderator",
         "endpoint": "/internal/menu/post-create"
@@ -37,7 +37,9 @@
   },
   "triggers": {
     "onAppInstall": "/internal/triggers/on-app-install",
-    "onCommentCreate": "/internal/triggers/on-comment-create"
+    "onCommentCreate": "/internal/triggers/on-comment-create",
+    "onPostDelete": "/internal/triggers/on-post-delete",
+    "onCommentDelete": "/internal/triggers/on-comment-delete"
   },
   "scripts": {
     "build": "vite build",
@@ -61,34 +63,6 @@
       "asUser": [
         "SUBMIT_COMMENT"
       ]
-    },
-    "http": {
-      "enable": true,
-      "domains": [
-        "vbjmxnvguiapxfceqcpq.supabase.co"
-      ]
-    }
-  },
-  "settings": {
-    "global": {
-      "supabaseUrl": {
-        "type": "string",
-        "label": "Supabase project URL",
-        "helpText": "https://<project>.supabase.co — time card photos are stored in its Storage",
-        "placeholder": "https://abcd.supabase.co",
-        "defaultValue": "https://vbjmxnvguiapxfceqcpq.supabase.co"
-      },
-      "supabaseKey": {
-        "type": "string",
-        "label": "Supabase anon (public) key",
-        "helpText": "Project anon key; a storage policy only lets it add images to the recaps bucket",
-        "isSecret": true
-      },
-      "supabaseBucket": {
-        "type": "string",
-        "label": "Supabase Storage bucket (public)",
-        "defaultValue": "recaps"
-      }
     }
   },
   "marketingAssets": {

@@ -1,5 +1,5 @@
 import { Hono } from 'hono';
-import { context, media, redis, reddit, settings } from '@devvit/web/server';
+import { context, media, redis, reddit } from '@devvit/web/server';
 import type { FinishRequest, FinishResponse, RecapResponse, ShareResponse, Top, GardenRequest, GardenResponse, InitResponse, Levels, OvertimeRequest, OvertimeResponse, Result, UpgradeRequest, UpgradeResponse, SkinRequest, SkinResponse, PlazaRequest, PlazaResponse, TileInfo } from '../../shared/api';
 import { MIN_TILE_S, ONLINE_S, PLAZA_N, TILE_PAY, hourRate, isClean, isTile, plazaWeek } from '../../shared/plaza';
 import { applyGarden, readGarden, seedDrop, type SeedKind } from '../../shared/garden';
@@ -182,9 +182,7 @@ api.post('/finish', async (c) => {
 
 const IMAGE_MAX = 4 * 1024 * 1024; // data-URL characters; a card is ~200 KB, media.upload takes up to 20 MB
 // ---- Time card transfer. Big requests may never reach the server, so the game sends the
-// photo in pieces; the server joins them, keeps the file in a public
-// Supabase Storage bucket, and Reddit imports it from there for the comment. With no bucket
-// configured (settings below) it falls back to Reddit's own upload.
+// photo in pieces; the server joins them and uploads the file to Reddit's media hosting.
 const PART = 512 * 1024; // base64 characters per piece
 const MAX_PARTS = 24;
 const partKey = (user: string, id: string, i: number) => `up:${user}:${id}:${i}`;
@@ -208,34 +206,8 @@ async function takeUpload(user: string, id: unknown, n: unknown): Promise<string
   const b64 = parts.join('');
   return b64.startsWith('/9j/') && b64.length < IMAGE_MAX ? `data:image/jpeg;base64,${b64}` : null; // JPEG magic FF D8 FF
 }
-// Keeps the photo and returns its public URL: Supabase Storage when configured, else Reddit media.
-// The key is the project's anon key; a storage policy lets it only add new files to the
-// bucket (no overwrite, read or delete), so each upload gets its own name.
-async function storeImage(dataUrl: string, name: string): Promise<string> {
-  // Devvit Rules: no usernames off-platform, so the file name is a hash of it.
-  const [dir, file] = name.split('/');
-  const hash = Buffer.from(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(file))).toString('hex').slice(0, 16);
-  const path = `${dir}/${hash}-${Date.now().toString(36)}.jpg`;
-  const [base, key, bucket] = await Promise.all([settings.get<string>('supabaseUrl'), settings.get<string>('supabaseKey'), settings.get<string>('supabaseBucket')]);
-  const reddit = async () => (await media.upload({ url: dataUrl, type: 'image' })).mediaUrl;
-  if (!base || !key) return reddit();
-  const root = base.replace(/\/+$/, '');
-  const b = bucket || 'recaps';
-  // Supabase until Reddit approves its domain for fetch (devvit.json http.domains) fails
-  // with PERMISSION_DENIED: then Reddit's own upload.
-  try {
-    const res = await fetch(`${root}/storage/v1/object/${b}/${path}`, {
-      method: 'POST',
-      headers: { authorization: `Bearer ${key}`, apikey: key, 'content-type': 'image/jpeg', 'cache-control': 'max-age=31536000' },
-      body: Buffer.from(dataUrl.slice(dataUrl.indexOf(',') + 1), 'base64'),
-    });
-    if (!res.ok) throw new Error(`supabase upload ${res.status}: ${await res.text()}`);
-    return `${root}/storage/v1/object/public/${b}/${path}`;
-  } catch (e) {
-    console.error('supabase store, using reddit media', e instanceof Error ? e.message : e);
-    return reddit();
-  }
-}
+// Keeps the photo on Reddit's own media hosting: nothing leaves the platform (Devvit Rules).
+const storeImage = async (dataUrl: string, _name: string): Promise<string> => (await media.upload({ url: dataUrl, type: 'image' })).mediaUrl;
 // Reddit-hosted copy for the photo in a comment (comments only embed Reddit media).
 const redditImage = (url: string) =>
   /^https:\/\/([a-z0-9-]+\.)*redd\.it\//.test(url)
@@ -320,8 +292,9 @@ api.post('/share', async (c) => {
       if (photo) url = await storeImage(photo, path).catch((e: unknown) => (console.error('card store', e), null));
     }
     const mediaUrl = url ? await redditImage(url) : null;
-    if (url && !mediaUrl) line += ` · card: ${url}`; // Reddit wouldn't import it: link the photo instead
-    await reddit.submitComment({ ...comment(line, mediaUrl), runAs: 'USER' }); // only ever as the player: Devvit Rules
+    const made = await reddit.submitComment({ ...comment(line, mediaUrl), runAs: 'USER' }); // only ever as the player: Devvit Rules
+    // If the player deletes this comment, the delete trigger drops the card and share lock with it.
+    await redis.set(`cmt:${made.id}`, JSON.stringify([lockKey, lockKey.replace(':shared:', ':recap:')]), { expiration: new Date(Date.now() + 30 * 86400_000) });
   } catch (e) {
     console.error('share', e);
     await redis.del(lockKey); // let them try again
@@ -442,7 +415,7 @@ api.get('/plaza/tile', async (c) => {
   const [who, at] = await Promise.all([redis.hGet(`${k}:who`, String(i)), redis.hGet(`${k}:at`, String(i))]);
   const none: TileInfo = { type: 'tile', who: null, at: null, tiles: 0, avatar: null, since: null, karma: null };
   if (!who) return c.json<TileInfo>(none);
-  const [tiles, user] = await Promise.all([redis.hGet(`${k}:by`, who), reddit.getUserByUsername(who).catch(() => undefined)]);
+  const [tiles, user] = await Promise.all([redis.hGet(`${k}:by`, who), reddit.getUserByUsername(who).catch(() => undefined)]); // only the public avatar is shown
   const avatar = user ? await user.getSnoovatarUrl().catch(() => undefined) : undefined;
   return c.json<TileInfo>({
     ...none,
@@ -450,8 +423,6 @@ api.get('/plaza/tile', async (c) => {
     at: at ? Number(at) : null,
     tiles: Number(tiles ?? 0),
     avatar: avatar ?? null,
-    since: user ? user.createdAt.getTime() : null,
-    karma: user ? user.linkKarma + user.commentKarma : null,
   });
 });
 
